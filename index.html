@@ -962,8 +962,23 @@
       bank_redirect: ['cl_bancodechile_bank', 'cl_transbank_webpay_bank', 'cl_bancoestado_kh_bank', 'cl_bancodechileedwardsciti_kh_bank', 'cl_bancofalabella_kh_bank', 'cl_bancobci_kh_bank', 'cl_scotiabank_kh_bank', 'cl_bancoitau_kh_bank', 'cl_bancoripley_kh_bank', 'cl_bancobice_kh_bank', 'cl_bancosecurity_kh_bank', 'cl_prepagolosheroes_kh_bank', 'cl_bancobiceempresas_kh_bank', 'cl_bancoconsorcioempresas_kh_bank', 'cl_bancodechileempresas_kh_bank', 'cl_bancoestadoempresas_kh_bank', 'cl_bancointernacionalempresas_kh_bank', 'cl_bancosecurityempresas_kh_bank', 'cl_bciempresarios_kh_bank', 'cl_itauempresas_kh_bank', 'cl_scotiabankempresas_kh_bank', 'cl_bancobcionestep_bank', 'cl_khipubank_bank', 'cl_bancoestadoonestep_bank', 'cl_itaubank_bank'],
       cash: ['cl_serviestado_cash', 'cl_cajavecina_cash'],
     },
+    // Mexico (tested 9 Dec 2026): Bancomer (rejects its own declared fields) and Comercial Mexicana (payment error) are left out.
+    MX: {
+      bank_redirect: ['mx_bbva_bank', 'mx_banorte_bank', 'mx_banamex_bank', 'mx_banorteempresas_bank', 'mx_santandermex_bank', 'mx_scotiabankmexico_bank', 'mx_speimx_bank'],
+      bank_transfer: ['mx_spei_bank'],
+      cash: ['mx_bancoazteca_cash', 'mx_bbvabancomer_cash', 'mx_extra_cash', 'mx_circlek_cash', 'mx_aurreraexpress_cash', 'mx_zeropago_cash', 'mx_calimax_cash', 'mx_7eleven_cash', 'mx_diestel_cash', 'mx_paycash_cash'],
+    },
+    // Peru (tested 9 Dec 2026): pe_yape_ewallet needs an OTP from the shopper's app, so only the direct Yape type is listed.
+    PE: {
+      bank_redirect: ['pe_bbvacontinental_bank', 'pe_scotiabank_bank', 'pe_interbank_bank', 'pe_cajahuancayo_bank', 'pe_cajatacna_bank', 'pe_cajatrujillo_bank', 'pe_cajaarequipa_bank', 'pe_bancodecredito_bank'],
+      bank_transfer: ['pe_caja_arequipa_bank', 'pe_scotia_bank_bank', 'pe_bcp_bank', 'pe_bbva_bank', 'pe_inter_bank_bank', 'pe_banbif_bank'],
+      ewallet: ['pe_yape_dir_ewallet'],
+      cash: ['pe_bbvacontinental_cash', 'pe_bancodecredito_cash', 'pe_scotiabank_cash', 'pe_interbank_cash', 'pe_cajaarequipa_cash', 'pe_banco_ripley_cash', 'pe_cajatacna_cash', 'pe_cajatrujillo_cash', 'pe_tambo_cash', 'pe_scotia_bank_cash', 'pe_stores_cash', 'pe_banbif_cash', 'pe_disashop_cash', 'pe_kasnet_cash', 'pe_bcp_cash', 'pe_inter_bank_cash', 'pe_western_union_cash', 'pe_moneygram_cash', 'pe_cajahuancayo_cash', 'pe_caja_arequipa_cash', 'pe_reddigital_cash', 'pe_bbva_continental_cash', 'pe_westernunion_cash'],
+    },
+    // Argentina (Bapro: ERROR_CREATE_PAYMENT) and Panama (Pay Pros: asks an undeclared field): nothing works by API yet.
   };
-  const cleanName = (n) => n.replace(/^(online bank payment|Cash Payments through)\s+/i, '').replace(/\s+(Recurrent in|Colombia|in Brazil)$/i, '').trim();
+  const cleanName = (n) => n.replace(/^(online bank payment|bank transfer payment|Cash Payments through|Cash Payments)\s+/i, '')
+    .replace(/\s*\/\s*Cash Payments\s*$/i, '').replace(/\s+(Payments\s+)?(Recurrent in|Colombia|in Brazil|Peru|Mexico)$/i, '').trim();
   const nameKey = (n) => cleanName(n).toLowerCase().replace(/villas?\b/, 'villa').replace(/[^a-z]/g, '');
   const apm = { key: null, required: new Map() };
   async function apmCategories() {
@@ -1025,11 +1040,12 @@
     box.replaceChildren(...rf.fields.filter((x) => x.is_required).map((x) => {
       const label = document.createElement('label');
       const span = document.createElement('span'); span.textContent = t('fieldLabels')[x.name] || t('apmFieldLabels')[x.name] || x.instructions || x.name;
-      const opts = (x.regex || '').match(/^\^\(([A-Za-z|]+)\)\$$/);
+      const opts = enumOf(x.regex);
       const input = document.createElement(opts ? 'select' : 'input');
-      if (opts) opts[1].split('|').forEach((o) => input.add(new Option(o, o)));
-      input.name = x.name; input.dataset.regex = x.regex || '';
-      if (opts && opts[1].split('|').includes('CC')) input.value = 'CC'; // Colombian citizen ID: the usual choice
+      if (opts) opts.forEach((o) => input.add(new Option(o, o)));
+      input.name = x.name; input.dataset.regex = opts ? '' : x.regex || '';
+      const def = opts && ENUM_DEFAULT.find((o) => opts.includes(o));
+      if (def) input.value = def;
       if (DEMO_VALUES[x.name]) input.value = DEMO_VALUES[x.name];
       if (x.name === 'customer_identification_number') input.value = '1234567890';
       label.append(span, input); return label;
@@ -1066,14 +1082,19 @@
     const box = $('#apm-result');
     const parts = [];
     if (p.redirect_url) parts.push(`<p><a class="btn" id="apm-go" target="_blank" rel="noopener">${esc(t('apmGo'))}</a></p>`);
-    const codes = Object.entries(p.textual_codes || {}).filter(([, v]) => v);
+    // visual_codes may be an image (data: or https URL) or plain text such as Mexico's SPEI CLABE.
+    const visual = Object.entries(p.visual_codes || {}).filter(([, v]) => typeof v === 'string' && v);
+    const images = visual.filter(([, v]) => /^(data:image\/|https:\/\/)/.test(v));
+    const codes = [...Object.entries(p.textual_codes || {}), ...visual.filter((x) => !images.includes(x))].filter(([, v]) => v);
     if (codes.length === 1) parts.push(`<p>${esc(t('apmCode'))}: <span class="code">${esc(codes[0][1])}</span></p>`);
     else if (codes.length) parts.push(`<p>${esc(t('apmCode'))}:</p><ul>${codes.map(([k, v]) => `<li>${esc(k)}: <span class="code">${esc(v)}</span></li>`).join('')}</ul>`);
+    if (images.length) parts.push('<p data-qr></p>');
     const steps = (p.instructions || []).flatMap((i) => (i.steps || []).flatMap((st) => Object.values(st)));
     if (steps.length) parts.push(`<ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`);
     parts.push(`<p class="small-note" style="margin:10px 0 0">${esc(t('apmCompleteHint'))}</p>`);
     box.innerHTML = parts.join('');
     if (p.redirect_url && /^https:\/\//.test(p.redirect_url)) box.querySelector('#apm-go').href = p.redirect_url;
+    if (images.length) { const img = document.createElement('img'); img.src = images[0][1]; img.alt = 'QR'; img.width = 180; box.querySelector('[data-qr]').append(img); }
     box.hidden = false;
   }
 
@@ -1117,6 +1138,10 @@
 
   // ---- Direct card form, driven by GET /v1/payment_methods/{type}/required_fields of the country's card type
   const BASE_FIELDS = ['number', 'expiration_month', 'expiration_year', 'cvv', 'name'];
+  // Rapyd writes closed lists as '^(A|B)$' or just 'A|B'; either becomes a select.
+  const enumOf = (re) => (re || '').match(/^\^?\(?([A-Za-z0-9_]+(?:\|[A-Za-z0-9_]+)+)\)?\$?$/)?.[1].split('|') || null;
+  // Defaults a shopper would pick: person, national ID, buying goods.
+  const ENUM_DEFAULT = ['CC', 'CPF', 'DNI', 'INDIVIDUAL', 'payment_of_goods', 'WEB'];
   // Sandbox demo values; CPF 123.456.789-09 and CNPJ 11.222.333/0001-81 pass the check digits.
   const DEMO_VALUES = { customer_identification_number: '12345678', email: 'john.doe@example.com', document_number: '1234567890', cpf: '12345678909', numero_de_documento: '12345678909', cnpj: '11222333000181' };
   const reqField = (n) => cardInfo()?.required?.fields.find((x) => x.name === n);
@@ -1129,9 +1154,9 @@
     box.replaceChildren(...(cardInfo()?.required?.fields || []).filter((x) => x.is_required && !BASE_FIELDS.includes(x.name)).map((x) => {
       const label = document.createElement('label');
       const span = document.createElement('span'); span.textContent = t('fieldLabels')[x.name] || x.instructions || x.name;
-      const opts = x.regex.match(/^\^\(([A-Za-z|]+)\)\$$/);
+      const opts = enumOf(x.regex);
       const input = document.createElement(opts ? 'select' : 'input');
-      if (opts) opts[1].split('|').forEach((o) => input.add(new Option(o, o)));
+      if (opts) opts.forEach((o) => input.add(new Option(o, o)));
       input.name = x.name;
       input.value = prev[x.name] ?? DEMO_VALUES[x.name] ?? input.value;
       label.append(span, input); return label;
