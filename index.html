@@ -949,6 +949,12 @@
     $('#toolkit-wrap').after(box);
     $('#toolkit-wrap').hidden = true; // the Toolkit closed itself on completion; no empty frame above the button
     box.scrollIntoView({ block: 'center' });
+    // The Toolkit event can arrive without the payment codes (Efecty: textual_codes {}); the payment itself has them.
+    const hasCodes = (x) => Object.values({ ...x.textual_codes, ...x.visual_codes }).some(Boolean);
+    if (!hasCodes(p) && /^payment_[0-9a-f]{32}$/.test(p.id || '')) api(`/payments/${p.id}`).then((r) => {
+      const full = r.ok && r.data.payment;
+      if (full && hasCodes(full) && box.isConnected) fillPaymentResult(box, { ...p, ...full }, state.mode, 'tk-go-btn');
+    }).catch(() => {});
   }
   window.addEventListener('onCheckoutPaymentFailure', (e) => show('err', 'failTitle', () => ' ' + (e.detail?.error || t('failDefault'))));
   window.addEventListener('onCheckoutPaymentPending', (e) => { show('info', 'pendingTitle', () => ` ${t('pendingBody')} ID: ${e.detail?.id || '?'}`); if (e.detail?.id) setPayment(e.detail); offerRedirect(e.detail); });
