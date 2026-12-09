@@ -1222,6 +1222,7 @@
     const c = await getCheckout('link');
     if (c.error) { if (state.mode === 'link') show('err', c.noApi ? 'noApi' : 'apiErr', () => ' ' + t(c.noApi ? 'noApiBody' : 'apiErrBody')); return; }
     a.href = c.url; a.removeAttribute('aria-disabled');
+    a.onclick = () => { try { sessionStorage.setItem('pending3ds', c.id); sessionStorage.setItem('pendingMode', 'link'); } catch {} };
   }
 
   // ---- Direct card form, driven by GET /v1/payment_methods/{type}/required_fields of the country's card type
@@ -1412,20 +1413,22 @@
   let pending3ds = null;
   let pendingMode = null;
   try { pending3ds = sessionStorage.getItem('pending3ds'); pendingMode = sessionStorage.getItem('pendingMode'); sessionStorage.removeItem('pending3ds'); sessionStorage.removeItem('pendingMode'); } catch {}
-  const back = API && estado && /^payment_[0-9a-f]{32}$/.test(pending3ds || '');
-  if (back && /^(apm|direct|one|per)$/.test(pendingMode || '')) {
+  const back = API && estado && /^(payment|checkout)_[0-9a-f]{32}$/.test(pending3ds || '');
+  if (back && /^(apm|direct|one|per|link)$/.test(pendingMode || '')) {
     // Reopen the option that paid before the first render, so the page and the technical view show this payment only.
     const radio = document.querySelector(`input[name="pay"][value="${pendingMode}"]`);
     radio.checked = true; radio.dispatchEvent(new Event('change'));
   }
   if (back) {
     // The return URL only says the shopper came back; the payment's status says whether it is paid.
-    api(`/payments/${pending3ds}`).then((r) => { if (r.ok && r.data.payment) { const p = r.data.payment;
-      if (p.status === 'ACT') show('info', 'apmPending', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
+    const isCheckout = pending3ds.startsWith('checkout_');
+    api(isCheckout ? `/checkouts/${pending3ds}` : `/payments/${pending3ds}`).then((r) => { if (r.ok && r.data.payment?.id) { const p = r.data.payment;
+      if (p.status === 'ACT' && p.captured === false && !p.redirect_url) show('ok', 'authTitle', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
+      else if (p.status === 'ACT') show('info', 'apmPending', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
       else if (p.status === 'CLO') show('ok', 'stCompleted', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
       else if (/^(ERR|CAN|EXP)$/.test(p.status)) show('err', 'failTitle', () => ` ${p.failure_message || t('failDefault')} ID: ${p.id} · ${t('status')}: ${p.status}`);
       else showReturn();
-      setPayment(p); state.actions = [{ id: r.data.payment.id, label: 'GET /v1/payments/{id}', trace: r.data.trace }]; renderAction(); $('#msg').scrollIntoView({ block: 'center' }); } else showReturn(); }).catch(showReturn);
+      setPayment(p); state.actions = [{ id: r.data.payment.id, label: isCheckout ? 'GET /v1/checkout/{id}' : 'GET /v1/payments/{id}', trace: r.data.trace }]; renderAction(); $('#msg').scrollIntoView({ block: 'center' }); } else showReturn(); }).catch(showReturn);
   }
   function showReturn() {
   if (estado === 'exito') show('ok', 'retOk', () => ' ' + t('retOkBody'));

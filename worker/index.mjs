@@ -266,6 +266,11 @@ export default {
         : await rapyd(env, 'post', '/v1/refunds', { payment: id, reason: 'Demo refund' });
       return json({ result: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }
+    // Hosted checkout return: Rapyd's return URL carries no id, so the page asks for the checkout and its payment.
+    if ((m = url.pathname.match(/^\/checkouts\/(checkout_[0-9a-f]{32})$/)) && req.method === 'GET') {
+      const r = await rapyd(env, 'get', `/v1/checkout/${m[1]}`);
+      return json({ payment: r.ok ? r.data.payment || null : null, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
     if ((m = url.pathname.match(/^\/payments\/(payment_[0-9a-f]{32})$/)) && req.method === 'GET') {
       const r = await rapyd(env, 'get', `/v1/payments/${m[1]}`);
       return json({ payment: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
