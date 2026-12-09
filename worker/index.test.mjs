@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { COUNTRIES, sign, maskBody, cardFirst, fxFields, fxExpiration, splitPse, buildStoredPayment } from './index.mjs';
+import worker, { COUNTRIES, sign, maskBody, cardFirst, fxFields, fxExpiration, splitPse, buildStoredPayment, canSaveCard } from './index.mjs';
 import { sign as nodeSign } from '../scripts/rapyd.mjs';
 
 test('Web Crypto sign() matches the Node signer (and so the docs vector)', async () => {
@@ -236,4 +236,10 @@ test('buildStoredPayment charges the saved card from the first payment only', ()
   assert.equal(b.payment_method_options, undefined);
   assert.deepEqual(buildStoredPayment(first, 'recurring', {}, { payment_method_options: [{ name: 'installments' }] }).payment_method_options, { installments: '1' });
   assert.equal(buildStoredPayment(first, 'installments', {}), null);
+});
+
+test('canSaveCard: only card types that declare initiation_type', () => {
+  assert.equal(canSaveCard({ payment_options: [{ name: 'capture' }, { name: 'initiation_type' }] }), true);
+  assert.equal(canSaveCard({ payment_options: [{ name: 'capture' }] }), false);
+  assert.equal(canSaveCard(undefined), false);
 });

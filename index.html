@@ -872,6 +872,7 @@
       cit: ['Compra con cliente presente', 'El comprador vuelve y paga con la tarjeta guardada: él inicia el pago (CIT). En producción el emisor puede pedir CVV o 3DS.'],
       recurringMit: ['Cobrar la suscripción sin el cliente', 'El comercio cobra la cuota periódica por su cuenta, sin el cliente y sin CVV (transacción iniciada por el comercio, MIT).'],
       unscheduledMit: ['Cobro no programado sin el cliente', 'El comercio cobra un monto que el cliente autorizó antes (una recarga, un consumo), sin el cliente y sin CVV (MIT).'],
+      unsupported: (c) => `En el sandbox de ${c} no se puede guardar la tarjeta: Rapyd responde ERROR_SANDBOX_PAYMENT_METHOD_TYPE_NOT_FOUND (su tipo de tarjeta no declara initiation_type). Funciona en Argentina, Brasil, Chile, Colombia y México.`,
       run: (id, st) => `Nuevo pago ${id} · Estado: ${st}`, fail: 'El cobro falló:', working: 'Procesando…' },
     en: { label: 'Save card', off: "Don't save", recurring: 'Subscription', unscheduled: 'Future purchases',
       desc: { '': "Don't save: a one-off payment, Rapyd doesn't keep the card.",
@@ -884,6 +885,7 @@
       cit: ['Purchase with the customer present', 'The buyer comes back and pays with the saved card: they start the payment (CIT). In production the issuer may ask for CVV or 3DS.'],
       recurringMit: ['Charge the subscription without the customer', 'The merchant charges the periodic fee on its own, without the customer and without CVV (merchant-initiated transaction, MIT).'],
       unscheduledMit: ['Unscheduled charge without the customer', 'The merchant charges an amount the customer authorized earlier (a top-up, a usage fee), without the customer and without CVV (MIT).'],
+      unsupported: (c) => `In the ${c} sandbox the card can't be saved: Rapyd answers ERROR_SANDBOX_PAYMENT_METHOD_TYPE_NOT_FOUND (its card type doesn't declare initiation_type). It works in Argentina, Brazil, Chile, Colombia and Mexico.`,
       run: (id, st) => `New payment ${id} · Status: ${st}`, fail: 'The charge failed:', working: 'Processing…' },
     pt: { label: 'Salvar cartão', off: 'Não salvar', recurring: 'Assinatura', unscheduled: 'Compras futuras',
       desc: { '': 'Não salvar: pagamento único, a Rapyd não guarda o cartão.',
@@ -896,25 +898,30 @@
       cit: ['Compra com o cliente presente', 'O comprador volta e paga com o cartão salvo: ele inicia o pagamento (CIT). Em produção o emissor pode pedir CVV ou 3DS.'],
       recurringMit: ['Cobrar a assinatura sem o cliente', 'O lojista cobra a parcela periódica por conta própria, sem o cliente e sem CVV (transação iniciada pelo lojista, MIT).'],
       unscheduledMit: ['Cobrança não programada sem o cliente', 'O lojista cobra um valor que o cliente autorizou antes (uma recarga, um consumo), sem o cliente e sem CVV (MIT).'],
+      unsupported: (c) => `No sandbox de ${c} não é possível salvar o cartão: a Rapyd responde ERROR_SANDBOX_PAYMENT_METHOD_TYPE_NOT_FOUND (o tipo de cartão não declara initiation_type). Funciona na Argentina, Brasil, Chile, Colômbia e México.`,
       run: (id, st) => `Novo pagamento ${id} · Status: ${st}`, fail: 'A cobrança falhou:', working: 'Processando…' },
   };
   const SV = () => STORED[state.lang] || STORED.es;
+  // Same rule as the Worker (canSaveCard): the sandbox saves cards only for types that declare initiation_type.
+  const saveOk = () => (cardInfo()?.required?.payment_options || []).some((o) => o.name === 'initiation_type');
+  const saveType = () => saveOk() ? state.saveType : '';
   function renderSaveSetting() {
     const S = SV();
     document.querySelectorAll('[data-save-text]').forEach((el) => el.textContent = S[el.dataset.saveText]);
-    document.querySelectorAll('[data-save]').forEach((b) => { b.disabled = !API; b.setAttribute('aria-pressed', String(state.saveType === b.dataset.save)); });
-    $('#save-desc').innerHTML = ['', 'recurring', 'unscheduled'].map((k) => `<li class="${k === state.saveType ? 'on' : ''}">${esc(S.desc[k])}</li>`).join('')
-      + `<li>${esc(S.scope)}</li>`;
+    const ok = saveOk();
+    document.querySelectorAll('[data-save]').forEach((b) => { b.disabled = !API || (!ok && b.dataset.save !== ''); b.setAttribute('aria-pressed', String(saveType() === b.dataset.save)); });
+    $('#save-desc').innerHTML = ['', 'recurring', 'unscheduled'].map((k) => `<li class="${k === saveType() ? 'on' : ''}">${esc(S.desc[k])}</li>`).join('')
+      + `<li>${esc(ok ? S.scope : S.unsupported(t('countries')[state.country]))}</li>`;
   }
   function renderStored() {
     const box = $('#stored'), p = state.payment, S = SV();
     const paid = p?.id && (p.status === 'CLO' || (p.status === 'ACT' && !p.redirect_url));
-    if (!API || !state.saveType || !paid || $('#next').hidden) { box.hidden = true; return; }
+    if (!API || !saveType() || !paid || $('#next').hidden) { box.hidden = true; return; }
     const st = state.stored;
     if (!st || st.for !== p.id) { box.hidden = true; checkStored(p.id); return; }
     if (st.none) { box.innerHTML = `<h4>${esc(S.title)}</h4><p>${esc(S.none)}</p>`; box.hidden = false; return; }
     // Rapyd's mapping (docs: create-payment): a recurring card is charged as recurring; an unscheduled one by the customer or as unscheduled.
-    const btns = state.saveType === 'recurring' ? [['recurring', S.recurringMit]] : [['customer_present', S.cit], ['unscheduled', S.unscheduledMit]];
+    const btns = saveType() === 'recurring' ? [['recurring', S.recurringMit]] : [['customer_present', S.cit], ['unscheduled', S.unscheduledMit]];
     box.innerHTML = `<h4>${esc(S.title)}</h4><p>${esc(S.intro(st.card, st.cus))}</p>
       <div class="stored-actions">${btns.map(([it, [label, desc]]) => `<div>
         <button type="button" class="btn" data-stored="${it}" ${state.busy ? 'disabled' : ''}>${esc(label)} <code>initiation_type: ${it}</code></button>
@@ -1025,7 +1032,7 @@
   async function getCheckout(kind) {
     const tds = kind === 'card' && state.mode === 'per' && state.methodKey === 'card' ? state.threeDs : undefined;
     // Card on file on pages that take cards: the link, the one-button Toolkit and Toolkit → Card (not the wallet buttons).
-    const save = state.saveType && (kind === 'link' || kind === 'all' || (kind === 'card' && state.methodKey !== 'wallets')) ? state.saveType : undefined;
+    const save = saveType() && (kind === 'link' || kind === 'all' || (kind === 'card' && state.methodKey !== 'wallets')) ? saveType() : undefined;
     const key = `co|${state.country}|${state.lang}|${state.capture}|${tds}|${save}|${fxOn() ? state.fx : ''}|${kind}`;
     if (cache.has(key)) return cache.get(key);
     let out;
@@ -1494,7 +1501,7 @@
     const a = box.querySelector(`#${goId}`);
     if (go && a) {
       a.href = go;
-      a.addEventListener('click', () => { try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', mode); sessionStorage.setItem('pendingSave', state.saveType); } catch {} });
+      a.addEventListener('click', () => { try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', mode); sessionStorage.setItem('pendingSave', saveType()); } catch {} });
     }
     if (images.length) { const img = document.createElement('img'); img.src = images[0][1]; img.alt = 'QR'; img.width = 180; box.querySelector('[data-qr]').append(img); }
     if (logo) { const img = document.createElement('img'); img.src = logo; img.alt = p.payment_method_type || ''; img.style.cssText = 'height:56px;width:auto'; box.querySelector('[data-logo]').append(img); }
@@ -1538,7 +1545,7 @@
     const c = await getCheckout('link');
     if (c.error) { if (state.mode === 'link') show('err', c.noApi ? 'noApi' : 'apiErr', () => ' ' + t(c.noApi ? 'noApiBody' : 'apiErrBody')); return; }
     a.href = c.url; a.removeAttribute('aria-disabled');
-    a.onclick = () => { try { sessionStorage.setItem('pending3ds', c.id); sessionStorage.setItem('pendingMode', 'link'); sessionStorage.setItem('pendingCapture', String(state.capture)); sessionStorage.setItem('pendingSave', state.saveType); } catch {} };
+    a.onclick = () => { try { sessionStorage.setItem('pending3ds', c.id); sessionStorage.setItem('pendingMode', 'link'); sessionStorage.setItem('pendingCapture', String(state.capture)); sessionStorage.setItem('pendingSave', saveType()); } catch {} };
   }
 
   // ---- Direct card form, driven by GET /v1/payment_methods/{type}/required_fields of the country's card type
@@ -1672,7 +1679,7 @@
     const r = await api(`/required?country=${cc}`).catch(() => ({ ok: false }));
     if (!r.ok) return;
     cfg = cfg || {}; cfg.cards = cfg.cards || {};
-    cfg.cards[cc] = { ...cfg.cards[cc], live: true, required: { type: r.data.type, fields: r.data.required.fields, payment_method_options: r.data.required.payment_method_options.map((o) => o.name), trace: r.data.trace } };
+    cfg.cards[cc] = { ...cfg.cards[cc], live: true, required: { type: r.data.type, fields: r.data.required.fields, payment_method_options: r.data.required.payment_method_options.map((o) => o.name), payment_options: r.data.required.payment_options || [], trace: r.data.trace } };
   }
   async function refresh() {
     await loadRequired();
@@ -1724,7 +1731,7 @@
     resetTrail();
     const btn = $('#direct-btn'); btn.setAttribute('aria-disabled', 'true');
     show('info', 'loading');
-    const r = await api('/payments', { country: state.country, type: cardInfo()?.required?.type, capture: state.capture, fx: fxOn() ? state.fx : undefined, three_ds: state.threeDs, save: state.saveType || undefined, card, extra }).catch(() => ({ ok: false, data: {} }));
+    const r = await api('/payments', { country: state.country, type: cardInfo()?.required?.type, capture: state.capture, fx: fxOn() ? state.fx : undefined, three_ds: state.threeDs, save: saveType() || undefined, card, extra }).catch(() => ({ ok: false, data: {} }));
     btn.removeAttribute('aria-disabled');
     state.directTrace = { trace: r.data.trace, payment: r.data.payment };
     renderDev();
@@ -1734,7 +1741,7 @@
     if (p.redirect_url) {
       show('info', 'direct3ds', () => ' ' + t('direct3dsBody'));
       $('#direct-3ds').href = p.redirect_url; $('#direct-next').hidden = false;
-      try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', 'direct'); sessionStorage.setItem('pendingSave', state.saveType); } catch {}
+      try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', 'direct'); sessionStorage.setItem('pendingSave', saveType()); } catch {}
     } else {
       $('#direct-next').hidden = true;
       show('ok', p.captured ? 'okTitle' : 'authTitle', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);

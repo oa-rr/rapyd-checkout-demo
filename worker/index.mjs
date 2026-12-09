@@ -12,6 +12,10 @@ export const COUNTRIES = {
   PE: { currency: 'PEN', total: 100 },
   CR: { currency: 'CRC', total: 900 }, GT: { currency: 'GTQ', total: 100 }, HN: { currency: 'HNL', total: 500 }, SV: { currency: 'USD', total: 50 },
 };
+// Test phone of each country for the customers the demo creates (some types require one, e.g. Peru's card),
+// so Rapyd's pages never prefill a foreign (+1) number.
+export const PHONES = { AR: '+5491123456789', BR: '+5511987654321', CL: '+56912345678', CO: '+573001234567', MX: '+525512345678',
+  PA: '+50761234567', PE: '+51987654321', CR: '+50688123456', GT: '+50251234567', HN: '+50491234567', SV: '+50371234567' };
 const LANGS = ['es', 'en', 'pt'];
 const CATEGORIES = ['card', 'bank_redirect', 'bank_transfer', 'ewallet', 'cash'];
 // The one-button checkout lists categories in the order sent (Rapyd docs): card first, then the country's others.
@@ -44,6 +48,9 @@ export function buildStoredPayment(first, initiation, urls, required) {
     capture: true, merchant_reference_id: `store-${Date.now()}`, ...urls,
     ...((required?.payment_method_options || []).some((o) => o.name === 'installments') ? { payment_method_options: { installments: '1' } } : {}) };
 }
+// The sandbox saves cards only for card types that declare initiation_type (tested 9 Dec: AR, BR, CL, CO, MX save;
+// CR, GT, HN, PA, PE, SV fail with ERROR_SANDBOX_PAYMENT_METHOD_TYPE_NOT_FOUND, in the API and the checkout page).
+export const canSaveCard = (required) => (required?.payment_options || []).some((o) => o.name === 'initiation_type');
 export const cardFirst = (list) => CATEGORIES.filter((c) => list.some((x) => x.category === c));
 const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
   'language', 'merchant_reference_id', 'payment_method_type', 'payment_method_type_categories', 'captured', 'paid', 'refunded',
@@ -199,10 +206,15 @@ export default {
       const categories = category ? [category] : all.error ? null : cardFirst(all.list);
       // Card on file (docs: create-checkout-page): a customer, the saved card's purpose, and for recurring save_payment_method true
       // (Rapyd then saves it without asking); for unscheduled the page shows "Usar la tarjeta para pagos futuros".
-      const save = SAVE_TYPES.includes(q.save) && !sub && (!category || category === 'card') ? q.save : null;
+      let save = SAVE_TYPES.includes(q.save) && !sub && (!category || category === 'card') ? q.save : null;
+      if (save) {
+        const ms = all || await methodsFor(env, country);
+        const type = ms.error ? null : defaultCardType(ms.list.filter((x) => x.category === 'card'));
+        if (!type || !canSaveCard((await requiredFieldsFor(env, type)).data)) save = null;
+      }
       let customer;
       if (save) {
-        const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: 'john.doe@example.com' });
+        const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
         customer = cu.data.id;
       }
@@ -232,7 +244,7 @@ export default {
       if (probe.missing || probe.invalid) return json({ error: 'bad_fields', missing: probe.missing, invalid: probe.invalid }, 400, origin);
       let customer;
       if (rf.data.payment_options?.some((o) => o.name === 'customer' && o.is_required)) {
-        const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: fields.email || 'john.doe@example.com', phone_number: '+14155550100' });
+        const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: fields.email || 'john.doe@example.com', phone_number: PHONES[country] });
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
         customer = cu.data.id;
       }
@@ -258,10 +270,10 @@ export default {
       if (!type) return json({ error: 'no_card_method' }, 502, origin);
       const rf = await requiredFieldsFor(env, type);
       if (!rf.ok) return json({ trace: rf.trace, error: 'rapyd' }, 502, origin);
-      const save = SAVE_TYPES.includes(q.save) ? q.save : null;
+      const save = SAVE_TYPES.includes(q.save) && canSaveCard(rf.data) ? q.save : null;
       let customer;
       if (save || rf.data.payment_options?.some((o) => o.name === 'customer' && o.is_required)) {
-        const cu = await rapyd(env, 'post', '/v1/customers', { name: card.name || 'John Doe', email: 'john.doe@example.com' });
+        const cu = await rapyd(env, 'post', '/v1/customers', { name: card.name || 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
         customer = cu.data.id;
       }
@@ -269,7 +281,11 @@ export default {
       const built = buildCardPayment({ type, required: rf.data, card, extra, threeDs: q.three_ds === true, capture,
         amount, currency, customer, urls: { complete_payment_url: back('exito'), error_payment_url: back('error') } });
       const body = built.missing ? built : { ...built, ...fx,
-        ...(save ? { save_payment_method: true, initiation_type: 'customer_present', payment_method: { ...built.payment_method, fields: { ...built.payment_method.fields, recurrence_type: save } } } : {}) };
+        // initiation_type only where the type declares it (CR, GT, HN, PA, PE, SV fail with it: ERROR_SANDBOX_PAYMENT_METHOD_TYPE_NOT_FOUND).
+        ...(save ? { save_payment_method: true,
+          ...((rf.data.payment_options || []).some((o) => o.name === 'initiation_type') ? { initiation_type: 'customer_present' } : {}),
+          // recurrence_type only where the card type declares it (CL, CR, GT, HN, PA, SV reject it: UNKNOWN_PAYMENT_METHOD_FIELD).
+          ...((rf.data.fields || []).some((f) => f.name === 'recurrence_type') ? { payment_method: { ...built.payment_method, fields: { ...built.payment_method.fields, recurrence_type: save } } } : {}) } : {}) };
       if (body.missing) return json({ error: 'missing_fields', missing: body.missing }, 400, origin);
       const p = await rapyd(env, 'post', '/v1/payments', body);
       return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
