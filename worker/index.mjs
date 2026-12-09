@@ -118,7 +118,7 @@ export default {
       for (const type of visa) {
         last = await rapyd(env, 'post', '/v1/payments', {
           amount: C.total, currency: C.currency, capture, merchant_reference_id: `store-${Date.now()}`,
-          payment_method: { type, fields: { number: card.number, expiration_month: card.expiration_month, expiration_year: card.expiration_year, cvv: card.cvv, name: String(card.name || 'John Doe').slice(0, 64), ...extra } },
+          payment_method: { type, fields: { number: card.number, expiration_month: card.expiration_month, expiration_year: card.expiration_year, cvv: card.cvv, ...(card.name ? { name: String(card.name).slice(0, 64) } : {}), ...extra } },
           payment_method_options: { '3d_required': q.three_ds === true },
           complete_payment_url: back('exito'), error_payment_url: back('error'),
         });

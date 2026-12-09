@@ -109,6 +109,7 @@
   .card-form .full { grid-column: 1 / -1; }
   .option.is-disabled { opacity: .55; }
   .option.is-disabled label { cursor: not-allowed; }
+  .card-form label[hidden] { display: none; }
   .card-extra { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .card-extra:empty { display: none; }
   .card-form .opt { font-weight: 500; color: var(--grey-3); }
@@ -570,7 +571,14 @@
   // not restricted). Rapyd's card icons return 403, so official marks come from Simple Icons; brands it lacks
   // (Elo, Naranja, Cabal, Argencard, Codensa) show their name instead of an invented logo.
   const SIMPLE_ICONS = { visa: 'visa', mastercard: 'mastercard', amex: 'americanexpress', diners: 'dinersclub', discover: 'discover' };
-  const brandLogo = (b) => b.image || (SIMPLE_ICONS[b.brand] ? `https://cdn.simpleicons.org/${SIMPLE_ICONS[b.brand]}` : { text: b.name });
+  // Local brands missing from Simple Icons: their logos on Wikimedia Commons. Argencard and Codensa have none public.
+  const WM = 'https://upload.wikimedia.org/wikipedia/commons/thumb/';
+  const LOCAL_LOGOS = {
+    elo: WM + 'd/da/Elo_card_association_logo_-_black_text.svg/120px-Elo_card_association_logo_-_black_text.svg.png',
+    naranja: WM + 'f/f5/Logo_Naranja.png/120px-Logo_Naranja.png',
+    cabal: WM + '2/2b/Logo_Tarjeta_Cabal.svg/120px-Logo_Tarjeta_Cabal.svg.png',
+  };
+  const brandLogo = (b) => b.image || LOCAL_LOGOS[b.brand] || (SIMPLE_ICONS[b.brand] ? `https://cdn.simpleicons.org/${SIMPLE_ICONS[b.brand]}` : { text: b.name });
   const cardInfo = () => cfg?.cards?.[state.country];
   const cardLogos = () => (cardInfo()?.brands || [{ brand: 'visa' }, { brand: 'mastercard' }]).map(brandLogo);
   function logoEl(x) {
@@ -887,7 +895,8 @@
   const reqField = (n) => cardInfo()?.required?.fields.find((x) => x.name === n);
   function renderCardForm() {
     $('#card-brands').replaceChildren(...cardLogos().map(logoEl));
-    document.querySelectorAll('[data-opt]').forEach((e) => { const x = reqField(e.dataset.opt); e.textContent = x && !x.is_required ? t('optional') : ''; });
+    // Only what required_fields marks as required is asked (e.g. the name is optional for Colombian cards, so it is hidden).
+    document.querySelectorAll('[data-opt]').forEach((e) => { const x = reqField(e.dataset.opt); e.closest('label').hidden = !!x && !x.is_required; });
     const box = $('#card-extra');
     const prev = Object.fromEntries([...box.querySelectorAll('[name]')].map((i) => [i.name, i.value]));
     box.replaceChildren(...(cardInfo()?.required?.fields || []).filter((x) => x.is_required && !BASE_FIELDS.includes(x.name)).map((x) => {
@@ -995,7 +1004,7 @@
     e.preventDefault();
     const f = new FormData(e.target);
     const [mm, yy] = String(f.get('exp')).split('/').map((x) => x.trim());
-    const card = { number: String(f.get('number')).replace(/\D/g, ''), expiration_month: mm || '', expiration_year: yy || '', cvv: String(f.get('cvv')).trim(), name: String(f.get('name')).trim() };
+    const card = { number: String(f.get('number')).replace(/\D/g, ''), expiration_month: mm || '', expiration_year: yy || '', cvv: String(f.get('cvv')).trim(), name: $('#card-form [name="name"]').closest('label').hidden ? '' : String(f.get('name')).trim() };
     const el = e.target.elements;
     [[el.number, card.number, 'number'], [el.exp, card.expiration_month, 'expiration_month'], [el.exp, card.expiration_year, 'expiration_year'], [el.cvv, card.cvv, 'cvv'], [el.name, card.name, 'name']]
       .reduce((done, [input, v, n]) => { if (done.has(input)) return done; if (!checkField(input, v, n)) done.add(input); return done; }, new Set());
