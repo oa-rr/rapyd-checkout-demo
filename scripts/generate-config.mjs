@@ -8,8 +8,8 @@ const SITE_URL = process.env.SITE_URL; // e.g. https://oa-rr.github.io/rapyd-che
 const OUT = process.argv[2] || 'config.json';
 
 const COUNTRY = 'CO', CURRENCY = 'COP';
-// Total 100.000 COP: product 90.000 (IVA 19 % included) + shipping 10.000. Must match index.html ORDER.
-const ORDER = { product: 'Audífonos inalámbricos Nova', qty: 1, price: 90000, shipping: 10000 };
+// Colombia total from worker COUNTRIES (below 1000 so the sandbox does not force 3DS): 90 % product (IVA included) + 10 % shipping.
+const ORDER = { product: 'Audífonos inalámbricos Nova', qty: 1, price: Math.round(COUNTRIES.CO.total * 0.9), shipping: Math.round(COUNTRIES.CO.total * 0.1) };
 const AMOUNT = ORDER.qty * ORDER.price + ORDER.shipping;
 // Page lives 30 days (Rapyd's max); the workflow recreates everything daily.
 const PAGE_EXPIRATION = Math.floor(Date.now() / 1000) + 30 * 24 * 3600 - 3600;

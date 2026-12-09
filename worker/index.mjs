@@ -4,10 +4,12 @@ const BASE_URL = 'https://sandboxapi.rapyd.net'; // sandbox only, never producti
 const ALLOWED_ORIGIN = 'https://oa-rr.github.io';
 
 // Fixed server-side: the browser never chooses amounts. Totals include tax and shipping.
+// Totals stay below 1000: in the sandbox any card amount >= 1000 forces 3DS, so the 3DS toggle only means
+// something below it (docs: simulating-create-payment-with-3ds). Also outside the error-simulation ranges.
 export const COUNTRIES = {
-  AR: { currency: 'ARS', total: 30000 }, BR: { currency: 'BRL', total: 130 }, CL: { currency: 'CLP', total: 23000 },
-  CO: { currency: 'COP', total: 100000 }, MX: { currency: 'MXN', total: 450 }, PA: { currency: 'USD', total: 25 },
-  PE: { currency: 'PEN', total: 90 },
+  AR: { currency: 'ARS', total: 900 }, BR: { currency: 'BRL', total: 100 }, CL: { currency: 'CLP', total: 900 },
+  CO: { currency: 'COP', total: 900 }, MX: { currency: 'MXN', total: 500 }, PA: { currency: 'USD', total: 50 },
+  PE: { currency: 'PEN', total: 100 },
 };
 const LANGS = ['es', 'en', 'pt'];
 const CATEGORIES = ['card', 'bank_redirect', 'bank_transfer', 'ewallet', 'cash'];

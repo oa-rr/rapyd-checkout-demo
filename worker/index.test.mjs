@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { sign, maskBody } from './index.mjs';
+import worker, { COUNTRIES, sign, maskBody } from './index.mjs';
 import { sign as nodeSign } from '../scripts/rapyd.mjs';
 
 test('Web Crypto sign() matches the Node signer (and so the docs vector)', async () => {
@@ -35,7 +35,7 @@ test('capture=false reaches Rapyd and the response trace never carries keys or t
   const text = await res.text();
   assert.equal(res.status, 200);
   assert.equal(sent.at(-1).body.capture, false);
-  assert.equal(sent.at(-1).body.amount, 100000); // server-side amount
+  assert.equal(sent.at(-1).body.amount, COUNTRIES.CO.total); // server-side amount
   assert.ok(!text.includes('rsk_test') && !text.includes('rak_test') && !text.includes('4111111111111111'));
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://oa-rr.github.io');
 });
@@ -95,4 +95,16 @@ test('complete payment (sandbox) derives param1/param2 from the payment category
   }
   payment = { id, status: 'ACT', payment_method_type_category: 'card' };
   assert.equal((await call(`/payments/${id}/complete`, { method: 'POST', body: '{}' })).status, 400);
+});
+
+import { readFileSync } from 'node:fs';
+test('country totals are round, below the sandbox 3DS threshold (1000) and outside the error-simulation ranges; page matches', () => {
+  const ERR = [[2000, 2009], [2020, 2029], [2080, 2089], [2120, 2129], [2180, 2189], [4000, 4009]];
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const [cc, { total }] of Object.entries(COUNTRIES)) {
+    assert.ok(total < 1000, `${cc} ${total} >= 1000 forces 3DS in sandbox`);
+    assert.ok(Number.isInteger(total) && total % 10 === 0 && total * 0.1 === Math.round(total * 0.1), `${cc} ${total} not round`);
+    assert.ok(!ERR.some(([a, b]) => total >= a && total <= b), `${cc} ${total} in an error range`);
+    assert.match(page, new RegExp(`${cc}: \\{ currency: '[A-Z]{3}', total: ${total},`), `${cc} total differs in index.html`);
+  }
 });
