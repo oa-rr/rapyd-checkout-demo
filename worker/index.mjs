@@ -213,9 +213,10 @@ export default {
         if (!type || !canSaveCard((await requiredFieldsFor(env, type)).data)) save = null;
       }
       let customer;
-      // A customer with a phone of the country on one-method non-card pages, so Rapyd's phone field opens on that country
-      // (without it Peru's Yape showed CO +57). Not on pages that take cards: there a customer adds the "save card" box.
-      const phoneCustomer = !save && category && category !== 'card';
+      // E-wallet pages get a customer with a phone of the country, so Rapyd's phone field opens on it (without one Peru's Yape
+      // showed CO +57). Only e-wallets: with a customer, Colombia's PSE fails ("Algo salió mal", tested 9 Dec), and on card
+      // pages it adds the "save card" box.
+      const phoneCustomer = !save && category === 'ewallet';
       if (save || phoneCustomer) {
         const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
