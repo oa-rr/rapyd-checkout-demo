@@ -35,3 +35,7 @@
     at RapydCheckoutToolkit._initDigitalProviders (https://sandboxcheckouttoolkit.rapyd.net/:249:14)
     at https://sandboxcheckouttoolkit.rapyd.net/:391:22 @ https://sandboxcheckouttoolkit.rapyd.net/:423
 [   45487ms] [ERROR] Failed to load resource: the server responded with a status of 403 () @ https://iconslib.rapyd.net/checkout/co_nequi_rec_ewallet.png?timestamp=1796832531273:1
+[  465548ms] [ERROR] Failed to load resource: the server responded with a status of 403 () @ https://iconslib.rapyd.net/checkout/co_pse_paycash_bank.png?timestamp=1796832941286:1
+[  465555ms] [ERROR] Failed to load resource: the server responded with a status of 403 () @ https://iconslib.rapyd.net/checkout/co_pse_davibank_bank.png?timestamp=1796832941286:1
+[  465605ms] [ERROR] Failed to load resource: the server responded with a status of 403 () @ https://iconslib.rapyd.net/checkout/co_pse_accion_fiduciaria_bank.png?timestamp=1796832941284:1
+[  465623ms] [ERROR] Failed to load resource: the server responded with a status of 403 () @ https://iconslib.rapyd.net/checkout/co_pse_banco_contactar_bank.png?timestamp=1796832941285:1

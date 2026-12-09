@@ -28,7 +28,7 @@
   /* Announcement + header */
   .announce { background: var(--black); color: var(--white); text-align: center; font-size: .85rem; font-weight: 700; padding: 7px 16px; letter-spacing: .03em; }
   header.site { border-bottom: 1px solid var(--grey-2); background: var(--white); }
-  .site .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
+  header.site .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
   .logo { font-size: 1.75rem; line-height: 1; text-decoration: none; white-space: nowrap; }
   nav.cats { display: flex; gap: 22px; margin-right: auto; }
   nav.cats a { text-decoration: none; font-weight: 700; font-size: .92rem; text-transform: uppercase; letter-spacing: .03em; padding: 4px 0; border-bottom: 2px solid transparent; }
@@ -128,7 +128,7 @@
     .wrap { padding: 0 16px; }
     nav.cats { display: none; }
     .menu-btn { display: inline-grid; place-items: center; }
-    .site .wrap { gap: 14px; height: 58px; }
+    header.site .wrap { gap: 14px; height: 58px; }
     .logo { font-size: 1.35rem; margin-right: auto; }
     .icons { gap: 14px; }
     .icon-search, .icon-user { display: none !important; }
@@ -317,7 +317,7 @@
 
 <script>
 (() => {
-  const ORDER = { qty: 1, price: 389900, shipping: 12000 };
+  const ORDER = { qty: 1, price: 389900, shipping: 12000 }; // must match scripts/generate-config.mjs ORDER
   const T = {
     es: { locale: 'es-CO', html: 'es-CO',
       devTitle: 'Vista técnica', devClose: 'Ocultar', devClear: 'Limpiar eventos', devEvents: 'Eventos del Toolkit (en vivo)', devEventsNote: 'Lo que el Toolkit emite en window mientras pagas.', devNoEvents: 'Aún no hay eventos.', devServer: 'Tu servidor → Rapyd', devServerNote: 'Lo ejecuta GitHub Actions a diario. Las llaves viven solo en el servidor; el navegador nunca las ve.', devResp: 'Respuesta de Rapyd', devBrowser: 'Navegador', devBrowserLink: 'El botón solo redirige a redirect_url. Al terminar, Rapyd vuelve a complete_payment_url o error_payment_url.', devBrowserTk: 'El Toolkit pinta el checkout en un iframe dentro de #rapyd-checkout. Solo necesita el id del checkout.', devSig: 'Cómo se firma la petición', devMethods: 'Medios disponibles en Colombia', devPick: 'Elige un medio de pago a la izquierda para ver su checkout.', devFilterNote: 'Cada botón usa su propio checkout, filtrado por categoría.',

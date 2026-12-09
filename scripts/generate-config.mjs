@@ -7,7 +7,7 @@ const SITE_URL = process.env.SITE_URL; // e.g. https://oa-rr.github.io/rapyd-che
 const OUT = process.argv[2] || 'config.json';
 
 const COUNTRY = 'CO', CURRENCY = 'COP';
-const ORDER = { product: 'Audífonos inalámbricos Aura', qty: 1, price: 189900, shipping: 12000 };
+const ORDER = { product: 'Tenis de running Aero 3', qty: 1, price: 389900, shipping: 12000 }; // must match index.html ORDER
 const AMOUNT = ORDER.qty * ORDER.price + ORDER.shipping;
 // Page lives 30 days (Rapyd's max); the workflow recreates everything daily.
 const PAGE_EXPIRATION = Math.floor(Date.now() / 1000) + 30 * 24 * 3600 - 3600;
