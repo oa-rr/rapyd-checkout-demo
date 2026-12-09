@@ -1065,6 +1065,14 @@
     box.hidden = false;
   }
 
+  // Clipboard API first; the old execCommand path where the API is blocked (some in-app browsers, no permission).
+  async function copyText(v) {
+    try { await navigator.clipboard.writeText(v); return true; } catch {}
+    const ta = document.createElement('textarea'); ta.value = v; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); return ok;
+  }
   // Rapyd's documented sandbox cards (docs.rapyd.net "Card Numbers for Testing"), with a copy button each.
   function renderTestCards() {
     document.querySelectorAll('[data-test-cards]').forEach((slot) => {
@@ -1077,7 +1085,7 @@
         const txt = document.createElement('span'); txt.innerHTML = `<span class="n">${esc(n)}</span> <span class="s">${esc(sc)}</span>`;
         const b = document.createElement('button'); b.type = 'button'; b.textContent = t('copy');
         b.addEventListener('click', async () => {
-          try { await navigator.clipboard.writeText(n.replace(/\s/g, '')); b.textContent = t('copied'); setTimeout(() => (b.textContent = t('copy')), 1500); } catch {}
+          if (await copyText(n.replace(/\s/g, ''))) { b.textContent = t('copied'); setTimeout(() => (b.textContent = t('copy')), 1500); }
         });
         li.append(txt, b); return li;
       }));
