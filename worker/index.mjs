@@ -29,6 +29,8 @@ export function fxExpiration(required, now = Date.now()) {
   const secs = Math.min(Math.max(86400, required?.minimum_expiration_seconds || 0), required?.maximum_expiration_seconds || 86400);
   return Math.floor(now / 1000) + secs;
 }
+// Countries whose sandbox card checkout accepts 3d_required (tested 9 Dec; MX declares it but fails with ERROR_CREATE_HOSTED_PAGE_PAYMENT).
+export const TDS_CHECKOUT = ['CO'];
 export const splitPse = (list, sub) => list.filter((x) => x.category === 'bank_redirect' && !x.is_restricted && /_pse_/.test(x.type) === (sub === 'pse')).map((x) => x.type);
 export const cardFirst = (list) => CATEGORIES.filter((c) => list.some((x) => x.category === c));
 const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
@@ -186,7 +188,7 @@ export default {
       const r = await rapyd(env, 'post', '/v1/checkout', {
         ...fxFields(q.fx, C), country, language: lang, ...(category === 'card' ? { capture } : {}),
         // Like capture, 3d_required only on card-only checkouts: with it, Rapyd fails the cash/bank payments of a mixed page (tested 9 Dec).
-        ...(category === 'card' && !sub && typeof q.three_ds === 'boolean' ? { payment_method_options: { '3d_required': q.three_ds } } : {}),
+        ...(category === 'card' && !sub && TDS_CHECKOUT.includes(country) && typeof q.three_ds === 'boolean' ? { payment_method_options: { '3d_required': q.three_ds } } : {}),
         merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',
         page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
         complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
