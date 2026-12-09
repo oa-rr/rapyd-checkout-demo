@@ -7,8 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='black'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800'>A</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Barlow (OFL), a free DIN-style face. -->
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700;800&family=Barlow+Condensed:ital,wght@1,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
     --black: #000; --white: #fff; --grey-1: #ECEFF1; --grey-2: #D3D7DA; --grey-3: #767677;
@@ -23,7 +22,8 @@
   :focus-visible { outline: 2px solid var(--black); outline-offset: 3px; }
   button { font: inherit; cursor: pointer; color: inherit; }
   .wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
-  .condensed { font-family: "Barlow Condensed", "Barlow", sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: .005em; }
+  .condensed { font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; }
+  .logo-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--black); color: var(--white); font-size: 1rem; margin-right: 10px; vertical-align: middle; letter-spacing: 0; }
 
   /* Announcement + header */
   .announce { background: var(--black); color: var(--white); text-align: center; font-size: .85rem; font-weight: 700; padding: 7px 16px; letter-spacing: .03em; }
@@ -75,8 +75,8 @@
   .option-body { padding: 0 18px 18px 54px; }
   .option-body[hidden] { display: none; }
 
-  .btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 18px; border: 0; background: var(--black); color: var(--white); padding: 16px 22px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; text-decoration: none; box-shadow: 3px 3px 0 var(--white), 3px 3px 0 1px var(--black); transition: box-shadow .12s, color .12s; }
-  .btn:hover { box-shadow: 0 0 0 var(--white), 0 0 0 1px var(--black); color: var(--grey-2); }
+  .btn { display: inline-flex; align-items: center; gap: 14px; border: 0; border-radius: 999px; background: var(--black); color: var(--white); padding: 15px 26px; font-weight: 700; text-decoration: none; transition: background .12s; }
+  .btn:hover { background: #333; }
   .btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
 
   .methods { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
@@ -184,7 +184,7 @@
     <button class="menu-btn" type="button" data-i18n-label="menu">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </button>
-    <a class="logo condensed" href="#">Alejo's Store</a>
+    <a class="logo condensed" href="#"><span class="logo-mark" aria-hidden="true">A</span>Alejo's Store</a>
     <nav class="cats" data-i18n-label="categories">
       <a href="#" data-i18n="navMen"></a><a href="#" data-i18n="navWomen"></a><a href="#" data-i18n="navKids"></a><a href="#" data-i18n="navRun"></a><a href="#" data-i18n="navSale"></a>
     </nav>
@@ -234,7 +234,7 @@
                   <span><span class="option-title" data-i18n="optLink"></span><span class="option-desc" data-i18n="optLinkDesc"></span></span>
                   <span class="option-tag" data-i18n="tagHosted"></span></label>
                 <div class="option-body" data-for="link">
-                  <a id="hosted-btn" class="btn" href="#" aria-disabled="true"><span data-i18n="linkBtn"></span><span aria-hidden="true">⟶</span></a>
+                  <a id="hosted-btn" class="btn" href="#" aria-disabled="true"><span data-i18n="linkBtn"></span></a>
                 </div>
               </div>
               <div class="option">
