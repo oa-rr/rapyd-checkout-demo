@@ -151,6 +151,9 @@
   .hint-panel a:hover { text-decoration-color: currentColor; }
   .docs { margin: -8px 18px 14px 54px; }
   .option { overflow: visible; } /* the hint panels float outside the card */
+  /* Each frosted card is its own layer (backdrop-filter): lift the card, and the method button, whose hint is open. */
+  .option:has(details.hint[open]), .methods button:has(details.hint[open]), #toolkit-wrap:has(details.hint[open]) { position: relative; z-index: 30; }
+  .hint[open] { z-index: 31; }
   @container (max-width: 980px) { .docs { margin: -4px 14px 12px; } }
   .test-cards.hint { border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; max-width: none; margin: 0 0 12px; }
   .test-cards.hint > summary { padding: 4px 12px 4px 5px; }
