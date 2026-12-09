@@ -35,7 +35,7 @@ function checkout(ref, filter = {}) {
   }, keys);
 }
 
-const CATEGORY_LABEL = { card: 'Tarjeta', bank_redirect: 'Banca en línea', ewallet: 'Billetera', cash: 'Efectivo', bank_transfer: 'Transferencia' };
+const CATEGORY_LABEL = { card: 'Tarjeta', bank_redirect: 'PSE y bancos', ewallet: 'Billetera (Nequi)', cash: 'Efectivo', bank_transfer: 'Transferencia' };
 
 try {
   const methods = (await rapyd('get', `/v1/payment_methods/countries/${COUNTRY.toLowerCase()}?currency=${CURRENCY}`, null, keys))
@@ -43,14 +43,13 @@ try {
   if (!methods.length) throw new Error(`Rapyd no devolvió medios de pago para ${COUNTRY}/${CURRENCY}`);
   console.log(`Medios ${COUNTRY}: ${methods.map((m) => `${m.type}(${m.category})`).join(', ')}`);
 
-  // One button for all card brands (filtered by category); one per type for every other method.
-  const cards = methods.filter((m) => m.category === 'card');
-  const groups = [
-    ...(cards.length ? [{ key: 'card', label: 'Tarjeta', category: 'card', image: cards[0].image, filter: { payment_method_type_categories: ['card'] } }] : []),
-    ...methods.filter((m) => m.category !== 'card').map((m) => ({
-      key: m.type, label: m.name, category: m.category, image: m.image, filter: { payment_method_types_include: [m.type] },
-    })),
-  ];
+  // One checkout per category: Colombia's sandbox lists ~100 types (each PSE bank is its own type).
+  const categories = [...new Set(methods.map((m) => m.category))];
+  const groups = categories.map((cat) => {
+    const ms = methods.filter((m) => m.category === cat);
+    const examples = [...new Set(ms.map((m) => m.name))].slice(0, 3).join(', ');
+    return { key: cat, label: CATEGORY_LABEL[cat] || cat, category: cat, image: ms[0].image, examples, filter: { payment_method_type_categories: [cat] } };
+  });
 
   const hosted = await checkout('link');
   const all = await checkout('all');
@@ -58,7 +57,7 @@ try {
   for (const g of groups) {
     try {
       const c = await checkout(g.key.slice(0, 30), g.filter);
-      perMethod.push({ key: g.key, label: g.label, category: g.category, category_label: CATEGORY_LABEL[g.category] || g.category, image: g.image, id: c.id });
+      perMethod.push({ key: g.key, label: g.label, examples: g.examples, image: g.image, id: c.id });
     } catch (e) {
       console.log(`::warning::Se omite ${g.key}: ${e.message}`);
     }

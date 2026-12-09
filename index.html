@@ -314,7 +314,7 @@
         b.setAttribute('aria-pressed', 'false');
         if (m.image) { const img = document.createElement('img'); img.src = m.image; img.alt = ''; img.loading = 'lazy'; b.append(img); }
         b.append(document.createTextNode(m.label + ' '));
-        const s = document.createElement('small'); s.textContent = m.category_label; b.append(s);
+        b.title = m.examples || '';
         b.addEventListener('click', () => {
           box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
           mountToolkit(m.id);
