@@ -95,13 +95,13 @@
   .btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
 
   .methods { display: grid; gap: 8px; margin-bottom: 14px; }
-  .methods button { display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: 14px; width: 100%; text-align: left; border: 1px solid var(--grey-2); background: var(--white); padding: 12px 14px; border-radius: 10px; }
+  .methods button { display: grid; grid-template-columns: 102px 1fr; align-items: center; gap: 14px; width: 100%; text-align: left; border: 1px solid var(--grey-2); background: var(--white); padding: 12px 14px; border-radius: 10px; }
   .logos { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   /* Every logo (image or name) sits in the same 48x24 rounded rectangle. */
   .logos img, .logos .chip { width: 48px; height: 24px; box-sizing: border-box; border: 1px solid var(--grey-2); border-radius: 6px; background: #fff; }
   .logos img { object-fit: contain; padding: 1px; }
   .logos .chip { display: inline-flex; align-items: center; justify-content: center; padding: 0 3px; font-size: .55rem; font-weight: 700; line-height: 1; text-align: center; overflow: hidden; }
-  .methods .logos { max-width: 210px; }
+  .methods .logos { display: grid; grid-template-columns: repeat(2, 48px); gap: 4px; }
   .card-brands { margin: 0 0 12px; }
   .methods .m-label { display: block; font-weight: 700; }
   .methods .m-ex { display: block; color: var(--grey-3); font-size: .85rem; }
