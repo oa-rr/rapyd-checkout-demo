@@ -1,0 +1,24 @@
+[     947ms] TypeError: Cannot set properties of null (setting 'innerHTML')
+    at renderEvents (https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833755398:541:32)
+    at logEvent (https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833755398:538:5)
+    at https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833755398:554:55
+    at RapydCheckoutToolkit._sendParentMessage (https://sandboxcheckouttoolkit.rapyd.net/:226:14)
+    at https://sandboxcheckouttoolkit.rapyd.net/:404:20
+[    1352ms] TypeError: Cannot set properties of null (setting 'innerHTML')
+    at renderEvents (https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833755398:541:32)
+    at logEvent (https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833755398:538:5)
+    at https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833755398:554:55
+    at RapydCheckoutToolkit._sendParentMessage (https://sandboxcheckouttoolkit.rapyd.net/:226:14)
+    at https://sandboxcheckouttoolkit.rapyd.net/:404:20
+[   10578ms] TypeError: Cannot set properties of null (setting 'innerHTML')
+    at renderEvents (https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833765037:541:32)
+    at logEvent (https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833765037:538:5)
+    at https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833765037:554:55
+    at RapydCheckoutToolkit._sendParentMessage (https://sandboxcheckouttoolkit.rapyd.net/:226:14)
+    at https://sandboxcheckouttoolkit.rapyd.net/:404:20
+[   10976ms] TypeError: Cannot set properties of null (setting 'innerHTML')
+    at renderEvents (https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833765037:541:32)
+    at logEvent (https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833765037:538:5)
+    at https://oa-rr.github.io/rapyd-checkout-demo/?v=1796833765037:554:55
+    at RapydCheckoutToolkit._sendParentMessage (https://sandboxcheckouttoolkit.rapyd.net/:226:14)
+    at https://sandboxcheckouttoolkit.rapyd.net/:404:20

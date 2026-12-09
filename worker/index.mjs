@@ -1,0 +1,135 @@
+// Sandbox-only backend for the demo: signs Rapyd calls with keys stored as Worker secrets.
+// Every response carries a masked trace of the Rapyd call for the page's technical view.
+const BASE_URL = 'https://sandboxapi.rapyd.net'; // sandbox only, never production
+const ALLOWED_ORIGIN = 'https://oa-rr.github.io';
+
+// Fixed server-side: the browser never chooses amounts. Totals include tax and shipping.
+export const COUNTRIES = {
+  AR: { currency: 'ARS', total: 30000 }, BR: { currency: 'BRL', total: 130 }, CL: { currency: 'CLP', total: 23000 },
+  CO: { currency: 'COP', total: 100000 }, MX: { currency: 'MXN', total: 450 }, PA: { currency: 'USD', total: 25 },
+  PE: { currency: 'PEN', total: 90 },
+};
+const LANGS = ['es', 'en', 'pt'];
+const CATEGORIES = ['card', 'bank_redirect', 'bank_transfer', 'ewallet', 'cash'];
+const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
+  'language', 'merchant_reference_id', 'payment_method_type', 'payment_method_type_categories', 'captured', 'paid', 'refunded',
+  'refunded_amount', 'payment', 'failure_code', 'failure_message', 'auth_code', 'complete_payment_url', 'error_payment_url'];
+
+export async function sign({ method, path, salt, timestamp, accessKey, secretKey, body }) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secretKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, enc.encode(method.toLowerCase() + path + salt + timestamp + accessKey + secretKey + body));
+  const hex = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return btoa(hex);
+}
+
+export function maskBody(b) {
+  const f = b?.payment_method?.fields;
+  if (!f?.number) return b;
+  return { ...b, payment_method: { ...b.payment_method, fields: { ...f, number: f.number.slice(0, 4) + ' •••• •••• ' + f.number.slice(-4), cvv: '•••' } } };
+}
+
+async function rapyd(env, method, path, payload) {
+  const body = payload ? JSON.stringify(payload) : '';
+  const salt = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const headers = { 'content-type': 'application/json', access_key: env.RAPYD_ACCESS_KEY, salt, timestamp, idempotency: timestamp + salt,
+    signature: await sign({ method, path, salt, timestamp, accessKey: env.RAPYD_ACCESS_KEY, secretKey: env.RAPYD_SECRET_KEY, body }) };
+  const res = await fetch(BASE_URL + path, { method: method.toUpperCase(), headers, body: body || undefined });
+  const json = await res.json().catch(() => ({}));
+  const data = json?.data;
+  const trace = {
+    request: { method: method.toUpperCase(), url: BASE_URL + path,
+      headers: { ...headers, access_key: headers.access_key.slice(0, 4) + '••••', signature: '•••• (HMAC-SHA256)' }, body: maskBody(payload) || null },
+    response: { status: res.status, body: { status: json?.status,
+      data: Array.isArray(data) ? `[${data.length} items]` : Object.fromEntries(SHOWN.filter((k) => data?.[k] !== undefined).map((k) => [k, data[k]])) } },
+  };
+  return { ok: res.ok && json?.status?.status === 'SUCCESS', data, trace };
+}
+
+const methodsCache = new Map();
+async function methodsFor(env, country) {
+  if (methodsCache.has(country)) return methodsCache.get(country);
+  const r = await rapyd(env, 'get', `/v1/payment_methods/countries/${country.toLowerCase()}?currency=${COUNTRIES[country].currency}`);
+  if (r.ok) methodsCache.set(country, { list: r.data.filter((m) => m.status === 1), trace: r.trace });
+  return r.ok ? methodsCache.get(country) : { list: [], trace: r.trace, error: true };
+}
+
+function json(body, status, origin) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
+}
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get('origin') === ALLOWED_ORIGIN || (env.DEV_ORIGIN && req.headers.get('origin') === env.DEV_ORIGIN) ? req.headers.get('origin') : ALLOWED_ORIGIN;
+    if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' } });
+    if (!env.RAPYD_ACCESS_KEY || !env.RAPYD_SECRET_KEY) return json({ error: 'missing_keys' }, 500, origin);
+    const url = new URL(req.url);
+    const q = req.method === 'POST' ? await req.json().catch(() => ({})) : Object.fromEntries(url.searchParams);
+    const country = String(q.country || 'CO').toUpperCase();
+    const C = COUNTRIES[country];
+    if (!C) return json({ error: 'bad_country' }, 400, origin);
+    const lang = LANGS.includes(q.lang) ? q.lang : 'es';
+    const site = `${ALLOWED_ORIGIN}/rapyd-checkout-demo/`;
+    const back = (estado) => `${site}?estado=${estado}&lang=${lang}&country=${country}`;
+    const capture = q.capture !== false && q.capture !== 'false';
+    let m;
+
+    // Payment methods of a country, grouped by category (drives the per-method buttons).
+    if (url.pathname === '/methods' && req.method === 'GET') {
+      const r = await methodsFor(env, country);
+      if (r.error) return json({ error: 'rapyd', trace: r.trace }, 502, origin);
+      const cats = CATEGORIES.filter((c) => r.list.some((x) => x.category === c)).map((c) => ({
+        category: c, types: r.list.filter((x) => x.category === c).map((x) => ({ type: x.type, name: x.name, image: x.image })) }));
+      return json({ country, currency: C.currency, total: C.total, categories: cats, trace: r.trace }, 200, origin);
+    }
+
+    // Checkout page: hosted link or Toolkit, optionally filtered to one category; capture applies to cards.
+    if (url.pathname === '/checkout' && req.method === 'POST') {
+      const category = q.category && CATEGORIES.includes(q.category) ? q.category : null;
+      const r = await rapyd(env, 'post', '/v1/checkout', {
+        amount: C.total, country, currency: C.currency, language: lang, capture,
+        merchant_reference_id: `alejos-store-${Date.now()}`, description: 'Alejo\'s Store',
+        page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
+        complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
+        ...(category ? { payment_method_type_categories: [category] } : {}),
+      });
+      return json({ id: r.data?.id, redirect_url: r.data?.redirect_url, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+
+    // Direct card payment (merchant handles card data, PCI DSS Level 1).
+    if (url.pathname === '/payments' && req.method === 'POST') {
+      const card = q.card || {};
+      if (!/^\d{12,19}$/.test(card.number || '') || !/^\d{2}$/.test(card.expiration_month || '') || !/^\d{2}$/.test(card.expiration_year || '') || !/^\d{3,4}$/.test(card.cvv || '')) return json({ error: 'bad_card' }, 400, origin);
+      const r = await methodsFor(env, country);
+      const visa = r.list.filter((x) => x.category === 'card' && /visa/.test(x.type)).map((x) => x.type)
+        .sort((a, b) => /credit/.test(b) - /credit/.test(a));
+      let last;
+      for (const type of visa) {
+        last = await rapyd(env, 'post', '/v1/payments', {
+          amount: C.total, currency: C.currency, capture, merchant_reference_id: `alejos-store-${Date.now()}`,
+          payment_method: { type, fields: { number: card.number, expiration_month: card.expiration_month, expiration_year: card.expiration_year, cvv: card.cvv, name: String(card.name || 'John Doe').slice(0, 64) } },
+          payment_method_options: { '3d_required': false },
+          complete_payment_url: back('exito'), error_payment_url: back('error'),
+        });
+        if (last.ok) break;
+      }
+      if (!last) return json({ error: 'no_card_method' }, 502, origin);
+      return json({ payment: last.data, trace: last.trace, error: last.ok ? undefined : 'rapyd' }, last.ok ? 200 : 502, origin);
+    }
+
+    // Capture, void, refund and status of a payment.
+    if ((m = url.pathname.match(/^\/payments\/(payment_[0-9a-f]{32})\/(capture|cancel|refund)$/)) && req.method === 'POST') {
+      const [, id, action] = m;
+      const r = action === 'capture' ? await rapyd(env, 'post', `/v1/payments/${id}/capture`, {})
+        : action === 'cancel' ? await rapyd(env, 'delete', `/v1/payments/${id}`)
+        : await rapyd(env, 'post', '/v1/refunds', { payment: id, reason: 'Demo refund' });
+      return json({ result: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+    if ((m = url.pathname.match(/^\/payments\/(payment_[0-9a-f]{32})$/)) && req.method === 'GET') {
+      const r = await rapyd(env, 'get', `/v1/payments/${m[1]}`);
+      return json({ payment: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+    return json({ error: 'not_found' }, 404, origin);
+  },
+};

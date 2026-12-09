@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Test request signing
-        run: node --test scripts/rapyd.test.mjs
+        run: node --test scripts/rapyd.test.mjs worker/index.test.mjs
       - id: pages
         uses: actions/configure-pages@v5
       - name: Create sandbox checkouts

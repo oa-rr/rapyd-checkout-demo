@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { sign, maskBody } from './index.mjs';
+import { sign as nodeSign } from '../scripts/rapyd.mjs';
+
+test('Web Crypto sign() matches the Node signer (and so the docs vector)', async () => {
+  const args = { method: 'post', path: '/v1/checkout', salt: 'abc123salt99', timestamp: '1700000000', accessKey: 'ak_test', secretKey: 'sk_test', body: '{"a":"Audífonos"}' };
+  assert.equal(await sign(args), nodeSign(args));
+});
+
+test('maskBody hides card number and cvv', () => {
+  const b = maskBody({ payment_method: { fields: { number: '4111111111111111', cvv: '123' } } });
+  assert.equal(b.payment_method.fields.number, '4111 •••• •••• 1111');
+  assert.equal(b.payment_method.fields.cvv, '•••');
+});
+
+const env = { RAPYD_ACCESS_KEY: 'rak_test', RAPYD_SECRET_KEY: 'rsk_test' };
+const call = (path, init = {}) => worker.fetch(new Request('https://w.example' + path, { ...init, headers: { origin: 'https://oa-rr.github.io', 'content-type': 'application/json', ...(init.headers || {}) } }), env);
+
+test('rejects unknown countries, malformed ids and bad cards without calling Rapyd', async () => {
+  globalThis.fetch = async () => { throw new Error('must not call Rapyd'); };
+  assert.equal((await call('/methods?country=US')).status, 400);
+  assert.equal((await call('/payments/payment_xyz/capture', { method: 'POST', body: '{}' })).status, 404);
+  assert.equal((await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'CO', card: { number: 'abc' } }) })).status, 400);
+});
+
+test('capture=false reaches Rapyd and the response trace never carries keys or the card', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, body: init.body && JSON.parse(init.body) });
+    const data = url.includes('payment_methods') ? [{ type: 'co_credit_visa_card', category: 'card', status: 1 }] : { id: 'payment_' + 'a'.repeat(32), status: 'ACT', captured: false };
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
+  };
+  const res = await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'CO', capture: false, card: { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' } }) });
+  const text = await res.text();
+  assert.equal(res.status, 200);
+  assert.equal(sent.at(-1).body.capture, false);
+  assert.equal(sent.at(-1).body.amount, 100000); // server-side amount
+  assert.ok(!text.includes('rsk_test') && !text.includes('rak_test') && !text.includes('4111111111111111'));
+  assert.equal(res.headers.get('access-control-allow-origin'), 'https://oa-rr.github.io');
+});
