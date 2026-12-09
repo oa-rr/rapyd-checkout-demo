@@ -821,6 +821,7 @@
   // its result and a restart button; pending or authorized payments keep the steps (instructions, capture).
   const FINAL_MSGS = ['okTitle', 'failTitle', 'expTitle', 'retOk', 'retErr', 'retCancel', 'stCompleted', 'stCaptured', 'stVoided', 'stRefunded'];
   const RESTART = { es: 'Hacer otra prueba', en: 'Run another test', pt: 'Fazer outro teste' };
+  const RESULT_TITLE = { es: 'Resultado del pago', en: 'Payment result', pt: 'Resultado do pagamento' };
   function syncFinished() {
     const p = state.payment;
     const done = !msgEl.hidden && (p?.id ? /^(CLO|CAN|ERR|EXP)$/.test(p.status) || !!p.refunded : FINAL_MSGS.includes(lastMsg?.titleKey));
@@ -828,10 +829,12 @@
     if (done) {
       $('#result-slot').append(msgEl, $('#next'));
       $('#restart').textContent = RESTART[state.lang] || RESTART.es;
+      $('h1[data-i18n="title"]').textContent = RESULT_TITLE[state.lang] || RESULT_TITLE.es;
       if (res.hidden) { res.hidden = false; $('.steps').hidden = true; res.scrollIntoView({ block: 'start' }); }
     } else if (!res.hidden) {
       $('.secure').before(msgEl, $('#next'));
       res.hidden = true; $('.steps').hidden = false;
+      $('h1[data-i18n="title"]').textContent = t('title');
     }
   }
 
