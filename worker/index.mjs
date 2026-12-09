@@ -32,7 +32,7 @@ export function maskBody(b) {
 }
 
 async function rapyd(env, method, path, payload) {
-  const body = payload ? JSON.stringify(payload) : '';
+  const body = payload && Object.keys(payload).length ? JSON.stringify(payload) : '';
   const salt = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const timestamp = String(Math.floor(Date.now() / 1000));
   const headers = { 'content-type': 'application/json', access_key: env.RAPYD_ACCESS_KEY, salt, timestamp, idempotency: timestamp + salt,

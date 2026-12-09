@@ -108,3 +108,10 @@ test('country totals are round, below the sandbox 3DS threshold (1000) and outsi
     assert.match(page, new RegExp(`${cc}: \\{ currency: '[A-Z]{3}', total: ${total},`), `${cc} total differs in index.html`);
   }
 });
+
+test('capture sends no body (Rapyd signs an empty body as the empty string, not "{}")', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => { sent.push(init); return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { status: 'CLO' } })); };
+  await call('/payments/payment_' + 'e'.repeat(32) + '/capture', { method: 'POST', body: '{}' });
+  assert.equal(sent.at(-1).body, undefined);
+});

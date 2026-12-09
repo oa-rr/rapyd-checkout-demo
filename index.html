@@ -805,7 +805,10 @@
     const seq = ++mountSeq;
     freshHost();
     const wrap = $('#toolkit-wrap');
-    document.querySelector(`.option-body[data-for="${wallets ? 'wallets' : kind === 'all' ? 'one' : 'per'}"]`).append(wrap);
+    // Per-method: right under the chosen button; otherwise at the end of the option.
+    const chosen = !wallets && kind !== 'all' && $('#methods button[aria-pressed="true"]');
+    if (chosen) chosen.after(wrap);
+    else document.querySelector(`.option-body[data-for="${wallets ? 'wallets' : 'one'}"]`).append(wrap);
     wrap.hidden = false;
     show('info', 'loading');
     const c = await getCheckout(kind);
@@ -840,6 +843,8 @@
     box.setAttribute('aria-label', t('methods'));
     const m = await getMethods();
     if (m.error) { box.replaceChildren(); return; }
+    const wrap = $('#toolkit-wrap');
+    if (box.contains(wrap)) box.after(wrap); // keep the Toolkit host alive while the buttons are rebuilt
     box.replaceChildren(...m.list.map((x) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -947,10 +952,10 @@
   }
 
   // Re-runs everything that depends on country, language or capture.
-  function refresh() {
+  async function refresh() {
     renderStatic();
-    renderMethods();
     renderDev();
+    await renderMethods(); // the per-method Toolkit mounts under a button, so the buttons must exist first
     if (state.mode === 'link') prepareLink();
     if (state.mode === 'one') mountToolkit('all');
     else if (state.mode === 'wallets') mountToolkit('all', true);
