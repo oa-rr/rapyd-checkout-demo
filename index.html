@@ -136,6 +136,10 @@
 
   .msg { padding: 12px 14px; margin-top: 14px; font-size: .95rem; border-left: 4px solid; border-radius: 0 8px 8px 0; }
   .msg[hidden] { display: none; }
+  .docs { margin: -6px 18px 14px 54px; font-size: .8rem; color: var(--grey-3); }
+  .docs a { color: #1a1a1a; text-decoration: underline; text-decoration-color: rgba(0,0,0,.25); text-underline-offset: 2px; }
+  .docs a:hover { text-decoration-color: currentColor; }
+  @container (max-width: 980px) { .docs { margin: -4px 14px 12px; } }
   .result { display: grid; gap: 4px; }
   .result .msg { margin-top: 0; font-size: 1.05rem; padding: 18px 20px; }
   .result .next { margin-top: 8px; padding: 16px 20px; }
@@ -1436,7 +1440,29 @@
   }
 
   // ---- Static texts, country, totals
+  // Rapyd developer docs behind each integration (URLs checked on docs.rapyd.net, 9 Dec 2026).
+  const D = 'https://docs.rapyd.net/en/';
+  const DOCS = {
+    link: [['Hosted Checkout Page Integration', 'hosted-checkout-page-integration.html'], ['Create Checkout Page', 'create-checkout-page.html'], ['Retrieve Checkout Page', 'retrieve-checkout-page.html'], ['Payment Webhooks', 'payment-webhooks.html']],
+    plink: [['Create Payment Link', 'create-payment-link.html'], ['Retrieve Payment', 'retrieve-payment.html'], ['Payment Webhooks', 'payment-webhooks.html']],
+    one: [['Checkout Toolkit Integration', 'checkout-toolkit-integration.html'], ['Create Checkout Page', 'create-checkout-page.html'], ['Retrieve Checkout Page', 'retrieve-checkout-page.html'], ['Payment Webhooks', 'payment-webhooks.html']],
+    wallets: [['Checkout Toolkit Integration', 'checkout-toolkit-integration.html'], ['Google Pay', 'google-pay-.html'], ['Activating Apple Pay', 'activating-apple-pay.html']],
+    per: [['Checkout Toolkit Integration', 'checkout-toolkit-integration.html'], ['Create Checkout Page', 'create-checkout-page.html'], ['List Payment Methods by Country', 'list-payment-methods-by-country.html'], ['Google Pay', 'google-pay-.html'], ['Payment Webhooks', 'payment-webhooks.html']],
+    direct: [['Card Payments', 'card-payments.html'], ['Create Payment', 'create-payment.html'], ['Card Payment With 3DS Verification', 'card-payment-with-3ds-verification.html'], ['Simulating 3DS Authentication', 'simulating-3ds-authentication.html'], ['Capture Payment', 'capture-payment.html'], ['Canceling a Payment', 'canceling-a-payment.html'], ['Create Refund', 'create-refund.html'], ['Retrieve Payment', 'retrieve-payment.html'], ['Payment With FX', 'payment-with-fx.html']],
+    apm: [['List Payment Methods by Country', 'list-payment-methods-by-country.html'], ['Get Payment Method Required Fields', 'get-payment-method-required-fields.html'], ['Create Payment', 'create-payment.html'], ['Complete Payment', 'complete-payment-363014.html'], ['Cash Payments', 'cash-payments.html'], ['Bank Transfers', 'bank-transfers.html'], ['eWallets', 'ewallets.html'], ['Payment With FX', 'payment-with-fx.html']],
+  };
+  const DOCS_LABEL = { es: 'Documentación de referencia', en: 'Reference documentation', pt: 'Documentação de referência' };
+  function renderDocs() {
+    document.querySelectorAll('input[name="pay"]').forEach((r) => {
+      const opt = r.closest('.option'), list = DOCS[r.value];
+      if (!list) return;
+      let p = opt.querySelector(':scope > .docs');
+      if (!p) { p = document.createElement('p'); p.className = 'docs'; opt.querySelector(':scope > label').after(p); }
+      p.innerHTML = `${esc(DOCS_LABEL[state.lang] || DOCS_LABEL.es)}: ` + list.map(([n, u]) => `<a href="${D}${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ');
+    });
+  }
   function renderStatic() {
+    renderDocs();
     document.documentElement.lang = T[state.lang].html;
     document.title = `LATAM SE Store · ${t('checkout')}`;
     document.querySelectorAll('[data-i18n]').forEach((el) => el.textContent = t(el.dataset.i18n));
