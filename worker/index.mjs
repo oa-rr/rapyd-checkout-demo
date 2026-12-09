@@ -66,19 +66,26 @@ async function rapyd(env, method, path, payload) {
   return { ok: res.ok && json?.status?.status === 'SUCCESS', data, trace };
 }
 
+// Live from Rapyd, kept 10 minutes so a method enabled or disabled in the sandbox shows up soon.
+const FRESH_MS = 10 * 60 * 1000;
+const fresh = (cache, key) => { const e = cache.get(key); return e && Date.now() - e.at < FRESH_MS ? e.value : null; };
 const methodsCache = new Map();
 async function methodsFor(env, country) {
-  if (methodsCache.has(country)) return methodsCache.get(country);
+  const hit = fresh(methodsCache, country);
+  if (hit) return hit;
   const r = await rapyd(env, 'get', `/v1/payment_methods/countries/${country.toLowerCase()}?currency=${COUNTRIES[country].currency}`);
-  if (r.ok) methodsCache.set(country, { list: r.data.filter((m) => m.status === 1), trace: r.trace });
-  return r.ok ? methodsCache.get(country) : { list: [], trace: r.trace, error: true };
+  if (!r.ok) return { list: [], trace: r.trace, error: true };
+  const value = { list: r.data.filter((m) => m.status === 1), trace: r.trace };
+  methodsCache.set(country, { at: Date.now(), value });
+  return value;
 }
 
 const requiredCache = new Map();
 async function requiredFieldsFor(env, type) {
-  if (requiredCache.has(type)) return requiredCache.get(type);
+  const hit = fresh(requiredCache, type);
+  if (hit) return hit;
   const r = await rapyd(env, 'get', `/v1/payment_methods/${type}/required_fields`);
-  if (r.ok) requiredCache.set(type, r);
+  if (r.ok) requiredCache.set(type, { at: Date.now(), value: r });
   return r;
 }
 
