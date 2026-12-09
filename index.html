@@ -167,6 +167,13 @@
     .logo { font-size: 1.35rem; margin-right: auto; }
     .icons { gap: 14px; }
     .icon-search, .icon-user { display: none !important; }
+  }
+  /* Phones: the SE mark alone keeps the country and language switches on screen. */
+  @container (max-width: 480px) {
+    .logo-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .logo-mark { margin-right: 0; }
+  }
+  @container (max-width: 980px) {
     .page-head { padding: 22px 0 0; }
     .page-head h1 { font-size: 2rem; }
     .layout { grid-template-columns: 1fr; gap: 0; padding: 16px 0 48px; }
@@ -232,7 +239,7 @@
     <button class="menu-btn" type="button" data-i18n-label="menu">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </button>
-    <a class="logo condensed" href="#"><span class="logo-mark" aria-hidden="true">SE</span>LATAM SE Store</a>
+    <a class="logo condensed" href="#"><span class="logo-mark" aria-hidden="true">SE</span><span class="logo-text">LATAM SE Store</span></a>
     <nav class="cats" data-i18n-label="categories">
       <a href="#" data-i18n="navProducts"></a><a href="#" data-i18n="navNew"></a><a href="#" data-i18n="navGifts"></a><a href="#" data-i18n="navCollections"></a><a href="#" data-i18n="navSale"></a>
     </nav>
