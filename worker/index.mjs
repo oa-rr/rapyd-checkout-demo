@@ -113,6 +113,11 @@ export default {
     if (url.pathname === '/payments' && req.method === 'POST') {
       const card = q.card || {};
       if (!/^\d{12,19}$/.test(card.number || '') || !/^\d{2}$/.test(card.expiration_month || '') || !/^\d{2}$/.test(card.expiration_year || '') || !/^\d{3,4}$/.test(card.cvv || '')) return json({ error: 'bad_card' }, 400, origin);
+      // Extra fields some countries require for cards (e.g. Peru: customer_identification_*), from required_fields.
+      const extra = q.extra && typeof q.extra === 'object' ? q.extra : {};
+      const BASE = ['number', 'expiration_month', 'expiration_year', 'cvv', 'name'];
+      const keys = Object.keys(extra);
+      if (keys.length > 5 || keys.some((k) => BASE.includes(k) || !/^[a-z_]{1,40}$/.test(k) || typeof extra[k] !== 'string' || extra[k].length > 64)) return json({ error: 'bad_fields' }, 400, origin);
       const r = await methodsFor(env, country);
       const visa = r.list.filter((x) => x.category === 'card' && /visa/.test(x.type)).map((x) => x.type)
         .sort((a, b) => /credit/.test(b) - /credit/.test(a));
@@ -120,7 +125,7 @@ export default {
       for (const type of visa) {
         last = await rapyd(env, 'post', '/v1/payments', {
           amount: C.total, currency: C.currency, capture, merchant_reference_id: `alejos-store-${Date.now()}`,
-          payment_method: { type, fields: { number: card.number, expiration_month: card.expiration_month, expiration_year: card.expiration_year, cvv: card.cvv, name: String(card.name || 'John Doe').slice(0, 64) } },
+          payment_method: { type, fields: { number: card.number, expiration_month: card.expiration_month, expiration_year: card.expiration_year, cvv: card.cvv, name: String(card.name || 'John Doe').slice(0, 64), ...extra } },
           payment_method_options: { '3d_required': false },
           complete_payment_url: back('exito'), error_payment_url: back('error'),
         });

@@ -39,3 +39,21 @@ test('capture=false reaches Rapyd and the response trace never carries keys or t
   assert.ok(!text.includes('rsk_test') && !text.includes('rak_test') && !text.includes('4111111111111111'));
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://oa-rr.github.io');
 });
+
+test('country-specific required card fields (e.g. Peru ID) reach Rapyd; unsafe extras are rejected', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, body: init.body && JSON.parse(init.body) });
+    const data = url.includes('payment_methods') ? [{ type: 'pe_visa_i_card', category: 'card', status: 1 }] : { id: 'payment_' + 'b'.repeat(32), status: 'CLO', captured: true };
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
+  };
+  const card = { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' };
+  const ok = await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'PE', card, extra: { customer_identification_type: 'DNI', customer_identification_number: '12345678' } }) });
+  assert.equal(ok.status, 200);
+  assert.equal(sent.at(-1).body.payment_method.fields.customer_identification_number, '12345678');
+  assert.equal(sent.at(-1).body.payment_method.fields.number, '4111111111111111');
+  for (const extra of [{ number: '5555555555554444' }, { 'bad key': 'x' }, { customer_identification_type: 'x'.repeat(65) }]) {
+    const res = await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'PE', card, extra }) });
+    assert.equal(res.status, 400, JSON.stringify(extra));
+  }
+});

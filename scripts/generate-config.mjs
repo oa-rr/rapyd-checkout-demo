@@ -120,7 +120,7 @@ try {
       const req = type ? await rapyd('get', `/v1/payment_methods/${type}/required_fields`, null, { ...keys, onTrace: (tr) => { requiredTrace = tr; } }) : null;
       cards[cc] = { brands, required: req && {
         type,
-        fields: req.fields.map(({ name, is_required, instructions, description }) => ({ name, is_required, instructions: instructions || description || '' })),
+        fields: req.fields.map(({ name, is_required, regex, instructions, description }) => ({ name, is_required, regex: regex || '', instructions: instructions || description || '' })),
         payment_method_options: (req.payment_method_options || []).map((o) => o.name),
         trace: requiredTrace,
       } };
