@@ -136,6 +136,11 @@
 
   .msg { padding: 12px 14px; margin-top: 14px; font-size: .95rem; border-left: 4px solid; border-radius: 0 8px 8px 0; }
   .msg[hidden] { display: none; }
+  .next { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line, #ddd); border-radius: 8px; font-size: .9rem; }
+  .next h4 { margin: 0 0 6px; font-size: .95rem; }
+  .next p { margin: 6px 0; }
+  .next ul { margin: 4px 0 6px; padding-left: 18px; }
+  .next code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; overflow-wrap: anywhere; }
   .msg.ok { background: var(--ok-soft); border-color: var(--ok); }
   .msg.err { background: var(--err-soft); border-color: var(--err); }
   .msg.info { background: var(--grey-1); border-color: var(--black); }
@@ -329,6 +334,7 @@
                   <span class="option-tag" data-i18n="tagPortal"></span></label>
                 <div class="option-body" data-for="plink" hidden>
                   <a id="plink-btn" class="btn" href="#" target="_blank" rel="noopener"><span data-i18n="plinkBtn"></span></a>
+                  <p class="small-note" id="plink-next"></p>
                 </div>
               </div>
               <div class="option">
@@ -396,6 +402,7 @@
             </fieldset>
             <div id="toolkit-wrap" hidden><div data-test-cards id="tk-test-cards"></div><div id="rapyd-checkout" class="toolkit-host"></div></div>
             <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
+            <div id="next" class="next" hidden></div>
             <p class="secure"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-i18n="secure"></span></p>
           </div>
         </li>
@@ -675,6 +682,67 @@
   const priced = () => fxOn() && state.fx === 'buy' ? { total: FX_USD_PRICE, currency: 'USD', tax: C().tax } : { total: C().total, currency: C().currency, tax: C().tax };
   const round = (n) => NO_DECIMALS.includes(C().currency) ? Math.round(n) : Math.round(n * 100) / 100;
 
+  // ---- "What it means and how to confirm it": under every result, every country and flow.
+  // Webhook names from docs.rapyd.net (Payment Webhooks); which ones arrive depends on what the merchant enabled.
+  const NEXT = {
+    es: { title: 'Qué significa y cómo confirmarlo',
+      why: { auth: 'Autorizado: el banco reservó el dinero, pero aún no se cobra. Captúralo para cobrarlo o anúlalo para liberarlo; si no, la autorización vence.',
+        redirect: 'Pendiente: el cliente debe terminar el pago en la página del banco o del 3DS. Al volver, la tienda consulta el estado real.',
+        pending: 'Pendiente: Rapyd espera que el cliente pague (en efectivo, en su banco o en su billetera). Puede tardar; en el sandbox usa Completar pago.',
+        paid: 'Completado: el dinero quedó cobrado.', refunded: 'Reembolsado: el dinero vuelve al cliente.', canceled: 'Anulado: la autorización se liberó y no se cobró nada.',
+        failed: 'Fallido o vencido: no se cobró nada. El motivo viene en failure_message.', none: 'La tienda no recibió el ID del pago en este paso; búscalo por webhook o en la lista de pagos.',
+        linkCapture: 'Esperado: este link de pago ofrece todos los medios, y Rapyd solo acepta capture: false en checkouts solo de tarjeta (con otros medios rechaza el pago). Por eso se cobró de una vez. Para autorizar sin cobrar usa "Toolkit – un medio" con Tarjeta, o "Tarjeta directa (API)".' },
+      hook: (ev) => `Webhooks: si tienes webhooks configurados en Rapyd para tu tienda, también te llega una notificación, según los eventos que hayas habilitado. Para este caso: ${ev}.`,
+      api: 'API: desde tu servidor (con tus llaves, nunca desde el navegador) puedes consultar:',
+      getPayment: 'estado actual del pago', getCheckout: 'la página de pago y el pago que se hizo con ella', listPayments: 'lista de pagos, para encontrar uno del que no tienes el ID', getRefund: 'estado del reembolso',
+      plinkNote: 'Después de pagar, Rapyd no le devuelve el ID del pago a la tienda. Si tienes webhooks configurados, te llega PAYMENT_COMPLETED (o PAYMENT_FAILED / PAYMENT_EXPIRED), según los eventos que hayas habilitado. También lo ves en el Client Portal, o por API desde tu servidor con GET /v1/payments (lista) y luego GET /v1/payments/{id}.' },
+    en: { title: 'What it means and how to confirm it',
+      why: { auth: 'Authorized: the bank reserved the money but it is not charged yet. Capture it to charge it or void it to release it; otherwise the authorization expires.',
+        redirect: 'Pending: the shopper must finish on the bank or 3DS page. On return, the store asks for the real status.',
+        pending: 'Pending: Rapyd waits for the shopper to pay (cash, bank or wallet). It can take a while; in the sandbox use Complete payment.',
+        paid: 'Completed: the money was charged.', refunded: 'Refunded: the money goes back to the shopper.', canceled: 'Voided: the authorization was released and nothing was charged.',
+        failed: 'Failed or expired: nothing was charged. The reason is in failure_message.', none: 'The store did not get the payment ID at this step; find it by webhook or in the payments list.',
+        linkCapture: 'Expected: this payment link offers every method, and Rapyd accepts capture: false only on card-only checkouts (with other methods it rejects the payment). So it was charged at once. To authorize without charging use "Toolkit – one method" with Card, or "Direct card (API)".' },
+      hook: (ev) => `Webhooks: if your store has webhooks set up in Rapyd, you also get a notification, depending on the events you enabled. For this case: ${ev}.`,
+      api: 'API: from your server (with your keys, never from the browser) you can query:',
+      getPayment: 'current payment status', getCheckout: 'the payment page and the payment made with it', listPayments: 'payments list, to find one whose ID you do not have', getRefund: 'refund status',
+      plinkNote: 'After paying, Rapyd does not send the payment ID back to the store. If you have webhooks set up, you get PAYMENT_COMPLETED (or PAYMENT_FAILED / PAYMENT_EXPIRED), depending on the events you enabled. You also see it in the Client Portal, or by API from your server with GET /v1/payments (list) and then GET /v1/payments/{id}.' },
+    pt: { title: 'O que significa e como confirmar',
+      why: { auth: 'Autorizado: o banco reservou o dinheiro, mas ainda não cobrou. Capture para cobrar ou anule para liberar; senão a autorização vence.',
+        redirect: 'Pendente: o cliente deve concluir na página do banco ou do 3DS. Ao voltar, a loja consulta o status real.',
+        pending: 'Pendente: a Rapyd espera o cliente pagar (dinheiro, banco ou carteira). Pode demorar; no sandbox use Concluir pagamento.',
+        paid: 'Concluído: o dinheiro foi cobrado.', refunded: 'Reembolsado: o dinheiro volta ao cliente.', canceled: 'Anulado: a autorização foi liberada e nada foi cobrado.',
+        failed: 'Falhou ou venceu: nada foi cobrado. O motivo vem em failure_message.', none: 'A loja não recebeu o ID do pagamento nesta etapa; procure por webhook ou na lista de pagamentos.',
+        linkCapture: 'Esperado: este link de pagamento oferece todos os meios, e a Rapyd só aceita capture: false em checkouts só de cartão (com outros meios recusa o pagamento). Por isso foi cobrado na hora. Para autorizar sem cobrar use "Toolkit – um meio" com Cartão, ou "Cartão direto (API)".' },
+      hook: (ev) => `Webhooks: se sua loja tem webhooks configurados na Rapyd, você também recebe uma notificação, conforme os eventos que habilitou. Para este caso: ${ev}.`,
+      api: 'API: do seu servidor (com suas chaves, nunca do navegador) você pode consultar:',
+      getPayment: 'status atual do pagamento', getCheckout: 'a página de pagamento e o pagamento feito com ela', listPayments: 'lista de pagamentos, para achar um sem o ID', getRefund: 'status do reembolso',
+      plinkNote: 'Depois de pagar, a Rapyd não devolve o ID do pagamento à loja. Se você tem webhooks configurados, recebe PAYMENT_COMPLETED (ou PAYMENT_FAILED / PAYMENT_EXPIRED), conforme os eventos que habilitou. Também aparece no Client Portal, ou por API do seu servidor com GET /v1/payments (lista) e depois GET /v1/payments/{id}.' },
+  };
+  function nextCase(p) {
+    if (!p?.id) return { why: 'none', ev: ['PAYMENT_COMPLETED', 'PAYMENT_FAILED', 'PAYMENT_EXPIRED'] };
+    const isCard = p.payment_method_type_category === 'card' || /_card$/.test(p.payment_method_type || p.payment_method_data?.type || '');
+    if (p.refunded) return { why: 'refunded', ev: ['REFUND_COMPLETED'] };
+    if (p.status === 'CAN') return { why: 'canceled', ev: ['PAYMENT_CANCELED'] };
+    if (/^(ERR|EXP)$/.test(p.status)) return { why: 'failed', ev: ['PAYMENT_FAILED', 'PAYMENT_EXPIRED'] };
+    if (p.status === 'CLO') return { why: state.mode === 'link' && !state.capture && isCard ? 'linkCapture' : 'paid', ev: isCard && p.captured && state.capturedHere ? ['PAYMENT_CAPTURED', 'PAYMENT_COMPLETED'] : ['PAYMENT_COMPLETED'] };
+    if (p.status === 'ACT' && isCard && p.captured === false && !p.redirect_url) return { why: 'auth', ev: ['PAYMENT_CAPTURED', 'PAYMENT_COMPLETED', 'PAYMENT_CANCELED'] };
+    return { why: p.redirect_url ? 'redirect' : 'pending', ev: ['PAYMENT_COMPLETED', 'PAYMENT_FAILED', 'PAYMENT_EXPIRED'] };
+  }
+  function renderNext() {
+    const box = $('#next');
+    if (msgEl.hidden || !lastMsg || lastMsg.titleKey === 'loading') { box.hidden = true; return; }
+    const N = NEXT[state.lang] || NEXT.es, p = state.payment, c = nextCase(p);
+    const rows = [];
+    if (p?.id) rows.push([`GET /v1/payments/${p.id}`, N.getPayment]);
+    if (state.checkoutId) rows.push([`GET /v1/checkout/${state.checkoutId}`, N.getCheckout]);
+    if (state.refundId) rows.push([`GET /v1/refunds/${state.refundId}`, N.getRefund]);
+    rows.push(['GET /v1/payments', N.listPayments]);
+    box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.why[c.why])}</p><p>${esc(N.hook(c.ev.join(', ')))}</p>
+      <p>${esc(N.api)}</p><ul>${rows.map(([e, d]) => `<li><code>${esc(e)}</code>: ${esc(d)}</li>`).join('')}</ul>`;
+    box.hidden = false;
+  }
+
   // ---- Messages
   const msgEl = $('#msg');
   function show(kind, titleKey, body) {
@@ -683,8 +751,9 @@
     const s = document.createElement('strong'); s.textContent = t(titleKey);
     msgEl.replaceChildren(s, document.createTextNode(body ? body() : ''));
     msgEl.hidden = false;
+    renderNext();
   }
-  const hideMsg = () => { msgEl.hidden = true; lastMsg = null; };
+  const hideMsg = () => { msgEl.hidden = true; lastMsg = null; renderNext(); };
 
   // ---- Data: Worker first; Colombia falls back to the daily config.json when there is no Worker.
   async function api(path, body) {
@@ -875,7 +944,8 @@
     logEvent(`${op}`, r.data.result ? { id: r.data.result.id, status: r.data.result.status } : { error: r.data.error }, !r.ok);
     if (!r.ok) { state.opsNote = t('opsFail'); renderOps(); show('err', 'opsFail', () => ' ' + (r.data.trace?.response?.body?.status?.message || '')); return; }
     if (op === 'complete') $('#apm-result').hidden = true;
-    if (op === 'refund') { state.payment = { ...state.payment, refunded: true }; state.opsNote = t('stRefunded'); }
+    if (op === 'refund') { state.payment = { ...state.payment, refunded: true }; state.refundId = r.data.result?.id || null; state.opsNote = t('stRefunded'); }
+    if (op === 'capture') state.capturedHere = true;
     else { state.payment = { ...state.payment, ...r.data.result }; state.opsNote = t(op === 'capture' ? 'stCaptured' : op === 'complete' ? 'stCompleted' : 'stVoided'); }
     renderOps();
     // The shopper's side reflects the new state too (e.g. a pending APM becomes paid after Complete payment).
@@ -883,8 +953,8 @@
     show(op === 'cancel' || op === 'refund' ? 'info' : 'ok', key, () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
   }
   function setPayment(p) {
-    if (p?.id !== state.payment?.id) { state.actions = []; renderAction(); }
-    state.payment = p; state.opsNote = ''; renderOps();
+    if (p?.id !== state.payment?.id) { state.actions = []; renderAction(); state.refundId = null; state.capturedHere = false; }
+    state.payment = p; state.opsNote = ''; renderOps(); renderNext();
     if (p && !document.body.classList.contains('dev-on') && window.matchMedia('(max-width: 900px)').matches) setDev(true);
   }
 
@@ -924,6 +994,7 @@
     show('info', 'loading');
     const c = await getCheckout(kind);
     if (seq !== mountSeq) return; // a newer selection won
+    state.checkoutId = c.error ? null : c.id;
     if (c.error) { show('err', c.noApi ? 'noApi' : 'apiErr', () => ' ' + t(c.noApi ? 'noApiBody' : 'apiErrBody')); return; }
     if (typeof RapydCheckoutToolkit !== 'function') { show('err', 'noTk', () => ' ' + t('noTkBody')); return; }
     hideMsg();
@@ -1316,6 +1387,7 @@
     pRadio.closest('.option').hidden = !plink;
     $('#plink-desc').textContent = plink ? t('optPlinkDesc')(t('plinkKind')[plink.kind]) : t('noPlink')(t('countries')[state.country]);
     $('#plink-btn').href = plink?.url || '#';
+    $('#plink-next').textContent = (NEXT[state.lang] || NEXT.es).plinkNote;
     if (!plink && state.mode === 'plink') document.querySelector('input[name="pay"][value="link"]').click();
     renderCardForm(); renderTestCards(); renderEvents(); renderOps(); renderAction();
   }
@@ -1422,6 +1494,7 @@
   if (back) {
     // The return URL only says the shopper came back; the payment's status says whether it is paid.
     const isCheckout = pending3ds.startsWith('checkout_');
+    if (isCheckout) state.checkoutId = pending3ds;
     api(isCheckout ? `/checkouts/${pending3ds}` : `/payments/${pending3ds}`).then((r) => { if (r.ok && r.data.payment?.id) { const p = r.data.payment;
       if (p.status === 'ACT' && p.captured === false && !p.redirect_url) show('ok', 'authTitle', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
       else if (p.status === 'ACT') show('info', 'apmPending', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
