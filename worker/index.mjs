@@ -10,6 +10,7 @@ export const COUNTRIES = {
   AR: { currency: 'ARS', total: 900 }, BR: { currency: 'BRL', total: 100 }, CL: { currency: 'CLP', total: 900 },
   CO: { currency: 'COP', total: 900 }, MX: { currency: 'MXN', total: 500 }, PA: { currency: 'USD', total: 50 },
   PE: { currency: 'PEN', total: 100 },
+  CR: { currency: 'CRC', total: 900 }, GT: { currency: 'GTQ', total: 100 }, HN: { currency: 'HNL', total: 500 }, SV: { currency: 'USD', total: 50 },
 };
 const LANGS = ['es', 'en', 'pt'];
 const CATEGORIES = ['card', 'bank_redirect', 'bank_transfer', 'ewallet', 'cash'];

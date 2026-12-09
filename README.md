@@ -2,7 +2,7 @@
 
 **Live site: https://oa-rr.github.io/rapyd-checkout-demo/**
 
-Rapyd **sandbox** checkout demo ("LATAM SE Store") for the LATAM sales engineering team, published on GitHub Pages. Countries: AR, BR, CL, CO, MX, PA, PE. The UI is in Spanish, English and Portuguese.
+Rapyd **sandbox** checkout demo ("LATAM SE Store") for the LATAM sales engineering team, published on GitHub Pages. Countries: AR, BR, CL, CO, CR, GT, HN, MX, PA, PE, SV. The UI is in Spanish, English and Portuguese.
 
 - `index.html`: the store at the payment step: hosted payment link, reusable Payment Link, Toolkit with every method, Toolkit digital wallets, Toolkit one button per method, and direct card by API (capture on/off, 3DS on/off), plus capture / void / refund / complete payment. A technical view on the right shows the signed request, Rapyd's response, the Toolkit code and live events. Reads `config.json`.
 - `worker/`: Cloudflare Worker (sandbox) that signs every live call: payment methods and required fields per country, checkouts, direct payments, capture, void, refund and complete payment. Deployed by hand with `npx wrangler deploy`.
