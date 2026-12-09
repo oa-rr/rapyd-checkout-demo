@@ -107,6 +107,8 @@
   .card-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; max-width: 460px; }
   .card-form label { display: grid; gap: 4px; font-size: .85rem; font-weight: 700; }
   .card-form .full { grid-column: 1 / -1; }
+  .option.is-disabled { opacity: .55; }
+  .option.is-disabled label { cursor: not-allowed; }
   .card-extra { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .card-extra:empty { display: none; }
   .card-form .opt { font-weight: 500; color: var(--grey-3); }
@@ -299,7 +301,7 @@
               </div>
               <div class="option">
                 <label><input type="radio" name="pay" value="wallets">
-                  <span><span class="option-title" data-i18n="optWallets"></span><span class="option-desc" data-i18n="optWalletsDesc"></span></span>
+                  <span><span class="option-title" data-i18n="optWallets"></span><span class="option-desc" id="wallets-desc"></span></span>
                   <span class="option-tag" data-i18n="tagEmbedded"></span></label>
                 <div class="option-body" data-for="wallets" hidden></div>
               </div>
@@ -422,7 +424,7 @@
   const NO_DECIMALS = ['COP', 'CLP'];
 
   const T = {
-    es: { html: 'es-CO', optWallets: 'Toolkit – billeteras digitales', optWalletsDesc: 'Solo botones de Google Pay y Apple Pay (digital_wallets_buttons_only). Requieren Chrome con Google Pay o Safari con Apple Pay; si no, Rapyd avisa que no están disponibles.', tdsOn: 'Solicitar', tdsOff: 'No solicitar', complete: 'Completar pago (sandbox)', stCompleted: 'Pago completado: Rapyd lo marcó CLO.', opsApmNote: 'Simula que el cliente pagó en el banco, la billetera o el punto de efectivo (POST /v1/payments/completePayment).', optional: ' (opcional)', badField: 'Revisa este campo: no cumple el formato que pide Rapyd.', devRequired: 'Campos requeridos de la tarjeta (consultado hoy)', fieldLabels: { customer_identification_type: 'Tipo de documento', customer_identification_number: 'Número de documento' }, countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colombia', MX: 'México', PA: 'Panamá', PE: 'Perú' },
+    es: { html: 'es-CO', noWallets: (c) => `Rapyd no ofrece Google Pay ni Apple Pay con tarjetas en ${c} hoy (supported_digital_wallet_providers vacío). Disponible en Chile, México y Perú.`, optWallets: 'Toolkit – billeteras digitales', optWalletsDesc: 'Solo botones de Google Pay y Apple Pay (digital_wallets_buttons_only). Requieren Chrome con Google Pay o Safari con Apple Pay; si no, Rapyd avisa que no están disponibles.', tdsOn: 'Solicitar', tdsOff: 'No solicitar', complete: 'Completar pago (sandbox)', stCompleted: 'Pago completado: Rapyd lo marcó CLO.', opsApmNote: 'Simula que el cliente pagó en el banco, la billetera o el punto de efectivo (POST /v1/payments/completePayment).', optional: ' (opcional)', badField: 'Revisa este campo: no cumple el formato que pide Rapyd.', devRequired: 'Campos requeridos de la tarjeta (consultado hoy)', fieldLabels: { customer_identification_type: 'Tipo de documento', customer_identification_number: 'Número de documento' }, countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colombia', MX: 'México', PA: 'Panamá', PE: 'Perú' },
       cat: { card: 'Tarjeta', bank_redirect: 'Banca en línea', bank_transfer: 'Transferencia', ewallet: 'Billetera', cash: 'Efectivo' },
       announce: 'Demo de pagos con Rapyd (sandbox): no se cobra dinero real', menu: 'Menú', categories: 'Categorías', search: 'Buscar', account: 'Mi cuenta', cart: 'Carrito', country: 'País',
       navProducts: 'Productos', navNew: 'Novedades', navGifts: 'Regalos', navCollections: 'Colecciones', navSale: 'Ofertas',
@@ -464,7 +466,7 @@
       devDirectBrowser: 'Navegador → tu servidor', devDirectBrowserNote: 'Tu formulario envía la tarjeta a tu backend: por eso exige PCI DSS nivel 1.', devDirect3ds: 'Redirección a 3D Secure', devAction: 'Última operación',
       opsTitle: 'Operaciones del pago', opsCaptured: 'Capturado', yes: 'sí', no: 'no', capture: 'Capturar', void: 'Anular', refund: 'Reembolsar', working: 'Procesando…',
       stCaptured: 'Pago capturado.', stVoided: 'Autorización anulada.', stRefunded: 'Reembolso creado.', opsFail: 'Rapyd rechazó la operación.' },
-    en: { html: 'en', optWallets: 'Toolkit – digital wallets', optWalletsDesc: 'Google Pay and Apple Pay buttons only (digital_wallets_buttons_only). They need Chrome with Google Pay or Safari with Apple Pay; otherwise Rapyd says they are not available.', tdsOn: 'Request', tdsOff: 'Do not request', complete: 'Complete payment (sandbox)', stCompleted: 'Payment completed: Rapyd marked it CLO.', opsApmNote: 'Simulates the customer paying at the bank, wallet or cash point (POST /v1/payments/completePayment).', optional: ' (optional)', badField: 'Check this field: it does not match the format Rapyd requires.', devRequired: 'Required card fields (fetched today)', fieldLabels: { customer_identification_type: 'ID type', customer_identification_number: 'ID number' }, countries: { AR: 'Argentina', BR: 'Brazil', CL: 'Chile', CO: 'Colombia', MX: 'Mexico', PA: 'Panama', PE: 'Peru' },
+    en: { html: 'en', noWallets: (c) => `Rapyd does not offer Google Pay or Apple Pay with cards in ${c} today (empty supported_digital_wallet_providers). Available in Chile, Mexico and Peru.`, optWallets: 'Toolkit – digital wallets', optWalletsDesc: 'Google Pay and Apple Pay buttons only (digital_wallets_buttons_only). They need Chrome with Google Pay or Safari with Apple Pay; otherwise Rapyd says they are not available.', tdsOn: 'Request', tdsOff: 'Do not request', complete: 'Complete payment (sandbox)', stCompleted: 'Payment completed: Rapyd marked it CLO.', opsApmNote: 'Simulates the customer paying at the bank, wallet or cash point (POST /v1/payments/completePayment).', optional: ' (optional)', badField: 'Check this field: it does not match the format Rapyd requires.', devRequired: 'Required card fields (fetched today)', fieldLabels: { customer_identification_type: 'ID type', customer_identification_number: 'ID number' }, countries: { AR: 'Argentina', BR: 'Brazil', CL: 'Chile', CO: 'Colombia', MX: 'Mexico', PA: 'Panama', PE: 'Peru' },
       cat: { card: 'Card', bank_redirect: 'Online banking', bank_transfer: 'Bank transfer', ewallet: 'Wallet', cash: 'Cash' },
       announce: 'Rapyd payments demo (sandbox): no real money is charged', menu: 'Menu', categories: 'Categories', search: 'Search', account: 'My account', cart: 'Cart', country: 'Country',
       navProducts: 'Products', navNew: 'New in', navGifts: 'Gifts', navCollections: 'Collections', navSale: 'Sale',
@@ -506,7 +508,7 @@
       devDirectBrowser: 'Browser → your server', devDirectBrowserNote: 'Your form sends the card to your backend, which is why PCI DSS Level 1 is required.', devDirect3ds: '3D Secure redirect', devAction: 'Last operation',
       opsTitle: 'Payment operations', opsCaptured: 'Captured', yes: 'yes', no: 'no', capture: 'Capture', void: 'Void', refund: 'Refund', working: 'Processing…',
       stCaptured: 'Payment captured.', stVoided: 'Authorization voided.', stRefunded: 'Refund created.', opsFail: 'Rapyd rejected the operation.' },
-    pt: { html: 'pt-BR', optWallets: 'Toolkit – carteiras digitais', optWalletsDesc: 'Só botões de Google Pay e Apple Pay (digital_wallets_buttons_only). Exigem Chrome com Google Pay ou Safari com Apple Pay; caso contrário, a Rapyd avisa que não estão disponíveis.', tdsOn: 'Solicitar', tdsOff: 'Não solicitar', complete: 'Concluir pagamento (sandbox)', stCompleted: 'Pagamento concluído: a Rapyd o marcou CLO.', opsApmNote: 'Simula o cliente pagando no banco, na carteira ou no ponto de dinheiro (POST /v1/payments/completePayment).', optional: ' (opcional)', badField: 'Verifique este campo: não segue o formato exigido pela Rapyd.', devRequired: 'Campos obrigatórios do cartão (consultado hoje)', fieldLabels: { customer_identification_type: 'Tipo de documento', customer_identification_number: 'Número do documento' }, countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colômbia', MX: 'México', PA: 'Panamá', PE: 'Peru' },
+    pt: { html: 'pt-BR', noWallets: (c) => `A Rapyd não oferece Google Pay nem Apple Pay com cartões em ${c} hoje (supported_digital_wallet_providers vazio). Disponível no Chile, México e Peru.`, optWallets: 'Toolkit – carteiras digitais', optWalletsDesc: 'Só botões de Google Pay e Apple Pay (digital_wallets_buttons_only). Exigem Chrome com Google Pay ou Safari com Apple Pay; caso contrário, a Rapyd avisa que não estão disponíveis.', tdsOn: 'Solicitar', tdsOff: 'Não solicitar', complete: 'Concluir pagamento (sandbox)', stCompleted: 'Pagamento concluído: a Rapyd o marcou CLO.', opsApmNote: 'Simula o cliente pagando no banco, na carteira ou no ponto de dinheiro (POST /v1/payments/completePayment).', optional: ' (opcional)', badField: 'Verifique este campo: não segue o formato exigido pela Rapyd.', devRequired: 'Campos obrigatórios do cartão (consultado hoje)', fieldLabels: { customer_identification_type: 'Tipo de documento', customer_identification_number: 'Número do documento' }, countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colômbia', MX: 'México', PA: 'Panamá', PE: 'Peru' },
       cat: { card: 'Cartão', bank_redirect: 'Banco on-line', bank_transfer: 'Transferência', ewallet: 'Carteira digital', cash: 'Dinheiro' },
       announce: 'Demo de pagamentos com Rapyd (sandbox): nenhum valor real é cobrado', menu: 'Menu', categories: 'Categorias', search: 'Buscar', account: 'Minha conta', cart: 'Carrinho', country: 'País',
       navProducts: 'Produtos', navNew: 'Novidades', navGifts: 'Presentes', navCollections: 'Coleções', navSale: 'Ofertas',
@@ -913,6 +915,13 @@
     document.querySelectorAll('[data-tax-label]').forEach((e) => e.textContent = c.tax ? `${c.tax[0]} ${c.tax[1]} %` : t('taxIncluded'));
     document.querySelectorAll('[data-tax]').forEach((e) => e.textContent = c.tax ? money(round(product - net)) : '—');
     if (lastMsg) show(lastMsg.kind, lastMsg.titleKey, lastMsg.body);
+    // Digital wallets only where Rapyd lists providers on the country's active cards (config.json, fetched today).
+    const wallets = [...new Set((cardInfo()?.brands || []).flatMap((b) => b.wallets || []))];
+    const wRadio = document.querySelector('input[name="pay"][value="wallets"]');
+    wRadio.disabled = !wallets.length;
+    wRadio.closest('.option').classList.toggle('is-disabled', !wallets.length);
+    $('#wallets-desc').textContent = wallets.length ? `${t('optWalletsDesc')} (${wallets.join(', ')})` : t('noWallets')(t('countries')[state.country]);
+    if (!wallets.length && state.mode === 'wallets') document.querySelector('input[name="pay"][value="link"]').click();
     renderCardForm(); renderEvents(); renderOps(); renderAction();
   }
 
