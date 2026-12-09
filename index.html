@@ -922,6 +922,7 @@
     const a = box.querySelector('a'); a.href = p.redirect_url;
     a.addEventListener('click', () => { try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', state.mode); } catch {} });
     $('#toolkit-wrap').after(box);
+    $('#toolkit-wrap').hidden = true; // the Toolkit closed itself on completion; no empty frame above the button
     box.scrollIntoView({ block: 'center' });
   }
   window.addEventListener('onCheckoutPaymentFailure', (e) => show('err', 'failTitle', () => ' ' + (e.detail?.error || t('failDefault'))));
