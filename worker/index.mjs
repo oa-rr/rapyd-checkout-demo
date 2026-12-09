@@ -32,6 +32,18 @@ export function fxExpiration(required, now = Date.now()) {
 // Countries whose sandbox card checkout accepts 3d_required (tested 9 Dec: CL, CR, GT, HN, MX, PA, SV fail with "Algo salió mal"; PE not confirmed).
 export const TDS_CHECKOUT = ['AR', 'BR', 'CO'];
 export const splitPse = (list, sub) => list.filter((x) => x.category === 'bank_redirect' && !x.is_restricted && /_pse_/.test(x.type) === (sub === 'pse')).map((x) => x.type);
+// Card on file: how the saved card will be used (Rapyd recurrence_type) and the initiation_type of each later charge.
+export const SAVE_TYPES = ['recurring', 'unscheduled'];
+export const INITIATIONS = ['customer_present', 'unscheduled', 'recurring'];
+// The later charge on a saved card, built only from Rapyd's record of the first payment (never from the browser).
+// Types that declare installments need it on every charge (MISSING_PAYMENT_METHOD_REQUIRED_FIELD [INSTALLMENTS], tested 9 Dec in CO).
+export function buildStoredPayment(first, initiation, urls, required) {
+  const card = first?.payment_method, customer = first?.customer_token;
+  if (!/^card_/.test(card || '') || !/^cus_/.test(customer || '') || !INITIATIONS.includes(initiation)) return null;
+  return { amount: first.amount, currency: first.currency_code, customer, payment_method: card, initiation_type: initiation,
+    capture: true, merchant_reference_id: `store-${Date.now()}`, ...urls,
+    ...((required?.payment_method_options || []).some((o) => o.name === 'installments') ? { payment_method_options: { installments: '1' } } : {}) };
+}
 export const cardFirst = (list) => CATEGORIES.filter((c) => list.some((x) => x.category === c));
 const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
   'language', 'merchant_reference_id', 'payment_method_type', 'payment_method_type_categories', 'captured', 'paid', 'refunded',
@@ -185,8 +197,17 @@ export default {
       const all = category && !sub ? null : await methodsFor(env, country);
       const include = category === 'bank_redirect' && ['pse', 'other'].includes(sub) && !all.error ? splitPse(all.list, sub) : null;
       const categories = category ? [category] : all.error ? null : cardFirst(all.list);
+      // Card on file (docs: create-checkout-page): a customer, the saved card's purpose, and for recurring save_payment_method true
+      // (Rapyd then saves it without asking); for unscheduled the page shows "Usar la tarjeta para pagos futuros".
+      const save = SAVE_TYPES.includes(q.save) && !sub && (!category || category === 'card') ? q.save : null;
+      let customer;
+      if (save) {
+        const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: 'john.doe@example.com' });
+        if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
+        customer = cu.data.id;
+      }
       const r = await rapyd(env, 'post', '/v1/checkout', {
-        ...fxFields(q.fx, C), country, language: lang, ...(category === 'card' ? { capture } : {}),
+        ...fxFields(q.fx, C), ...(customer ? { customer, recurrence_type: save, ...(save === 'recurring' ? { save_payment_method: true } : {}) } : {}), country, language: lang, ...(category === 'card' ? { capture } : {}),
         // Like capture, 3d_required only on card-only checkouts: with it, Rapyd fails the cash/bank payments of a mixed page (tested 9 Dec).
         ...(category === 'card' && !sub && TDS_CHECKOUT.includes(country) && typeof q.three_ds === 'boolean' ? { payment_method_options: { '3d_required': q.three_ds } } : {}),
         merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',
@@ -237,16 +258,18 @@ export default {
       if (!type) return json({ error: 'no_card_method' }, 502, origin);
       const rf = await requiredFieldsFor(env, type);
       if (!rf.ok) return json({ trace: rf.trace, error: 'rapyd' }, 502, origin);
+      const save = SAVE_TYPES.includes(q.save) ? q.save : null;
       let customer;
-      if (rf.data.payment_options?.some((o) => o.name === 'customer' && o.is_required)) {
-        const cu = await rapyd(env, 'post', '/v1/customers', { name: card.name || 'John Doe', email: 'john.doe@example.com', phone_number: '+14155550100' });
+      if (save || rf.data.payment_options?.some((o) => o.name === 'customer' && o.is_required)) {
+        const cu = await rapyd(env, 'post', '/v1/customers', { name: card.name || 'John Doe', email: 'john.doe@example.com' });
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
         customer = cu.data.id;
       }
       const { amount, currency, ...fx } = fxFields(q.fx, C);
       const built = buildCardPayment({ type, required: rf.data, card, extra, threeDs: q.three_ds === true, capture,
         amount, currency, customer, urls: { complete_payment_url: back('exito'), error_payment_url: back('error') } });
-      const body = built.missing ? built : { ...built, ...fx };
+      const body = built.missing ? built : { ...built, ...fx,
+        ...(save ? { save_payment_method: true, initiation_type: 'customer_present', payment_method: { ...built.payment_method, fields: { ...built.payment_method.fields, recurrence_type: save } } } : {}) };
       if (body.missing) return json({ error: 'missing_fields', missing: body.missing }, 400, origin);
       const p = await rapyd(env, 'post', '/v1/payments', body);
       return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
@@ -265,6 +288,17 @@ export default {
         : {};
       const r = await rapyd(env, 'post', '/v1/payments/completePayment', { token: id, ...params });
       return json({ result: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+
+    // Card on file: charge the card the first payment saved, as the customer (CIT) or the merchant (MIT, no CVV).
+    if ((m = url.pathname.match(/^\/payments\/(payment_[0-9a-f]{32})\/stored$/)) && req.method === 'POST') {
+      const first = await rapyd(env, 'get', `/v1/payments/${m[1]}`);
+      if (!first.ok) return json({ trace: first.trace, error: 'rapyd' }, 502, origin);
+      const rf = first.data.payment_method_type ? await requiredFieldsFor(env, first.data.payment_method_type) : {};
+      const body = buildStoredPayment(first.data, q.initiation_type, { complete_payment_url: back('exito'), error_payment_url: back('error') }, rf.data);
+      if (!body) return json({ error: 'no_saved_card' }, 400, origin);
+      const p = await rapyd(env, 'post', '/v1/payments', body);
+      return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
     }
 
     // Capture, void, refund and status of a payment.

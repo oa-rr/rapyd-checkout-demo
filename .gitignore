@@ -5,3 +5,4 @@ PENDIENTES-ALEJO.md
 worker/.wrangler/
 .playwright-mcp/
 __pycache__/
+rapyd_docs/

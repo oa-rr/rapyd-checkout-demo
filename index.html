@@ -166,6 +166,14 @@
   #toolkit-wrap.wallets-only iframe { height: 96px !important; min-height: 0 !important; }
   .next { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line, #ddd); border-radius: 8px; font-size: .9rem; }
   .next h4 { margin: 0 0 6px; font-size: .95rem; }
+  .save-group { flex-wrap: wrap; }
+  .save-desc { flex-basis: 100%; margin: 2px 0 0; padding-left: 18px; font-size: .82rem; font-weight: 400; color: var(--muted, #555); }
+  .save-desc li { margin: 2px 0; }
+  .save-desc li.on { color: var(--black); }
+  .stored-actions { display: grid; gap: 10px; margin-top: 8px; }
+  .stored-actions .btn { justify-self: start; }
+  .stored-actions p { margin: 4px 0 0; font-size: .85rem; }
+  .stored-run { margin: 4px 0 0; font-size: .85rem; }
   .next p { margin: 6px 0; }
   .next ul { margin: 4px 0 6px; padding-left: 18px; }
   .next code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; overflow-wrap: anywhere; }
@@ -413,6 +421,15 @@
                 <button type="button" data-tds="false"><span data-i18n="tdsOff"></span> <code>false</code></button>
               </div>
             </div>
+            <div class="capture save-group" role="group" aria-labelledby="save-label">
+              <span id="save-label" data-save-text="label"></span>
+              <div class="seg">
+                <button type="button" data-save=""><span data-save-text="off"></span></button>
+                <button type="button" data-save="recurring"><span data-save-text="recurring"></span> <code>recurring</code></button>
+                <button type="button" data-save="unscheduled"><span data-save-text="unscheduled"></span> <code>unscheduled</code></button>
+              </div>
+              <ul class="save-desc" id="save-desc"></ul>
+            </div>
             <div class="capture" role="group" aria-labelledby="fx-label" id="fx-group">
               <span id="fx-label" data-i18n="fxLabel"></span>
               <div class="seg">
@@ -500,6 +517,7 @@
             <div id="toolkit-wrap" hidden><div data-test-cards id="tk-test-cards"></div><div id="rapyd-checkout" class="toolkit-host"></div></div>
             <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
             <div id="next" class="next" hidden></div>
+            <div id="stored" class="next stored" hidden aria-live="polite"></div>
             <p class="secure"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-i18n="secure"></span></p>
           </div>
         </li>
@@ -763,7 +781,7 @@
   const state = {
     lang: T[params.get('lang')] ? params.get('lang') : (T[read('lang')] ? read('lang') : 'es'),
     country: COUNTRIES[params.get('country')] ? params.get('country') : (COUNTRIES[read('country')] ? read('country') : 'CO'),
-    capture: true, fx: null, threeDs: true, mode: 'link', methodKey: null, payment: null, actions: [], busy: false,
+    capture: true, fx: null, threeDs: true, saveType: '', stored: null, mode: 'link', methodKey: null, payment: null, actions: [], busy: false,
   };
   if (!API) state.country = 'CO';
   let cfg = null;
@@ -828,7 +846,7 @@
   }
   function renderNext() {
     const box = $('#next');
-    if (msgEl.hidden || !lastMsg || lastMsg.titleKey === 'loading') { box.hidden = true; syncFinished(); return; }
+    if (msgEl.hidden || !lastMsg || lastMsg.titleKey === 'loading') { box.hidden = true; renderStored(); syncFinished(); return; }
     const N = NEXT[state.lang] || NEXT.es, p = state.payment, c = nextCase(p);
     const rows = [];
     if (p?.id) rows.push([`GET /v1/payments/${p.id}`, N.getPayment]);
@@ -838,7 +856,95 @@
     box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.why[c.why])}</p><p>${esc(N.hook(c.ev.join(', ')))}</p>
       <p>${esc(N.api)}</p><ul>${rows.map(([e, d]) => `<li><code>${esc(e)}</code>: ${esc(d)}</li>`).join('')}</ul>`;
     box.hidden = false;
+    renderStored();
     syncFinished();
+  }
+  // ---- Card on file: after a payment that saved the card, charge it again as the customer (CIT) or the merchant (MIT).
+  const STORED = {
+    es: { label: 'Guardar tarjeta', off: 'No guardar', recurring: 'Suscripción', unscheduled: 'Compras futuras',
+      desc: { '': 'No guardar: pago único, Rapyd no guarda la tarjeta.',
+        recurring: 'Suscripción: la página crea un cliente (customer) y Rapyd guarda la tarjeta sin preguntar (save_payment_method: true, recurrence_type: recurring) para cobros periódicos sin fecha de fin que hace el comercio.',
+        unscheduled: 'Compras futuras: la página crea un cliente y guarda la tarjeta para pagos sueltos (recurrence_type: unscheduled). En el link y el Toolkit el comprador decide con la casilla "Usar la tarjeta para pagos futuros"; en la API directa se guarda siempre.' },
+      scope: 'Aplica a tarjetas en la API directa, el link de pago, el Toolkit de un botón y Toolkit → Tarjeta.',
+      title: 'Replicar escenario de tarjeta almacenada',
+      intro: (card, cus) => `Rapyd guardó la tarjeta ${card} en el cliente ${cus}. Cada botón crea un pago nuevo (POST /v1/payments) con esa tarjeta, sin volver a pedir sus datos.`,
+      none: 'Rapyd no guardó la tarjeta en este pago (por ejemplo, no se marcó "Usar la tarjeta para pagos futuros"), así que no hay escenario que replicar.',
+      cit: ['Compra con cliente presente', 'El comprador vuelve y paga con la tarjeta guardada: él inicia el pago (CIT). En producción el emisor puede pedir CVV o 3DS.'],
+      recurringMit: ['Cobrar la suscripción sin el cliente', 'El comercio cobra la cuota periódica por su cuenta, sin el cliente y sin CVV (transacción iniciada por el comercio, MIT).'],
+      unscheduledMit: ['Cobro no programado sin el cliente', 'El comercio cobra un monto que el cliente autorizó antes (una recarga, un consumo), sin el cliente y sin CVV (MIT).'],
+      run: (id, st) => `Nuevo pago ${id} · Estado: ${st}`, fail: 'El cobro falló:', working: 'Procesando…' },
+    en: { label: 'Save card', off: "Don't save", recurring: 'Subscription', unscheduled: 'Future purchases',
+      desc: { '': "Don't save: a one-off payment, Rapyd doesn't keep the card.",
+        recurring: 'Subscription: the page creates a customer and Rapyd saves the card without asking (save_payment_method: true, recurrence_type: recurring) for periodic charges with no end date, made by the merchant.',
+        unscheduled: 'Future purchases: the page creates a customer and saves the card for one-off payments (recurrence_type: unscheduled). On the link and the Toolkit the buyer decides with the "use the card for future payments" box; the direct API always saves it.' },
+      scope: 'Applies to cards in the direct API, the payment link, the one-button Toolkit and Toolkit → Card.',
+      title: 'Replay the stored-card scenario',
+      intro: (card, cus) => `Rapyd saved card ${card} on customer ${cus}. Each button creates a new payment (POST /v1/payments) with that card, without asking for its details again.`,
+      none: 'Rapyd did not save the card on this payment (for example, the "use the card for future payments" box was not ticked), so there is no scenario to replay.',
+      cit: ['Purchase with the customer present', 'The buyer comes back and pays with the saved card: they start the payment (CIT). In production the issuer may ask for CVV or 3DS.'],
+      recurringMit: ['Charge the subscription without the customer', 'The merchant charges the periodic fee on its own, without the customer and without CVV (merchant-initiated transaction, MIT).'],
+      unscheduledMit: ['Unscheduled charge without the customer', 'The merchant charges an amount the customer authorized earlier (a top-up, a usage fee), without the customer and without CVV (MIT).'],
+      run: (id, st) => `New payment ${id} · Status: ${st}`, fail: 'The charge failed:', working: 'Processing…' },
+    pt: { label: 'Salvar cartão', off: 'Não salvar', recurring: 'Assinatura', unscheduled: 'Compras futuras',
+      desc: { '': 'Não salvar: pagamento único, a Rapyd não guarda o cartão.',
+        recurring: 'Assinatura: a página cria um cliente (customer) e a Rapyd salva o cartão sem perguntar (save_payment_method: true, recurrence_type: recurring) para cobranças periódicas sem data de fim feitas pelo lojista.',
+        unscheduled: 'Compras futuras: a página cria um cliente e salva o cartão para pagamentos avulsos (recurrence_type: unscheduled). No link e no Toolkit o comprador decide com a caixa "usar o cartão para pagamentos futuros"; na API direta é sempre salvo.' },
+      scope: 'Vale para cartões na API direta, no link de pagamento, no Toolkit de um botão e em Toolkit → Cartão.',
+      title: 'Repetir o cenário de cartão salvo',
+      intro: (card, cus) => `A Rapyd salvou o cartão ${card} no cliente ${cus}. Cada botão cria um novo pagamento (POST /v1/payments) com esse cartão, sem pedir os dados de novo.`,
+      none: 'A Rapyd não salvou o cartão neste pagamento (por exemplo, a caixa "usar o cartão para pagamentos futuros" não foi marcada), então não há cenário para repetir.',
+      cit: ['Compra com o cliente presente', 'O comprador volta e paga com o cartão salvo: ele inicia o pagamento (CIT). Em produção o emissor pode pedir CVV ou 3DS.'],
+      recurringMit: ['Cobrar a assinatura sem o cliente', 'O lojista cobra a parcela periódica por conta própria, sem o cliente e sem CVV (transação iniciada pelo lojista, MIT).'],
+      unscheduledMit: ['Cobrança não programada sem o cliente', 'O lojista cobra um valor que o cliente autorizou antes (uma recarga, um consumo), sem o cliente e sem CVV (MIT).'],
+      run: (id, st) => `Novo pagamento ${id} · Status: ${st}`, fail: 'A cobrança falhou:', working: 'Processando…' },
+  };
+  const SV = () => STORED[state.lang] || STORED.es;
+  function renderSaveSetting() {
+    const S = SV();
+    document.querySelectorAll('[data-save-text]').forEach((el) => el.textContent = S[el.dataset.saveText]);
+    document.querySelectorAll('[data-save]').forEach((b) => { b.disabled = !API; b.setAttribute('aria-pressed', String(state.saveType === b.dataset.save)); });
+    $('#save-desc').innerHTML = ['', 'recurring', 'unscheduled'].map((k) => `<li class="${k === state.saveType ? 'on' : ''}">${esc(S.desc[k])}</li>`).join('')
+      + `<li>${esc(S.scope)}</li>`;
+  }
+  function renderStored() {
+    const box = $('#stored'), p = state.payment, S = SV();
+    const paid = p?.id && (p.status === 'CLO' || (p.status === 'ACT' && !p.redirect_url));
+    if (!API || !state.saveType || !paid || $('#next').hidden) { box.hidden = true; return; }
+    const st = state.stored;
+    if (!st || st.for !== p.id) { box.hidden = true; checkStored(p.id); return; }
+    if (st.none) { box.innerHTML = `<h4>${esc(S.title)}</h4><p>${esc(S.none)}</p>`; box.hidden = false; return; }
+    // Rapyd's mapping (docs: create-payment): a recurring card is charged as recurring; an unscheduled one by the customer or as unscheduled.
+    const btns = state.saveType === 'recurring' ? [['recurring', S.recurringMit]] : [['customer_present', S.cit], ['unscheduled', S.unscheduledMit]];
+    box.innerHTML = `<h4>${esc(S.title)}</h4><p>${esc(S.intro(st.card, st.cus))}</p>
+      <div class="stored-actions">${btns.map(([it, [label, desc]]) => `<div>
+        <button type="button" class="btn" data-stored="${it}" ${state.busy ? 'disabled' : ''}>${esc(label)} <code>initiation_type: ${it}</code></button>
+        <p>${esc(desc)}</p>
+        ${st.runs.filter((r) => r.it === it).map((r) => `<p class="stored-run">${r.err ? `${esc(S.fail)} <code>${esc(r.err)}</code>` : esc(S.run(r.id, r.status))}</p>`).join('')}
+      </div>`).join('')}</div>`;
+    box.hidden = false;
+    box.querySelectorAll('[data-stored]').forEach((b) => b.addEventListener('click', () => runStored(b.dataset.stored, b.firstChild.textContent.trim())));
+  }
+  // The box appears only if Rapyd's record of the payment shows a saved card (card_) on a customer (cus_).
+  async function checkStored(id) {
+    if (state.storedChecking === id) return;
+    state.storedChecking = id;
+    const r = await api(`/payments/${id}`);
+    const q = r.data.payment || {};
+    state.stored = /^card_/.test(q.payment_method || '') && /^cus_/.test(q.customer_token || '') ? { for: id, card: q.payment_method, cus: q.customer_token, runs: [] } : { for: id, none: true };
+    renderStored();
+  }
+  async function runStored(it, label) {
+    if (state.busy) return;
+    state.busy = true; renderStored();
+    const id = state.payment.id;
+    const r = await api(`/payments/${id}/stored`, { country: state.country, lang: state.lang, initiation_type: it }).catch(() => ({ ok: false, data: {} }));
+    state.busy = false;
+    const np = r.data.payment;
+    state.actions.push({ op: 'stored', id, label: `${label} (POST /v1/payments · initiation_type: ${it})`, trace: r.data.trace });
+    renderAction();
+    logEvent(`stored ${it}`, np ? { id: np.id, status: np.status, initiation_type: np.initiation_type, payment_method: np.payment_method } : { error: r.data.error }, !r.ok);
+    state.stored.runs.push({ it, id: np?.id, status: np?.status, err: r.ok ? null : (r.data.trace?.response?.body?.status?.error_code || r.data.error || 'error') });
+    renderStored();
   }
   // A finished payment (paid, voided, refunded, failed, or the shopper came back) replaces the checkout steps with
   // its result and a restart button; pending or authorized payments keep the steps (instructions, capture).
@@ -850,12 +956,12 @@
     const done = !msgEl.hidden && (p?.id ? /^(CLO|CAN|ERR|EXP)$/.test(p.status) || !!p.refunded : FINAL_MSGS.includes(lastMsg?.titleKey));
     const res = $('#result');
     if (done) {
-      $('#result-slot').append(msgEl, $('#next'));
+      $('#result-slot').append(msgEl, $('#next'), $('#stored'));
       $('#restart').textContent = RESTART[state.lang] || RESTART.es;
       $('h1[data-i18n="title"]').textContent = RESULT_TITLE[state.lang] || RESULT_TITLE.es;
       if (res.hidden) { res.hidden = false; $('.steps').hidden = true; res.scrollIntoView({ block: 'start' }); }
     } else if (!res.hidden) {
-      $('.secure').before(msgEl, $('#next'));
+      $('.secure').before(msgEl, $('#next'), $('#stored'));
       res.hidden = true; $('.steps').hidden = false;
       $('h1[data-i18n="title"]').textContent = t('title');
     }
@@ -918,11 +1024,13 @@
   // kind: 'link' | 'all' | a category
   async function getCheckout(kind) {
     const tds = kind === 'card' && state.mode === 'per' && state.methodKey === 'card' ? state.threeDs : undefined;
-    const key = `co|${state.country}|${state.lang}|${state.capture}|${tds}|${fxOn() ? state.fx : ''}|${kind}`;
+    // Card on file on pages that take cards: the link, the one-button Toolkit and Toolkit → Card (not the wallet buttons).
+    const save = state.saveType && (kind === 'link' || kind === 'all' || (kind === 'card' && state.methodKey !== 'wallets')) ? state.saveType : undefined;
+    const key = `co|${state.country}|${state.lang}|${state.capture}|${tds}|${save}|${fxOn() ? state.fx : ''}|${kind}`;
     if (cache.has(key)) return cache.get(key);
     let out;
     if (API) {
-      const r = await api('/checkout', { country: state.country, lang: state.lang, capture: state.capture, three_ds: tds, fx: fxOn() ? state.fx : undefined, category: kind === 'link' || kind === 'all' ? null : kind });
+      const r = await api('/checkout', { country: state.country, lang: state.lang, capture: state.capture, three_ds: tds, save, fx: fxOn() ? state.fx : undefined, category: kind === 'link' || kind === 'all' ? null : kind });
       out = r.ok ? { id: r.data.id, url: r.data.redirect_url, trace: r.data.trace } : { error: true, trace: r.data.trace };
     } else if (cfgLang()) {
       const L = cfgLang();
@@ -1386,7 +1494,7 @@
     const a = box.querySelector(`#${goId}`);
     if (go && a) {
       a.href = go;
-      a.addEventListener('click', () => { try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', mode); } catch {} });
+      a.addEventListener('click', () => { try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', mode); sessionStorage.setItem('pendingSave', state.saveType); } catch {} });
     }
     if (images.length) { const img = document.createElement('img'); img.src = images[0][1]; img.alt = 'QR'; img.width = 180; box.querySelector('[data-qr]').append(img); }
     if (logo) { const img = document.createElement('img'); img.src = logo; img.alt = p.payment_method_type || ''; img.style.cssText = 'height:56px;width:auto'; box.querySelector('[data-logo]').append(img); }
@@ -1430,7 +1538,7 @@
     const c = await getCheckout('link');
     if (c.error) { if (state.mode === 'link') show('err', c.noApi ? 'noApi' : 'apiErr', () => ' ' + t(c.noApi ? 'noApiBody' : 'apiErrBody')); return; }
     a.href = c.url; a.removeAttribute('aria-disabled');
-    a.onclick = () => { try { sessionStorage.setItem('pending3ds', c.id); sessionStorage.setItem('pendingMode', 'link'); sessionStorage.setItem('pendingCapture', String(state.capture)); } catch {} };
+    a.onclick = () => { try { sessionStorage.setItem('pending3ds', c.id); sessionStorage.setItem('pendingMode', 'link'); sessionStorage.setItem('pendingCapture', String(state.capture)); sessionStorage.setItem('pendingSave', state.saveType); } catch {} };
   }
 
   // ---- Direct card form, driven by GET /v1/payment_methods/{type}/required_fields of the country's card type
@@ -1504,6 +1612,7 @@
     document.querySelectorAll('[data-capture]').forEach((b) => b.setAttribute('aria-pressed', String(String(state.capture) === b.dataset.capture)));
     document.querySelectorAll('[data-capture]').forEach((b) => b.disabled = !API);
     document.querySelectorAll('[data-tds]').forEach((b) => { b.disabled = !API; b.setAttribute('aria-pressed', String(String(state.threeDs) === b.dataset.tds)); });
+    renderSaveSetting();
     const c = C();
     $('#country-flag').src = `https://flagcdn.com/w40/${state.country.toLowerCase()}.png`;
     $('#country-code').textContent = state.country;
@@ -1615,7 +1724,7 @@
     resetTrail();
     const btn = $('#direct-btn'); btn.setAttribute('aria-disabled', 'true');
     show('info', 'loading');
-    const r = await api('/payments', { country: state.country, type: cardInfo()?.required?.type, capture: state.capture, fx: fxOn() ? state.fx : undefined, three_ds: state.threeDs, card, extra }).catch(() => ({ ok: false, data: {} }));
+    const r = await api('/payments', { country: state.country, type: cardInfo()?.required?.type, capture: state.capture, fx: fxOn() ? state.fx : undefined, three_ds: state.threeDs, save: state.saveType || undefined, card, extra }).catch(() => ({ ok: false, data: {} }));
     btn.removeAttribute('aria-disabled');
     state.directTrace = { trace: r.data.trace, payment: r.data.payment };
     renderDev();
@@ -1625,7 +1734,7 @@
     if (p.redirect_url) {
       show('info', 'direct3ds', () => ' ' + t('direct3dsBody'));
       $('#direct-3ds').href = p.redirect_url; $('#direct-next').hidden = false;
-      try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', 'direct'); } catch {}
+      try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', 'direct'); sessionStorage.setItem('pendingSave', state.saveType); } catch {}
     } else {
       $('#direct-next').hidden = true;
       show('ok', p.captured ? 'okTitle' : 'authTitle', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
@@ -1634,6 +1743,7 @@
   });
 
   document.querySelectorAll('[data-tds]').forEach((b) => b.addEventListener('click', () => { state.threeDs = b.dataset.tds === 'true'; refresh(); }));
+  document.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', () => { state.saveType = b.dataset.save; refresh(); }));
   $('#card-form').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
   $('#dev-toggle').addEventListener('click', () => setDev(true));
   $('#dev-close').addEventListener('click', () => setDev(false));
@@ -1652,6 +1762,7 @@
   let pendingCapture = null;
   try { pendingCapture = sessionStorage.getItem('pendingCapture'); sessionStorage.removeItem('pendingCapture'); } catch {}
   if (back && pendingCapture === 'false') state.capture = false; // the result explains why a link payment was charged anyway
+  try { const ps = sessionStorage.getItem('pendingSave'); sessionStorage.removeItem('pendingSave'); if (back && /^(recurring|unscheduled)$/.test(ps || '')) state.saveType = ps; } catch {}
   if (back && /^(apm|direct|one|per|link)$/.test(pendingMode || '')) {
     // Reopen the option that paid before the first render, so the page and the technical view show this payment only.
     const radio = document.querySelector(`input[name="pay"][value="${pendingMode}"]`);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { COUNTRIES, sign, maskBody, cardFirst, fxFields, fxExpiration, splitPse } from './index.mjs';
+import worker, { COUNTRIES, sign, maskBody, cardFirst, fxFields, fxExpiration, splitPse, buildStoredPayment } from './index.mjs';
 import { sign as nodeSign } from '../scripts/rapyd.mjs';
 
 test('Web Crypto sign() matches the Node signer (and so the docs vector)', async () => {
@@ -221,4 +221,19 @@ test('splitPse separates PSE banks from the other bank buttons', () => {
     { type: 'co_pse_x_bank', category: 'bank_redirect', is_restricted: true }, { type: 'co_efecty_cash', category: 'cash' }];
   assert.deepEqual(splitPse(list, 'pse'), ['co_pse_nequi_bank']);
   assert.deepEqual(splitPse(list, 'other'), ['co_addi_bank']);
+});
+
+test('buildStoredPayment charges the saved card from the first payment only', () => {
+  const first = { payment_method: 'card_abc', customer_token: 'cus_xyz', amount: 900, currency_code: 'COP' };
+  const b = buildStoredPayment(first, 'recurring', { complete_payment_url: 'u' });
+  assert.equal(b.payment_method, 'card_abc');
+  assert.equal(b.customer, 'cus_xyz');
+  assert.equal(b.initiation_type, 'recurring');
+  assert.equal(b.amount, 900);
+  assert.equal(b.currency, 'COP');
+  assert.equal('cvv' in b, false);
+  assert.equal(buildStoredPayment({ ...first, payment_method: null }, 'recurring', {}), null);
+  assert.equal(b.payment_method_options, undefined);
+  assert.deepEqual(buildStoredPayment(first, 'recurring', {}, { payment_method_options: [{ name: 'installments' }] }).payment_method_options, { installments: '1' });
+  assert.equal(buildStoredPayment(first, 'installments', {}), null);
 });
