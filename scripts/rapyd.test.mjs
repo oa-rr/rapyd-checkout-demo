@@ -1,0 +1,13 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sign } from './rapyd.mjs';
+
+test('sign() matches the Python reference from Rapyd docs', () => {
+  // Vector computed with the docs' Python utilities.py algorithm (urlsafe_b64encode of the hex digest).
+  const got = sign({
+    method: 'POST', path: '/v1/checkout', salt: 'abc123salt99', timestamp: '1700000000',
+    accessKey: 'ak_test', secretKey: 'sk_test',
+    body: '{"amount":201900,"country":"CO","description":"Audífonos"}',
+  });
+  assert.equal(got, 'ZWQzMzA5MGNjMTA4ZDkxYzlhYzA4MzI3MGI5NzYzNThiYzNjNWI5MDYyOTMxYTBhOWE5MGEyMWE0NzYxYmM1YQ==');
+});
