@@ -118,7 +118,15 @@ try {
       const type = visa ? (visa.types.find((t) => /credit/.test(t)) || visa.types[0]) : brands[0]?.types[0];
       let requiredTrace;
       const req = type ? await rapyd('get', `/v1/payment_methods/${type}/required_fields`, null, { ...keys, onTrace: (tr) => { requiredTrace = tr; } }) : null;
-      cards[cc] = { brands, required: req && {
+      // Per category, up to 2 Rapyd icons that actually load (many return 403), for the per-method buttons.
+      const category_logos = {};
+      for (const cat of [...new Set(list.map((m) => m.category))].filter((c) => c !== 'card')) {
+        const urls = [...new Set(list.filter((m) => m.category === cat && m.status === 1 && m.image).map((m) => m.image))].slice(0, 8);
+        const ok = [];
+        for (const u of urls) { if (ok.length === 2) break; if (await fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false)) ok.push(u); }
+        category_logos[cat] = ok;
+      }
+      cards[cc] = { brands, category_logos, required: req && {
         type,
         fields: req.fields.map(({ name, is_required, regex, instructions, description }) => ({ name, is_required, regex: regex || '', instructions: instructions || description || '' })),
         payment_method_options: (req.payment_method_options || []).map((o) => o.name),

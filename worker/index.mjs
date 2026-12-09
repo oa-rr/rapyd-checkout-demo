@@ -50,16 +50,6 @@ async function rapyd(env, method, path, payload) {
 }
 
 const methodsCache = new Map();
-const logoCache = new Map();
-// Rapyd's icon library lacks many icons (403); only logos that load are sent, so the page logs no errors.
-async function workingLogos(types) {
-  const urls = [...new Set(types.map((x) => x.image).filter(Boolean))].slice(0, 6);
-  const ok = await Promise.all(urls.map(async (u) => {
-    if (!logoCache.has(u)) logoCache.set(u, await fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false));
-    return logoCache.get(u) ? u : null;
-  }));
-  return ok.filter(Boolean).slice(0, 2);
-}
 async function methodsFor(env, country) {
   if (methodsCache.has(country)) return methodsCache.get(country);
   const r = await rapyd(env, 'get', `/v1/payment_methods/countries/${country.toLowerCase()}?currency=${COUNTRIES[country].currency}`);
@@ -91,10 +81,9 @@ export default {
     if (url.pathname === '/methods' && req.method === 'GET') {
       const r = await methodsFor(env, country);
       if (r.error) return json({ error: 'rapyd', trace: r.trace }, 502, origin);
-      const cats = await Promise.all(CATEGORIES.filter((c) => r.list.some((x) => x.category === c)).map(async (c) => {
-        const types = r.list.filter((x) => x.category === c);
-        return { category: c, names: [...new Set(types.map((x) => x.name))], logos: await workingLogos(types) };
-      }));
+      // Logos come from config.json (checked by GitHub Actions); Rapyd's icon host refuses requests from Workers.
+      const cats = CATEGORIES.filter((c) => r.list.some((x) => x.category === c)).map((c) => ({
+        category: c, names: [...new Set(r.list.filter((x) => x.category === c).map((x) => x.name))] }));
       return json({ country, currency: C.currency, total: C.total, categories: cats, trace: r.trace }, 200, origin);
     }
 
