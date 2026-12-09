@@ -636,6 +636,8 @@
       if (state.country === 'CO' && davi) m.label += ' · Daviplata';
       m.names = davi && !m.names.slice(0, 3).includes(davi) ? [...m.names.slice(0, 2), davi] : m.names.slice(0, 3);
       m.logos = m.key === 'card' ? cardLogos() : (state.country === 'CO' && CO_LOGOS[m.key]) || cardInfo()?.category_logos?.[m.key] || [];
+      // No Rapyd icon loads: official mark from Simple Icons when it exists (Pix), else the method's name.
+      if (!m.logos.length) m.logos = m.names.some((n) => /^pix$/i.test(n)) ? ['https://cdn.simpleicons.org/pix'] : [{ text: m.names[0].split(' - ')[0] }];
     });
     cache.set(key, out);
     return out;
