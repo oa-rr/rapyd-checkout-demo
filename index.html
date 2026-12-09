@@ -88,7 +88,7 @@
   .option-desc { display: block; color: #444; font-size: .92rem; }
   .option-tag { font-size: .75rem; font-weight: 600; background: var(--grey-1); padding: 3px 10px; white-space: nowrap; border-radius: 999px; }
   .option-body { padding: 0 18px 18px 54px; }
-  .option-body[hidden] { display: none; }
+  [hidden] { display: none !important; } /* a class's display must never beat the hidden attribute */
 
   .btn { display: inline-flex; align-items: center; gap: 14px; border: 0; border-radius: 999px; background: var(--black); color: var(--white); padding: 15px 26px; font-weight: 700; text-decoration: none; transition: background .12s; }
   .btn:hover { background: #333; }
@@ -985,7 +985,7 @@
     // Argentina (Bapro: ERROR_CREATE_PAYMENT) and Panama (Pay Pros: asks an undeclared field): nothing works by API yet.
   };
   const cleanName = (n) => n.replace(/^(online bank payment|bank transfer payment|Cash Payments through|Cash Payments)\s+/i, '')
-    .replace(/\s*\/\s*Cash Payments\s*$/i, '').replace(/(\s+(Payments\s+)?(Recurrent in|Colombia|in Brazil|Peru|Mexico))+$/i, '').trim().replace(/^./, (c) => c.toUpperCase());
+    .replace(/\s*\/\s*Cash Payments\s*$/i, '').replace(/(\s+(Payments\s+)?(Recurrent in|(in )?Colombia|in Brazil|Peru|Mexico))+$/i, '').trim().replace(/^./, (c) => c.toUpperCase());
   const nameKey = (n) => cleanName(n).toLowerCase().replace(/villas?\b/, 'villa').replace(/[^a-z]/g, '');
   const apm = { key: null, required: new Map() };
   async function apmCategories() {
@@ -994,12 +994,12 @@
     const m = await getMethods();
     if (m.error) return [];
     return m.list.filter((x) => v[x.key]).map((x) => {
-      const seen = new Set();
+      const seen = new Set(), isPse = state.country === 'CO' && x.key === 'bank_redirect';
       const types = (x.types || []).filter((y) => v[x.key].includes(y.type))
         .filter((y) => { const k = nameKey(y.name); if (seen.has(k)) return false; seen.add(k); return true; })
         .map((y) => ({ ...y, name: cleanName(y.name) })).sort((a, b) => a.name.localeCompare(b.name));
-      return { key: x.key, types, label: (state.country === 'CO' && x.key === 'bank_redirect' ? 'PSE' : t('cat')[x.key]) + (x.key !== 'bank_redirect' && types.length === 1 ? ` (${types[0].name})` : ''),
-        logos: apmLogos(types.map((y) => y.name)).length ? apmLogos(types.map((y) => y.name)) : [{ text: types[0]?.name || x.key }] };
+      return { key: x.key, types, label: (isPse ? 'PSE' : t('cat')[x.key]) + (x.key !== 'bank_redirect' && types.length === 1 ? ` (${types[0].name})` : ''),
+        logos: apmLogos([...(isPse ? ['PSE'] : []), ...types.map((y) => y.name)]).length ? apmLogos([...(isPse ? ['PSE'] : []), ...types.map((y) => y.name)]) : [{ text: types[0]?.name || x.key }] };
     }).filter((x) => x.types.length).flatMap((x) => {
       // Types in `own` leave their category and get a button of their own.
       const own = x.types.filter((y) => v.own?.includes(y.type));
