@@ -60,3 +60,16 @@ export async function rapyd(method, path, payload, { accessKey, secretKey, onTra
   }
   return json.data;
 }
+
+const BRANDS = ['visa', 'mastercard', 'amex', 'diners', 'discover', 'jcb', 'elo', 'hipercard', 'cabal', 'naranja', 'maestro', 'carnet', 'cup', 'oca', 'tarjetashopping', 'argencard'];
+// Card types that are active today (status 1, not restricted), grouped by brand in Rapyd's order.
+export function activeCards(methods) {
+  const out = new Map();
+  for (const m of methods) {
+    if (m.category !== 'card' || m.status !== 1 || m.is_restricted) continue;
+    const brand = BRANDS.find((b) => m.type.includes(b)) || m.name.toLowerCase();
+    if (!out.has(brand)) out.set(brand, { brand, name: m.name, image: m.image || null, types: [] });
+    out.get(brand).types.push(m.type);
+  }
+  return [...out.values()];
+}

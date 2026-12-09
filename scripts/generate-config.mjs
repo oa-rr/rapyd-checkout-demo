@@ -1,6 +1,7 @@
 // Creates the sandbox checkouts and writes config.json. Exits 1 on any API failure.
 import { writeFile } from 'node:fs/promises';
-import { rapyd } from './rapyd.mjs';
+import { COUNTRIES } from '../worker/index.mjs';
+import { activeCards, rapyd } from './rapyd.mjs';
 
 const keys = { accessKey: process.env.RAPYD_ACCESS_KEY, secretKey: process.env.RAPYD_SECRET_KEY };
 const SITE_URL = process.env.SITE_URL; // e.g. https://oa-rr.github.io/rapyd-checkout-demo/
@@ -105,12 +106,36 @@ try {
   }
   if (!direct) console.log('::warning::No se pudo crear el pago directo con tarjeta; la opción se mostrará como no disponible.');
 
+  // Card brands active today per country, with the logo only when Rapyd's icon actually loads,
+  // and the required fields of the card type the direct payment uses.
+  const cards = {};
+  for (const [cc, { currency }] of Object.entries(COUNTRIES)) {
+    try {
+      const list = await rapyd('get', `/v1/payment_methods/countries/${cc.toLowerCase()}?currency=${currency}`, null, keys);
+      const brands = activeCards(list);
+      for (const b of brands) if (b.image && !(await fetch(b.image, { method: 'HEAD' }).then((r) => r.ok).catch(() => false))) b.image = null;
+      const visa = brands.find((b) => b.brand === 'visa');
+      const type = visa ? (visa.types.find((t) => /credit/.test(t)) || visa.types[0]) : brands[0]?.types[0];
+      let requiredTrace;
+      const req = type ? await rapyd('get', `/v1/payment_methods/${type}/required_fields`, null, { ...keys, onTrace: (tr) => { requiredTrace = tr; } }) : null;
+      cards[cc] = { brands, required: req && {
+        type,
+        fields: req.fields.map(({ name, is_required, instructions, description }) => ({ name, is_required, instructions: instructions || description || '' })),
+        payment_method_options: (req.payment_method_options || []).map((o) => o.name),
+        trace: requiredTrace,
+      } };
+    } catch (e) {
+      console.log(`::warning::Tarjetas de ${cc}: ${e.message}`);
+    }
+  }
+
   const config = {
     generated_at: new Date().toISOString(),
     page_expiration: new Date(PAGE_EXPIRATION * 1000).toISOString(),
     country: COUNTRY, currency: CURRENCY, amount: AMOUNT, order: ORDER,
     methods_trace: methodsTrace,
     direct,
+    cards,
     langs,
   };
   await writeFile(OUT, JSON.stringify(config, null, 2));

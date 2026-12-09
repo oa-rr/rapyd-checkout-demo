@@ -34,3 +34,16 @@ test('traceOf() masks card number and CVV', () => {
   assert.equal(tr.request.body.payment_method.fields.cvv, '•••');
   assert.ok(!JSON.stringify(tr).includes('4111111111111111'));
 });
+
+import { activeCards } from './rapyd.mjs';
+test('activeCards keeps only active, unrestricted card types, grouped by brand', () => {
+  const m = (type, extra = {}) => ({ type, name: type, category: 'card', status: 1, is_restricted: false, image: `https://i/${type}.png`, ...extra });
+  const out = activeCards([
+    m('co_credit_visa_card'), m('co_debit_visa_card'), m('co_mastercard_card'),
+    m('co_amex_card', { status: 0 }), m('co_diners_card', { is_restricted: true }),
+    m('co_pse_bank', { category: 'bank_redirect' }),
+  ]);
+  assert.deepEqual(out.map((b) => b.brand), ['visa', 'mastercard']);
+  assert.deepEqual(out[0].types, ['co_credit_visa_card', 'co_debit_visa_card']);
+  assert.equal(out[0].image, 'https://i/co_credit_visa_card.png');
+});
