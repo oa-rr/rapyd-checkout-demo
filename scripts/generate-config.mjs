@@ -8,7 +8,7 @@ const OUT = process.argv[2] || 'config.json';
 
 const COUNTRY = 'CO', CURRENCY = 'COP';
 // Total 100.000 COP: product 90.000 (IVA 19 % included) + shipping 10.000. Must match index.html ORDER.
-const ORDER = { product: 'Tenis de running Aero 3', qty: 1, price: 90000, shipping: 10000 };
+const ORDER = { product: 'Audífonos inalámbricos Nova', qty: 1, price: 90000, shipping: 10000 };
 const AMOUNT = ORDER.qty * ORDER.price + ORDER.shipping;
 // Page lives 30 days (Rapyd's max); the workflow recreates everything daily.
 const PAGE_EXPIRATION = Math.floor(Date.now() / 1000) + 30 * 24 * 3600 - 3600;
