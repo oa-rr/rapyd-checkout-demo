@@ -8,3 +8,5 @@ Demo de checkout **sandbox** de Rapyd ("LATAM SE Store") para el equipo de sales
 - `.github/workflows/pages.yml`: corre diario, a mano y en cada push; publica en Pages. Si Rapyd falla, mantiene el último `config.json` y el job queda en rojo.
 
 Única configuración: los secretos `RAPYD_ACCESS_KEY` y `RAPYD_SECRET_KEY` (llaves del sandbox). No hay llaves en el repo ni en la página.
+
+Arquitectura (diagramas de contexto, despliegue, componentes, datos, flujos y CI/CD): [docs/architecture.md](docs/architecture.md).

@@ -125,8 +125,6 @@ export default {
       return json({ country, currency: C.currency, total: C.total, categories: cats, trace: r.trace }, 200, origin);
     }
 
-    // Checkout page: hosted link or Toolkit, optionally filtered to one category. capture only on card-only checkouts:
-    // Rapyd rejects any non-card payment whose checkout carries capture (ERROR_CREATE_PAYMENT_CAPTURE_FOR_CARD_METHODS_ONLY).
     // The card type the direct payment charges and its live required_fields, so the form asks exactly those.
     if (url.pathname === '/required' && req.method === 'GET') {
       const r = await methodsFor(env, country);
@@ -136,6 +134,8 @@ export default {
       const rf = await requiredFieldsFor(env, type);
       return json({ type, required: rf.data, trace: rf.trace, error: rf.ok ? undefined : 'rapyd' }, rf.ok ? 200 : 502, origin);
     }
+    // Checkout page: hosted link or Toolkit, optionally filtered to one category. capture only on card-only checkouts:
+    // Rapyd rejects any non-card payment whose checkout carries capture (ERROR_CREATE_PAYMENT_CAPTURE_FOR_CARD_METHODS_ONLY).
     if (url.pathname === '/checkout' && req.method === 'POST') {
       const category = q.category && CATEGORIES.includes(q.category) ? q.category : null;
       const r = await rapyd(env, 'post', '/v1/checkout', {
