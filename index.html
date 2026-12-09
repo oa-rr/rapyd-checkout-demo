@@ -768,7 +768,7 @@
     const canRefund = API && isCard && p.captured && p.status === 'CLO' && !p.refunded;
     const canComplete = API && isApm && p.status === 'ACT';
     ops.innerHTML = `<h3>${esc(t('opsTitle'))}</h3>
-      <p class="ops-line"><code>${esc(p.id)}</code> · ${esc(t('status'))}: <strong>${esc(p.status)}</strong> · ${esc(t('opsCaptured'))}: <strong>${p.captured ? t('yes') : t('no')}</strong>${p.refunded ? ' · refunded' : ''}</p>
+      <p class="ops-line"><code>${esc(p.id)}</code> · ${esc(t('status'))}: <strong>${esc(p.status)}</strong>${isCard ? ` · ${esc(t('opsCaptured'))}: <strong>${p.captured ? t('yes') : t('no')}</strong>` : ''}${p.refunded ? ' · refunded' : ''}</p>
       <div class="ops-actions">
         ${canCapture ? `<button type="button" data-op="capture">${esc(t('capture'))}</button>${canVoid ? `<button type="button" data-op="cancel">${esc(t('void'))}</button>` : ''}` : ''}
         ${canRefund ? `<button type="button" data-op="refund">${esc(t('refund'))}</button>` : ''}
