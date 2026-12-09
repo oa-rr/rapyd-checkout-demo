@@ -296,7 +296,7 @@
   .seg, .lang, details.country > summary { border-color: rgba(0,0,0,.12); }
   .seg button { background: transparent; }
   .seg button[aria-pressed="true"], .lang button[aria-pressed="true"] { background: #000; color: #fff; border-radius: 999px; }
-  details.country ul { border-radius: 16px; background: var(--glass-strong); }
+  details.country ul { border-radius: 16px; background: rgba(255,255,255,.97); box-shadow: 0 18px 40px -12px rgba(40,44,80,.35), 0 0 0 1px rgba(0,0,0,.06); } /* nested in the blurred header, its own blur cannot reach the page: near-opaque */
   .dot { background: rgba(255,255,255,.8); }
   .impl-note { background: rgba(255,255,255,.55); border-radius: 0 12px 12px 0; }
   details.mobile-summary { border-radius: 18px; }
