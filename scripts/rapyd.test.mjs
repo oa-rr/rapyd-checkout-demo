@@ -46,4 +46,6 @@ test('activeCards keeps only active, unrestricted card types, grouped by brand',
   assert.deepEqual(out.map((b) => b.brand), ['visa', 'mastercard']);
   assert.deepEqual(out[0].types, ['co_credit_visa_card', 'co_debit_visa_card']);
   assert.equal(out[0].image, 'https://i/co_credit_visa_card.png');
+  const w = activeCards([m('co_credit_visa_card', { supported_digital_wallet_providers: ['google_pay'] }), m('co_debit_visa_card', { supported_digital_wallet_providers: ['apple_pay', 'google_pay'] })]);
+  assert.deepEqual(w[0].wallets, ['google_pay', 'apple_pay']);
 });

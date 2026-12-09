@@ -68,8 +68,10 @@ export function activeCards(methods) {
   for (const m of methods) {
     if (m.category !== 'card' || m.status !== 1 || m.is_restricted) continue;
     const brand = BRANDS.find((b) => m.type.includes(b)) || m.name.toLowerCase();
-    if (!out.has(brand)) out.set(brand, { brand, name: m.name, image: m.image || null, types: [] });
-    out.get(brand).types.push(m.type);
+    if (!out.has(brand)) out.set(brand, { brand, name: m.name, image: m.image || null, types: [], wallets: [] });
+    const b = out.get(brand);
+    b.types.push(m.type);
+    for (const w of m.supported_digital_wallet_providers || []) if (!b.wallets.includes(w)) b.wallets.push(w);
   }
   return [...out.values()];
 }
