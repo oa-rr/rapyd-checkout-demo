@@ -48,7 +48,7 @@ jobs:
             && echo "::warning::Se mantiene el último config.json publicado." \
             || echo "::warning::No hay config.json publicado aún; la página mostrará el aviso de configuración."
       - name: Build site
-        run: cp index.html _site/
+        run: cp -r index.html logos _site/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

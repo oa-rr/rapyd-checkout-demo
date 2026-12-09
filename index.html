@@ -97,9 +97,10 @@
   .methods { display: grid; gap: 8px; margin-bottom: 14px; }
   .methods button { display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: 14px; width: 100%; text-align: left; border: 1px solid var(--grey-2); background: var(--white); padding: 12px 14px; border-radius: 10px; }
   .logos { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .logos img, .logos .chip { height: 26px; box-sizing: border-box; border: 1px solid var(--grey-2); border-radius: 5px; background: #fff; }
-  .logos img { width: auto; max-width: 48px; padding: 3px 5px; object-fit: contain; }
-  .logos .chip { display: inline-flex; align-items: center; padding: 0 7px; font-size: .7rem; font-weight: 700; white-space: nowrap; }
+  /* Every logo (image or name) sits in the same 48x24 rounded rectangle. */
+  .logos img, .logos .chip { width: 48px; height: 24px; box-sizing: border-box; border: 1px solid var(--grey-2); border-radius: 6px; background: #fff; }
+  .logos img { object-fit: contain; padding: 1px; }
+  .logos .chip { display: inline-flex; align-items: center; justify-content: center; padding: 0 3px; font-size: .55rem; font-weight: 700; line-height: 1; text-align: center; overflow: hidden; }
   .methods .logos { max-width: 210px; }
   .card-brands { margin: 0 0 12px; }
   .methods .m-label { display: block; font-weight: 700; }
@@ -564,29 +565,25 @@
       stCaptured: 'Pagamento capturado.', stVoided: 'Autorização anulada.', stRefunded: 'Reembolso criado.', opsFail: 'A Rapyd recusou a operação.' },
   };
 
-  // Method logos: Colombia uses curated Rapyd icons; other countries use the icons GitHub Actions checked today (config.json).
-  const ICON = 'https://iconslib.rapyd.net/checkout/';
-  const svg = (x) => 'data:image/svg+xml,' + encodeURIComponent(x);
-  // Card brands: the ones active today per country come from config.json (GET /v1/payment_methods/countries, status 1,
-  // not restricted). Rapyd's card icons return 403, so official marks come from Simple Icons; brands it lacks
-  // (Elo, Naranja, Cabal, Argencard, Codensa) show their name instead of an invented logo.
-  const SIMPLE_ICONS = { visa: 'visa', mastercard: 'mastercard', amex: 'americanexpress', diners: 'dinersclub', discover: 'discover' };
-  // Local brands missing from Simple Icons: their logos on Wikimedia Commons. Argencard and Codensa have none public.
-  const WM = 'https://upload.wikimedia.org/wikipedia/commons/thumb/';
-  const LOCAL_LOGOS = {
-    elo: WM + 'd/da/Elo_card_association_logo_-_black_text.svg/120px-Elo_card_association_logo_-_black_text.svg.png',
-    naranja: WM + 'f/f5/Logo_Naranja.png/120px-Logo_Naranja.png',
-    cabal: WM + '2/2b/Logo_Tarjeta_Cabal.svg/120px-Logo_Tarjeta_Cabal.svg.png',
-  };
-  const brandLogo = (b) => b.image || LOCAL_LOGOS[b.brand] || (SIMPLE_ICONS[b.brand] ? `https://cdn.simpleicons.org/${SIMPLE_ICONS[b.brand]}` : { text: b.name });
+  // Logos: one uniform 80x40 set in logos/ (brand and method marks), so every button looks the same.
+  // Cards by brand (active brands per country come from config.json). APMs by the method names Rapyd lists today;
+  // if none matches, a Rapyd icon that GitHub Actions verified loads, else the method's name.
+  const LOGO = (f) => `logos/${f}.png`;
+  const CARD_LOGOS = { visa: 'visa', mastercard: 'master', amex: 'amex', diners: 'diners', elo: 'elo', hipercard: 'hipercard',
+    naranja: 'naranja', cabal: 'cabal', argencard: 'argencard', codensa: 'codensa', tarjetashopping: 'shopping', cencosud: 'cencosud' };
+  const APM_LOGOS = [[/\bpse\b/i, 'pse_logo'], [/nequi/i, 'nequi'], [/efecty/i, 'efecty'], [/bre-?b/i, 'bre-b'], [/\bpix\b/i, 'pix'],
+    [/oxxo/i, 'oxxo'], [/7-?eleven/i, '7eleven'], [/spei/i, 'spei'], [/yape/i, 'yape'], [/pago ?efectivo/i, 'pago-efectivo'],
+    [/khipu/i, 'khipu'], [/rapi ?pago/i, 'rapi-pago'], [/pago ?f[aá]cil/i, 'pago-facil'], [/boleto/i, 'boleto-bancario'],
+    [/red ?compra/i, 'red-compra'], [/cobro ?express/i, 'cobro-express'], [/bancolombia/i, 'bancolombia'], [/davivienda/i, 'davivienda'],
+    [/banco de bogot/i, 'banco-de-bogota'], [/bbva/i, 'bbva'], [/ita[uú]/i, 'itau'], [/benavides/i, 'farmaciabenavides'], [/ahorro/i, 'farmaciasahorro']];
+  const brandLogo = (b) => CARD_LOGOS[b.brand] ? LOGO(CARD_LOGOS[b.brand]) : { text: b.name };
+  const apmLogos = (names) => APM_LOGOS.filter(([re]) => names.some((n) => re.test(n))).map(([, f]) => LOGO(f)).slice(0, 3);
   const cardInfo = () => cfg?.cards?.[state.country];
   const cardLogos = () => (cardInfo()?.brands || [{ brand: 'visa' }, { brand: 'mastercard' }]).map(brandLogo);
   function logoEl(x) {
     if (typeof x !== 'string') { const c = document.createElement('span'); c.className = 'chip'; c.textContent = x.text; return c; }
     const img = document.createElement('img'); img.src = x; img.alt = ''; return img;
   }
-  const CO_LOGOS = { bank_redirect: [ICON + 'co_pse_bancolombia_bank.png'], ewallet: [ICON + 'co_nequi_ewallet.png'],
-    cash: [ICON + 'co_efecty_cash.png', ICON + 'co_sured_cash.png'], bank_transfer: [ICON + 'co_qrbreb_bank.png'] };
   const CO_LABELS = { es: { bank_redirect: 'PSE y bancos', ewallet: 'Billetera (Nequi)' }, en: { bank_redirect: 'PSE and banks', ewallet: 'Wallet (Nequi)' }, pt: { bank_redirect: 'PSE e bancos', ewallet: 'Carteira (Nequi)' } };
 
   const $ = (s) => document.querySelector(s);
@@ -644,9 +641,10 @@
       const davi = m.names.find((n) => /daviplata/i.test(n));
       if (state.country === 'CO' && davi) m.label += ' · Daviplata';
       m.names = davi && !m.names.slice(0, 3).includes(davi) ? [...m.names.slice(0, 2), davi] : m.names.slice(0, 3);
-      m.logos = m.key === 'card' ? cardLogos() : (state.country === 'CO' && CO_LOGOS[m.key]) || cardInfo()?.category_logos?.[m.key] || [];
+      m.logos = m.key === 'card' ? cardLogos() : apmLogos(m.names);
+      if (!m.logos.length) m.logos = (cardInfo()?.category_logos?.[m.key] || []).slice(0, 2);
       // No Rapyd icon loads: official mark from Simple Icons when it exists (Pix), else the method's name.
-      if (!m.logos.length) m.logos = m.names.some((n) => /^pix$/i.test(n)) ? ['https://cdn.simpleicons.org/pix'] : [{ text: m.names[0].split(' - ')[0] }];
+      if (!m.logos.length) m.logos = [{ text: m.names[0].split(' - ')[0] }];
     });
     cache.set(key, out);
     return out;
