@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alejo's Store · Pago</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='black'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800'>A</text></svg>">
+<meta name="api-base" content="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -40,6 +41,20 @@
   .lang button { background: transparent; border: 0; padding: 3px 8px; font-weight: 700; font-size: .8rem; }
   .lang button[aria-pressed="true"] { background: var(--black); color: var(--white); }
   .menu-btn { display: none; background: none; border: 0; padding: 0; }
+  .flag { border-radius: 50%; object-fit: cover; display: block; box-shadow: 0 0 0 1px var(--grey-2); }
+  details.country { position: relative; }
+  details.country > summary { list-style: none; display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; font-size: .8rem; padding: 2px 8px 2px 2px; border: 1px solid var(--black); border-radius: 999px; }
+  details.country > summary::-webkit-details-marker { display: none; }
+  details.country ul { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; list-style: none; margin: 0; padding: 6px; background: var(--white); border: 1px solid var(--grey-2); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); min-width: 190px; }
+  details.country li button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 8px 10px; border-radius: 8px; text-align: left; font-weight: 500; }
+  details.country li button:hover, details.country li button[aria-selected="true"] { background: var(--grey-1); }
+  details.country li button:disabled { opacity: .4; cursor: not-allowed; }
+  .capture { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0 4px; font-size: .9rem; font-weight: 700; }
+  .seg { display: inline-flex; border: 1px solid var(--black); border-radius: 999px; overflow: hidden; }
+  .seg button { border: 0; background: var(--white); padding: 6px 12px; font-size: .85rem; font-weight: 600; }
+  .seg button code { font-size: .75rem; opacity: .7; }
+  .seg button[aria-pressed="true"] { background: var(--black); color: var(--white); }
+  .seg button:disabled { opacity: .45; cursor: not-allowed; }
 
   /* Page */
   .page-head { padding: 34px 0 6px; }
@@ -159,8 +174,20 @@
   /* Technical split view */
   body.dev-on { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 42vw, 680px); }
   .dev { display: none; background: #0E0E0E; color: #E6E6E6; font-size: .86rem; }
-  body.dev-on .dev { display: block; position: sticky; top: 0; height: 100vh; overflow: auto; border-left: 4px solid var(--black); }
-  .dev-head { position: sticky; top: 0; background: #0E0E0E; border-bottom: 1px solid #2A2A2A; padding: 14px 20px; display: flex; align-items: center; gap: 12px; z-index: 1; }
+  body.dev-on .dev { display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow: hidden; border-left: 4px solid var(--black); }
+  .dev-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  /* Payment operations: bottom 20 % of the technical view, only when a card payment exists */
+  .dev .ops { flex: 0 0 20%; min-height: 0; overflow: auto; border-top: 3px solid #fff; background: #151515; padding: 14px 20px; }
+  .dev .ops[hidden] { display: none; }
+  .ops h3 { margin-bottom: 6px; }
+  .ops-line { margin: 0 0 10px; color: #ccc; }
+  .ops-line code { color: #9CDCFE; }
+  .ops-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ops-actions button { background: #fff; color: #000; border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 700; }
+  .ops-actions button[data-op="cancel"] { background: transparent; color: #fff; border: 1px solid #777; }
+  .ops-note { color: #8EE3A6; }
+  .dev .verb.del { background: #FF8A8A; }
+  .dev-head { flex: 0 0 auto; background: #0E0E0E; border-bottom: 1px solid #2A2A2A; padding: 14px 20px; display: flex; align-items: center; gap: 12px; z-index: 1; }
   .dev-head h2 { margin: 0; font-size: 1rem; margin-right: auto; }
   .dev-head button { background: none; border: 1px solid #555; color: #E6E6E6; padding: 3px 10px; font-size: .8rem; }
   .dev section { padding: 16px 20px; border-bottom: 1px solid #2A2A2A; }
@@ -180,6 +207,7 @@
   @media (max-width: 900px) {
     body.dev-on { display: block; }
     body.dev-on .dev { position: fixed; inset: 0; height: auto; z-index: 10; border-left: 0; }
+    .dev .ops { flex-basis: 28%; }
   }
 </style>
 <script src="https://sandboxcheckouttoolkit.rapyd.net"></script>
@@ -194,12 +222,16 @@
     </button>
     <a class="logo condensed" href="#"><span class="logo-mark" aria-hidden="true">A</span>Alejo's Store</a>
     <nav class="cats" data-i18n-label="categories">
-      <a href="#" data-i18n="navMen"></a><a href="#" data-i18n="navWomen"></a><a href="#" data-i18n="navKids"></a><a href="#" data-i18n="navRun"></a><a href="#" data-i18n="navSale"></a>
+      <a href="#" data-i18n="navProducts"></a><a href="#" data-i18n="navNew"></a><a href="#" data-i18n="navGifts"></a><a href="#" data-i18n="navCollections"></a><a href="#" data-i18n="navSale"></a>
     </nav>
     <div class="icons">
       <a href="#" class="icon-search" data-i18n-label="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></a>
       <a href="#" class="icon-user" data-i18n-label="account"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a>
       <a href="#" data-i18n-label="cart"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="badge">1</span></a>
+      <details class="country" id="country">
+        <summary data-i18n-label="country"><img class="flag" id="country-flag" alt="" width="22" height="22"><span id="country-code" class="code"></span></summary>
+        <ul role="listbox" id="country-list"></ul>
+      </details>
       <div class="lang" role="group" aria-label="Idioma / Language">
         <button type="button" data-lang="es" lang="es">ES</button><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="pt" lang="pt">PT</button>
       </div>
@@ -224,17 +256,24 @@
         <li class="step done">
           <span class="dot" aria-hidden="true">✓</span>
           <div class="step-head"><h2 data-i18n="s1"></h2><span class="step-state" data-i18n="completed"></span><a class="edit" href="#" data-i18n="edit"></a></div>
-          <div class="step-body"><p>John Doe · john.doe@example.com · +57 300 000 0000</p></div>
+          <div class="step-body"><p>John Doe · john.doe@example.com · <span data-phone></span></p></div>
         </li>
         <li class="step done">
           <span class="dot" aria-hidden="true">✓</span>
           <div class="step-head"><h2 data-i18n="s2"></h2><span class="step-state" data-i18n="completed"></span><a class="edit" href="#" data-i18n="edit"></a></div>
-          <div class="step-body"><p>Calle 99 # 14-49, <span data-i18n="floor"></span> 8, Bogotá D.C., Colombia</p><p data-i18n="deliveryVal"></p></div>
+          <div class="step-body"><p data-address></p><p data-i18n="deliveryVal"></p></div>
         </li>
         <li class="step" aria-current="step">
           <span class="dot" aria-hidden="true">3</span>
           <div class="step-head"><h2 data-i18n="s3"></h2><span class="step-current-label" data-i18n="stepOf"></span></div>
           <div class="step-body">
+            <div class="capture" role="group" aria-labelledby="cap-label">
+              <span id="cap-label" data-i18n="captureLabel"></span>
+              <div class="seg">
+                <button type="button" data-capture="true"><span data-i18n="capAuto"></span> <code>capture: true</code></button>
+                <button type="button" data-capture="false"><span data-i18n="capManual"></span> <code>capture: false</code></button>
+              </div>
+            </div>
             <fieldset class="options">
               <legend data-i18n="choose"></legend>
               <div class="option">
@@ -264,14 +303,14 @@
                   <span><span class="option-title" data-i18n="optDirect"></span><span class="option-desc" data-i18n="optDirectDesc"></span></span>
                   <span class="option-tag" data-i18n="tagApi"></span></label>
                 <div class="option-body" data-for="direct" hidden>
-                  <div class="card-form">
-                    <label class="full"><span data-i18n="cardNumber"></span><input value="4111 1111 1111 1111" readonly inputmode="numeric" autocomplete="off"></label>
-                    <label><span data-i18n="cardExp"></span><input value="12/30" readonly autocomplete="off"></label>
-                    <label><span data-i18n="cardCvv"></span><input value="123" readonly autocomplete="off"></label>
-                    <label class="full"><span data-i18n="cardName"></span><input value="John Doe" readonly autocomplete="off"></label>
-                  </div>
-                  <p class="small-note" data-i18n="directNote"></p>
-                  <button type="button" class="btn" id="direct-btn"><span data-i18n="directBtn"></span> <span class="num" data-total></span></button>
+                  <form class="card-form" id="card-form" autocomplete="off">
+                    <label class="full"><span data-i18n="cardNumber"></span><input name="number" value="4111 1111 1111 1111" inputmode="numeric" required></label>
+                    <label><span data-i18n="cardExp"></span><input name="exp" value="12/30" placeholder="MM/AA" required></label>
+                    <label><span data-i18n="cardCvv"></span><input name="cvv" value="123" inputmode="numeric" required></label>
+                    <label class="full"><span data-i18n="cardName"></span><input name="name" value="John Doe" required></label>
+                    <p class="small-note full" data-i18n="directNote"></p>
+                    <div class="full"><button type="submit" class="btn" id="direct-btn"><span data-i18n="directBtn"></span> <span class="num" data-total></span></button></div>
+                  </form>
                   <p id="direct-next" hidden style="margin:14px 0 0"><a class="btn" id="direct-3ds" href="#" data-i18n="direct3dsBtn"></a></p>
                 </div>
               </div>
@@ -301,7 +340,7 @@
         </div>
         <dl class="totals">
           <dt data-i18n="subtotal"></dt><dd class="num" data-subtotal></dd>
-          <dt data-i18n="tax"></dt><dd class="num" data-tax></dd>
+          <dt data-tax-label></dt><dd class="num" data-tax></dd>
           <dt data-i18n="shipping"></dt><dd class="num" data-shipping></dd>
           <dt class="grand" data-i18n="total"></dt><dd class="num grand" data-total></dd>
         </dl>
@@ -319,7 +358,7 @@
   <div class="wrap">
     <div class="cols">
       <div><h3 data-i18n="fHelp"></h3><ul><li><a href="#" data-i18n="fOrders"></a></li><li><a href="#" data-i18n="fShipping"></a></li><li><a href="#" data-i18n="fReturns"></a></li></ul></div>
-      <div><h3 data-i18n="fShop"></h3><ul><li><a href="#" data-i18n="navMen"></a></li><li><a href="#" data-i18n="navWomen"></a></li><li><a href="#" data-i18n="navRun"></a></li></ul></div>
+      <div><h3 data-i18n="fShop"></h3><ul><li><a href="#" data-i18n="navProducts"></a></li><li><a href="#" data-i18n="navNew"></a></li><li><a href="#" data-i18n="navGifts"></a></li></ul></div>
       <div><h3 data-i18n="fCompany"></h3><ul><li><a href="#" data-i18n="fAbout"></a></li><li><a href="#" data-i18n="fContact"></a></li></ul></div>
       <div><h3 data-i18n="fPay"></h3><p style="margin:0;color:#ccc" data-i18n="fPayText"></p></div>
     </div>
@@ -330,130 +369,196 @@
 
 <aside class="dev" id="dev" aria-labelledby="dev-title">
   <div class="dev-head"><h2 id="dev-title" data-i18n="devTitle"></h2><button type="button" id="dev-clear" data-i18n="devClear"></button><button type="button" id="dev-close" data-i18n="devClose"></button></div>
-  <div id="dev-body"></div>
-  <section>
-    <h3 data-i18n="devEvents"></h3>
-    <p class="note" data-i18n="devEventsNote"></p>
-    <div id="dev-events"></div>
-  </section>
+  <div class="dev-scroll">
+    <div id="dev-action"></div>
+    <div id="dev-body"></div>
+    <section>
+      <h3 data-i18n="devEvents"></h3>
+      <p class="note" data-i18n="devEventsNote"></p>
+      <div id="dev-events"></div>
+    </section>
+  </div>
+  <section class="ops" id="ops" hidden aria-live="polite"></section>
 </aside>
 <button type="button" class="dev-toggle" id="dev-toggle" aria-controls="dev" aria-expanded="false">&lt;/&gt; <span data-i18n="devTitle"></span></button>
 
 <script>
 (() => {
-  // Total 100.000 COP: product 90.000 (IVA 19 % included) + shipping 10.000. Must match scripts/generate-config.mjs.
-  const ORDER = { qty: 1, price: 90000, shipping: 10000 };
+  // Sandbox backend (Cloudflare Worker). Empty = fallback to the daily config.json (Colombia only).
+  const API = document.querySelector('meta[name="api-base"]')?.content || '';
+
+  // Must match worker/index.mjs COUNTRIES totals. Totals include tax and shipping (shipping = 10 %).
+  const COUNTRIES = {
+    AR: { currency: 'ARS', total: 30000, locale: 'es-AR', tax: ['IVA', 21], phone: '+54 11 0000 0000', address: 'Av. Corrientes 1234, Piso 8, Buenos Aires' },
+    BR: { currency: 'BRL', total: 130, locale: 'pt-BR', tax: null, phone: '+55 11 0000 0000', address: 'Av. Paulista 1000, 8º andar, São Paulo' },
+    CL: { currency: 'CLP', total: 23000, locale: 'es-CL', tax: ['IVA', 19], phone: '+56 2 0000 0000', address: 'Av. Apoquindo 3000, Piso 8, Santiago' },
+    CO: { currency: 'COP', total: 100000, locale: 'es-CO', tax: ['IVA', 19], phone: '+57 300 000 0000', address: 'Calle 99 # 14-49, Piso 8, Bogotá D.C.' },
+    MX: { currency: 'MXN', total: 450, locale: 'es-MX', tax: ['IVA', 16], phone: '+52 55 0000 0000', address: 'Paseo de la Reforma 250, Piso 8, Ciudad de México' },
+    PA: { currency: 'USD', total: 25, locale: 'es-PA', tax: ['ITBMS', 7], phone: '+507 6000 0000', address: 'Calle 50, Piso 8, Ciudad de Panamá' },
+    PE: { currency: 'PEN', total: 90, locale: 'es-PE', tax: ['IGV', 18], phone: '+51 1 000 0000', address: 'Av. Javier Prado Este 500, Piso 8, Lima' },
+  };
+  const NO_DECIMALS = ['COP', 'CLP'];
+
   const T = {
-    es: { locale: 'es-CO', html: 'es-CO',
-      optDirect: 'Tarjeta directa (API)', optDirectDesc: 'Tu tienda recibe los datos de la tarjeta y llama a la API de Rapyd. Exige PCI DSS nivel 1.', tagApi: 'API directa', cardNumber: 'Número de tarjeta', cardExp: 'Vencimiento', cardCvv: 'CVV', cardName: 'Nombre en la tarjeta', directNote: 'Tarjeta de prueba de Rapyd. GitHub Pages no tiene backend: el servidor de la demo (GitHub Actions) creó hoy este pago real en el sandbox con estos datos y aquí ves esa llamada.', directBtn: 'Pagar', direct3ds: 'Tu banco pide verificación 3D Secure.', direct3dsBody: 'Continúa en la página de autenticación para completar el pago.', direct3dsBtn: 'Continuar a 3D Secure', directOk: 'Pago con tarjeta aprobado.', directNA: 'El pago directo con tarjeta no está disponible hoy.', directNABody: 'El workflow no pudo crearlo; revisa el log de GitHub Actions.', devDirectBrowser: 'Navegador → tu servidor', devDirectBrowserNote: 'Tu formulario envía la tarjeta a tu backend: por eso exige PCI DSS nivel 1. En esta demo, esa parte la hizo GitHub Actions.', devDirect3ds: 'Redirección a 3D Secure',
-      devTitle: 'Vista técnica', devClose: 'Ocultar', devClear: 'Limpiar eventos', devEvents: 'Eventos del Toolkit (en vivo)', devEventsNote: 'Lo que el Toolkit emite en window mientras pagas.', devNoEvents: 'Aún no hay eventos.', devServer: 'Tu servidor → Rapyd', devServerNote: 'Lo ejecuta GitHub Actions a diario. Las llaves viven solo en el servidor; el navegador nunca las ve.', devResp: 'Respuesta de Rapyd', devBrowser: 'Navegador', devBrowserLink: 'El botón solo redirige a redirect_url. Al terminar, Rapyd vuelve a complete_payment_url o error_payment_url.', devBrowserTk: 'El Toolkit pinta el checkout en un iframe dentro de #rapyd-checkout. Solo necesita el id del checkout.', devSig: 'Cómo se firma la petición', devMethods: 'Medios disponibles en Colombia', devPick: 'Elige un medio de pago a la izquierda para ver su checkout.', devFilterNote: 'Cada botón usa su propio checkout, filtrado por categoría.',
-      announce: 'Demo de pagos con Rapyd (sandbox): no se cobra dinero real', menu: 'Menú', categories: 'Categorías', search: 'Buscar', account: 'Mi cuenta', cart: 'Carrito',
-      navMen: 'Productos', navWomen: 'Novedades', navKids: 'Regalos', navRun: 'Colecciones', navSale: 'Ofertas',
+    es: { html: 'es-CO', countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colombia', MX: 'México', PA: 'Panamá', PE: 'Perú' },
+      cat: { card: 'Tarjeta', bank_redirect: 'Banca en línea', bank_transfer: 'Transferencia', ewallet: 'Billetera', cash: 'Efectivo' },
+      announce: 'Demo de pagos con Rapyd (sandbox): no se cobra dinero real', menu: 'Menú', categories: 'Categorías', search: 'Buscar', account: 'Mi cuenta', cart: 'Carrito', country: 'País',
+      navProducts: 'Productos', navNew: 'Novedades', navGifts: 'Regalos', navCollections: 'Colecciones', navSale: 'Ofertas',
       crumbCart: 'Carrito', checkout: 'Pago', title: 'Finaliza tu pedido', showSummary: 'Ver resumen del pedido',
-      s1: 'Tus datos', s2: 'Entrega', s3: 'Pago', completed: 'Completado', edit: 'Editar', stepOf: 'Paso 3 de 3: Pago', floor: 'Piso',
+      s1: 'Tus datos', s2: 'Entrega', s3: 'Pago', completed: 'Completado', edit: 'Editar', stepOf: 'Paso 3 de 3: Pago',
       deliveryVal: 'Envío estándar: 2 a 3 días hábiles', choose: 'Elige cómo pagar',
+      captureLabel: 'Pagos con tarjeta', capAuto: 'Cobrar de inmediato', capManual: 'Solo autorizar',
       optLink: 'Link de pago', optLinkDesc: 'Paga en la página segura de Rapyd y vuelve a la tienda al terminar.', tagHosted: 'Página de Rapyd',
       optOne: 'Toolkit – un botón', optOneDesc: 'Un solo checkout embebido. El Toolkit de Rapyd muestra la primera categoría (tarjeta) y no trae selector de categorías.', tagEmbedded: 'Embebido',
-      optPer: 'Toolkit – un botón por medio', optPerDesc: 'Elige tarjeta, PSE, Nequi, efectivo o transferencia y paga aquí mismo.',
-      linkBtn: 'Pagar con link de Rapyd', methods: 'Medios de pago',
+      optPer: 'Toolkit – un botón por medio', optPerDesc: 'Elige el medio de pago y paga aquí mismo.',
+      optDirect: 'Tarjeta directa (API)', optDirectDesc: 'Tu tienda recibe los datos de la tarjeta y llama a la API de Rapyd. Exige PCI DSS nivel 1.', tagApi: 'API directa',
+      cardNumber: 'Número de tarjeta', cardExp: 'Vencimiento', cardCvv: 'CVV', cardName: 'Nombre en la tarjeta',
+      directNote: 'Tarjeta de prueba del sandbox. Tu servidor (aquí, un Cloudflare Worker) envía estos datos a POST /v1/payments en el momento.', directBtn: 'Pagar',
+      direct3ds: 'Tu banco pide verificación 3D Secure.', direct3dsBody: 'Continúa en la página de autenticación para completar el pago.', direct3dsBtn: 'Continuar a 3D Secure',
+      noApi: 'Esta opción necesita el servidor de la demo.', noApiBody: 'Mientras tanto solo están disponibles las opciones de Colombia.',
+      linkBtn: 'Pagar con link de Rapyd', methods: 'Medios de pago', loading: 'Creando el checkout en Rapyd…',
       secure: 'Pago procesado por Rapyd. La tienda nunca ve los datos de tu tarjeta.',
-      summary: 'Tu pedido', product: 'Audífonos inalámbricos Nova', size: 'Talla', color: 'Negro', qty: 'Cantidad',
-      subtotal: 'Subtotal (sin IVA)', shipping: 'Envío', tax: 'IVA 19 %', total: 'Total', editCart: 'Editar el carrito',
-      perkShip: 'Envío a todo Colombia', perkReturn: 'Cambios y devoluciones en 30 días',
+      summary: 'Tu pedido', product: 'Audífonos inalámbricos Nova', color: 'Negro', qty: 'Cantidad',
+      subtotal: 'Subtotal (sin impuestos)', taxIncluded: 'Impuestos incluidos', shipping: 'Envío', total: 'Total', editCart: 'Editar el carrito',
+      perkShip: 'Envío a todo el país', perkReturn: 'Cambios y devoluciones en 30 días',
       fHelp: 'Ayuda', fOrders: 'Estado del pedido', fShipping: 'Envíos', fReturns: 'Devoluciones', fShop: 'Tienda', fCompany: 'Empresa', fAbout: 'Quiénes somos', fContact: 'Contacto',
-      fPay: 'Pagos', fPayText: 'Tarjetas, PSE, Nequi, efectivo y transferencia con Rapyd.',
-      footer: 'Tienda de demostración. Datos de cliente ficticios. Los checkouts se regeneran a diario.',
-      payBtn: 'Pagar ahora',
-      okTitle: '¡Pago aprobado! Gracias por tu compra.', pendTitle: 'Pago creado, pendiente de completar.',
+      fPay: 'Pagos', fPayText: 'Tarjetas, banca en línea, billeteras, efectivo y transferencias con Rapyd.',
+      footer: 'Tienda de demostración. Datos de cliente ficticios.', payBtn: 'Pagar ahora',
+      okTitle: '¡Pago aprobado! Gracias por tu compra.', authTitle: 'Autorización aprobada (sin capturar).', pendTitle: 'Pago creado, pendiente de completar.',
       failTitle: 'El pago no se completó.', failDefault: 'Rapyd rechazó el pago. Prueba con otro medio o con otra tarjeta de prueba.',
       pendingTitle: 'Pago pendiente.', pendingBody: 'Completa el pago con las instrucciones mostradas.',
       expTitle: 'El pago expiró.', expBody: 'Elige de nuevo un medio de pago para intentarlo otra vez.', status: 'Estado', code: 'Código',
       retOk: '¡Pago recibido desde el link de Rapyd!', retOkBody: 'Volviste desde la página de pago de Rapyd.',
       retErr: 'El pago con el link de Rapyd no se completó.', retErrBody: 'Intenta de nuevo o elige otra opción.',
       retCancel: 'Cancelaste el pago en la página de Rapyd.', retCancelBody: 'Puedes elegir otra opción.',
-      noCfg: 'Aún no hay checkouts generados.', noCfgBody: 'Ejecuta el workflow de GitHub Actions para crearlos con las llaves del sandbox.',
-      noTk: 'No se pudo cargar el Checkout Toolkit de Rapyd.', noTkBody: 'Revisa tu conexión y recarga la página.' },
-    en: { locale: 'en-US', html: 'en',
-      optDirect: 'Direct card (API)', optDirectDesc: 'Your store receives the card data and calls the Rapyd API. Requires PCI DSS Level 1.', tagApi: 'Direct API', cardNumber: 'Card number', cardExp: 'Expiry', cardCvv: 'CVV', cardName: 'Name on card', directNote: 'Rapyd test card. GitHub Pages has no backend: the demo server (GitHub Actions) created this real sandbox payment today with this data, and this is that call.', directBtn: 'Pay', direct3ds: 'Your bank requires 3D Secure verification.', direct3dsBody: 'Continue on the authentication page to complete the payment.', direct3dsBtn: 'Continue to 3D Secure', directOk: 'Card payment approved.', directNA: 'Direct card payment is not available today.', directNABody: 'The workflow could not create it; check the GitHub Actions log.', devDirectBrowser: 'Browser → your server', devDirectBrowserNote: 'Your form sends the card to your backend, which is why PCI DSS Level 1 is required. In this demo, GitHub Actions did that part.', devDirect3ds: '3D Secure redirect',
-      devTitle: 'Technical view', devClose: 'Hide', devClear: 'Clear events', devEvents: 'Toolkit events (live)', devEventsNote: 'What the Toolkit emits on window while you pay.', devNoEvents: 'No events yet.', devServer: 'Your server → Rapyd', devServerNote: 'Run daily by GitHub Actions. Keys live only on the server; the browser never sees them.', devResp: 'Rapyd response', devBrowser: 'Browser', devBrowserLink: 'The button just redirects to redirect_url. When done, Rapyd returns to complete_payment_url or error_payment_url.', devBrowserTk: 'The Toolkit renders the checkout in an iframe inside #rapyd-checkout. It only needs the checkout id.', devSig: 'How the request is signed', devMethods: 'Methods available in Colombia', devPick: 'Pick a payment method on the left to see its checkout.', devFilterNote: 'Each button uses its own checkout, filtered by category.',
-      announce: 'Rapyd payments demo (sandbox): no real money is charged', menu: 'Menu', categories: 'Categories', search: 'Search', account: 'My account', cart: 'Cart',
-      navMen: 'Products', navWomen: 'New in', navKids: 'Gifts', navRun: 'Collections', navSale: 'Sale',
+      apiErr: 'Rapyd no respondió como se esperaba.', apiErrBody: 'Revisa la respuesta en la vista técnica e intenta de nuevo.',
+      noTk: 'No se pudo cargar el Checkout Toolkit de Rapyd.', noTkBody: 'Revisa tu conexión y recarga la página.',
+      devTitle: 'Vista técnica', devClose: 'Ocultar', devClear: 'Limpiar eventos', devEvents: 'Eventos del Toolkit (en vivo)', devEventsNote: 'Lo que el Toolkit emite en window mientras pagas.', devNoEvents: 'Aún no hay eventos.',
+      devServer: 'Tu servidor → Rapyd', devServerNote: 'Lo ejecuta tu servidor (aquí, un Cloudflare Worker del sandbox) en el momento. Las llaves viven solo ahí; el navegador nunca las ve.',
+      devServerNoteCfg: 'Lo ejecutó GitHub Actions hoy. Las llaves viven solo en el servidor; el navegador nunca las ve.',
+      devResp: 'Respuesta de Rapyd', devBrowser: 'Navegador', devBrowserLink: 'El botón solo redirige a redirect_url. Al terminar, Rapyd vuelve a complete_payment_url o error_payment_url.',
+      devBrowserTk: 'El Toolkit pinta el checkout en un iframe dentro de #rapyd-checkout. Solo necesita el id del checkout.', devSig: 'Cómo se firma la petición',
+      devMethods: 'Medios disponibles en el país', devPick: 'Elige un medio de pago a la izquierda para ver su checkout.', devFilterNote: 'Cada botón usa su propio checkout, filtrado por categoría.',
+      devDirectBrowser: 'Navegador → tu servidor', devDirectBrowserNote: 'Tu formulario envía la tarjeta a tu backend: por eso exige PCI DSS nivel 1.', devDirect3ds: 'Redirección a 3D Secure', devAction: 'Última operación',
+      opsTitle: 'Operaciones del pago', opsCaptured: 'Capturado', yes: 'sí', no: 'no', capture: 'Capturar', void: 'Anular', refund: 'Reembolsar', working: 'Procesando…',
+      stCaptured: 'Pago capturado.', stVoided: 'Autorización anulada.', stRefunded: 'Reembolso creado.', opsFail: 'Rapyd rechazó la operación.' },
+    en: { html: 'en', countries: { AR: 'Argentina', BR: 'Brazil', CL: 'Chile', CO: 'Colombia', MX: 'Mexico', PA: 'Panama', PE: 'Peru' },
+      cat: { card: 'Card', bank_redirect: 'Online banking', bank_transfer: 'Bank transfer', ewallet: 'Wallet', cash: 'Cash' },
+      announce: 'Rapyd payments demo (sandbox): no real money is charged', menu: 'Menu', categories: 'Categories', search: 'Search', account: 'My account', cart: 'Cart', country: 'Country',
+      navProducts: 'Products', navNew: 'New in', navGifts: 'Gifts', navCollections: 'Collections', navSale: 'Sale',
       crumbCart: 'Cart', checkout: 'Checkout', title: 'Complete your order', showSummary: 'Show order summary',
-      s1: 'Your details', s2: 'Delivery', s3: 'Payment', completed: 'Completed', edit: 'Edit', stepOf: 'Step 3 of 3: Payment', floor: 'Floor',
+      s1: 'Your details', s2: 'Delivery', s3: 'Payment', completed: 'Completed', edit: 'Edit', stepOf: 'Step 3 of 3: Payment',
       deliveryVal: 'Standard shipping: 2 to 3 business days', choose: 'Choose how to pay',
+      captureLabel: 'Card payments', capAuto: 'Charge now', capManual: 'Authorize only',
       optLink: 'Payment link', optLinkDesc: 'Pay on the secure Rapyd page and come back to the store when done.', tagHosted: 'Rapyd page',
       optOne: 'Toolkit – one button', optOneDesc: 'A single embedded checkout. Rapyd\'s Toolkit shows the first category (card) and has no category selector.', tagEmbedded: 'Embedded',
-      optPer: 'Toolkit – one button per method', optPerDesc: 'Pick card, PSE, Nequi, cash or bank transfer and pay right here.',
-      linkBtn: 'Pay with Rapyd link', methods: 'Payment methods',
+      optPer: 'Toolkit – one button per method', optPerDesc: 'Pick a payment method and pay right here.',
+      optDirect: 'Direct card (API)', optDirectDesc: 'Your store receives the card data and calls the Rapyd API. Requires PCI DSS Level 1.', tagApi: 'Direct API',
+      cardNumber: 'Card number', cardExp: 'Expiry', cardCvv: 'CVV', cardName: 'Name on card',
+      directNote: 'Sandbox test card. Your server (here, a Cloudflare Worker) sends this data to POST /v1/payments right away.', directBtn: 'Pay',
+      direct3ds: 'Your bank requires 3D Secure verification.', direct3dsBody: 'Continue on the authentication page to complete the payment.', direct3dsBtn: 'Continue to 3D Secure',
+      noApi: 'This option needs the demo server.', noApiBody: 'Meanwhile only the Colombia options are available.',
+      linkBtn: 'Pay with Rapyd link', methods: 'Payment methods', loading: 'Creating the checkout at Rapyd…',
       secure: 'Payment processed by Rapyd. The store never sees your card details.',
-      summary: 'Your order', product: 'Nova wireless headphones', size: 'Size', color: 'Black', qty: 'Quantity',
-      subtotal: 'Subtotal (excl. VAT)', shipping: 'Shipping', tax: 'VAT 19%', total: 'Total', editCart: 'Edit cart',
-      perkShip: 'Shipping across Colombia', perkReturn: 'Exchanges and returns within 30 days',
+      summary: 'Your order', product: 'Nova wireless headphones', color: 'Black', qty: 'Quantity',
+      subtotal: 'Subtotal (excl. tax)', taxIncluded: 'Taxes included', shipping: 'Shipping', total: 'Total', editCart: 'Edit cart',
+      perkShip: 'Nationwide shipping', perkReturn: 'Exchanges and returns within 30 days',
       fHelp: 'Help', fOrders: 'Order status', fShipping: 'Shipping', fReturns: 'Returns', fShop: 'Shop', fCompany: 'Company', fAbout: 'About us', fContact: 'Contact',
-      fPay: 'Payments', fPayText: 'Cards, PSE, Nequi, cash and bank transfer with Rapyd.',
-      footer: 'Demo store. Fictional customer data. Checkouts are regenerated daily.',
-      payBtn: 'Pay now',
-      okTitle: 'Payment approved! Thanks for your order.', pendTitle: 'Payment created, waiting to be completed.',
+      fPay: 'Payments', fPayText: 'Cards, online banking, wallets, cash and bank transfers with Rapyd.',
+      footer: 'Demo store. Fictional customer data.', payBtn: 'Pay now',
+      okTitle: 'Payment approved! Thanks for your order.', authTitle: 'Authorization approved (not captured).', pendTitle: 'Payment created, waiting to be completed.',
       failTitle: 'The payment did not go through.', failDefault: 'Rapyd declined the payment. Try another method or another test card.',
       pendingTitle: 'Payment pending.', pendingBody: 'Complete the payment with the instructions shown.',
       expTitle: 'The payment expired.', expBody: 'Choose a payment method again to retry.', status: 'Status', code: 'Code',
       retOk: 'Payment received from the Rapyd link!', retOkBody: 'You came back from the Rapyd payment page.',
       retErr: 'The Rapyd link payment did not go through.', retErrBody: 'Try again or choose another option.',
       retCancel: 'You cancelled the payment on the Rapyd page.', retCancelBody: 'You can choose another option.',
-      noCfg: 'No checkouts generated yet.', noCfgBody: 'Run the GitHub Actions workflow to create them with the sandbox keys.',
-      noTk: 'Rapyd Checkout Toolkit failed to load.', noTkBody: 'Check your connection and reload the page.' },
-    pt: { locale: 'pt-BR', html: 'pt-BR',
-      optDirect: 'Cartão direto (API)', optDirectDesc: 'Sua loja recebe os dados do cartão e chama a API da Rapyd. Exige PCI DSS nível 1.', tagApi: 'API direta', cardNumber: 'Número do cartão', cardExp: 'Validade', cardCvv: 'CVV', cardName: 'Nome no cartão', directNote: 'Cartão de teste da Rapyd. O GitHub Pages não tem backend: o servidor da demo (GitHub Actions) criou hoje este pagamento real no sandbox com estes dados e aqui você vê essa chamada.', directBtn: 'Pagar', direct3ds: 'Seu banco pede verificação 3D Secure.', direct3dsBody: 'Continue na página de autenticação para concluir o pagamento.', direct3dsBtn: 'Continuar para 3D Secure', directOk: 'Pagamento com cartão aprovado.', directNA: 'O pagamento direto com cartão não está disponível hoje.', directNABody: 'O workflow não conseguiu criá-lo; veja o log do GitHub Actions.', devDirectBrowser: 'Navegador → seu servidor', devDirectBrowserNote: 'Seu formulário envia o cartão ao seu backend; por isso exige PCI DSS nível 1. Nesta demo, essa parte foi feita pelo GitHub Actions.', devDirect3ds: 'Redirecionamento para 3D Secure',
-      devTitle: 'Visão técnica', devClose: 'Ocultar', devClear: 'Limpar eventos', devEvents: 'Eventos do Toolkit (ao vivo)', devEventsNote: 'O que o Toolkit emite em window enquanto você paga.', devNoEvents: 'Ainda não há eventos.', devServer: 'Seu servidor → Rapyd', devServerNote: 'Executado diariamente pelo GitHub Actions. As chaves ficam só no servidor; o navegador nunca as vê.', devResp: 'Resposta da Rapyd', devBrowser: 'Navegador', devBrowserLink: 'O botão apenas redireciona para redirect_url. Ao terminar, a Rapyd volta para complete_payment_url ou error_payment_url.', devBrowserTk: 'O Toolkit desenha o checkout em um iframe dentro de #rapyd-checkout. Só precisa do id do checkout.', devSig: 'Como a requisição é assinada', devMethods: 'Meios disponíveis na Colômbia', devPick: 'Escolha um meio de pagamento à esquerda para ver seu checkout.', devFilterNote: 'Cada botão usa seu próprio checkout, filtrado por categoria.',
-      announce: 'Demo de pagamentos com Rapyd (sandbox): nenhum valor real é cobrado', menu: 'Menu', categories: 'Categorias', search: 'Buscar', account: 'Minha conta', cart: 'Carrinho',
-      navMen: 'Produtos', navWomen: 'Novidades', navKids: 'Presentes', navRun: 'Coleções', navSale: 'Ofertas',
+      apiErr: 'Rapyd did not respond as expected.', apiErrBody: 'Check the response in the technical view and try again.',
+      noTk: 'Rapyd Checkout Toolkit failed to load.', noTkBody: 'Check your connection and reload the page.',
+      devTitle: 'Technical view', devClose: 'Hide', devClear: 'Clear events', devEvents: 'Toolkit events (live)', devEventsNote: 'What the Toolkit emits on window while you pay.', devNoEvents: 'No events yet.',
+      devServer: 'Your server → Rapyd', devServerNote: 'Run by your server (here, a sandbox Cloudflare Worker) right now. Keys live only there; the browser never sees them.',
+      devServerNoteCfg: 'Run by GitHub Actions today. Keys live only on the server; the browser never sees them.',
+      devResp: 'Rapyd response', devBrowser: 'Browser', devBrowserLink: 'The button just redirects to redirect_url. When done, Rapyd returns to complete_payment_url or error_payment_url.',
+      devBrowserTk: 'The Toolkit renders the checkout in an iframe inside #rapyd-checkout. It only needs the checkout id.', devSig: 'How the request is signed',
+      devMethods: 'Methods available in the country', devPick: 'Pick a payment method on the left to see its checkout.', devFilterNote: 'Each button uses its own checkout, filtered by category.',
+      devDirectBrowser: 'Browser → your server', devDirectBrowserNote: 'Your form sends the card to your backend, which is why PCI DSS Level 1 is required.', devDirect3ds: '3D Secure redirect', devAction: 'Last operation',
+      opsTitle: 'Payment operations', opsCaptured: 'Captured', yes: 'yes', no: 'no', capture: 'Capture', void: 'Void', refund: 'Refund', working: 'Processing…',
+      stCaptured: 'Payment captured.', stVoided: 'Authorization voided.', stRefunded: 'Refund created.', opsFail: 'Rapyd rejected the operation.' },
+    pt: { html: 'pt-BR', countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colômbia', MX: 'México', PA: 'Panamá', PE: 'Peru' },
+      cat: { card: 'Cartão', bank_redirect: 'Banco on-line', bank_transfer: 'Transferência', ewallet: 'Carteira digital', cash: 'Dinheiro' },
+      announce: 'Demo de pagamentos com Rapyd (sandbox): nenhum valor real é cobrado', menu: 'Menu', categories: 'Categorias', search: 'Buscar', account: 'Minha conta', cart: 'Carrinho', country: 'País',
+      navProducts: 'Produtos', navNew: 'Novidades', navGifts: 'Presentes', navCollections: 'Coleções', navSale: 'Ofertas',
       crumbCart: 'Carrinho', checkout: 'Pagamento', title: 'Finalize seu pedido', showSummary: 'Ver resumo do pedido',
-      s1: 'Seus dados', s2: 'Entrega', s3: 'Pagamento', completed: 'Concluído', edit: 'Editar', stepOf: 'Etapa 3 de 3: Pagamento', floor: 'Andar',
+      s1: 'Seus dados', s2: 'Entrega', s3: 'Pagamento', completed: 'Concluído', edit: 'Editar', stepOf: 'Etapa 3 de 3: Pagamento',
       deliveryVal: 'Frete padrão: 2 a 3 dias úteis', choose: 'Escolha como pagar',
+      captureLabel: 'Pagamentos com cartão', capAuto: 'Cobrar agora', capManual: 'Só autorizar',
       optLink: 'Link de pagamento', optLinkDesc: 'Pague na página segura da Rapyd e volte à loja ao terminar.', tagHosted: 'Página da Rapyd',
       optOne: 'Toolkit – um botão', optOneDesc: 'Um único checkout incorporado. O Toolkit da Rapyd mostra a primeira categoria (cartão) e não tem seletor de categorias.', tagEmbedded: 'Incorporado',
-      optPer: 'Toolkit – um botão por meio', optPerDesc: 'Escolha cartão, PSE, Nequi, dinheiro ou transferência e pague aqui mesmo.',
-      linkBtn: 'Pagar com link da Rapyd', methods: 'Meios de pagamento',
+      optPer: 'Toolkit – um botão por meio', optPerDesc: 'Escolha o meio de pagamento e pague aqui mesmo.',
+      optDirect: 'Cartão direto (API)', optDirectDesc: 'Sua loja recebe os dados do cartão e chama a API da Rapyd. Exige PCI DSS nível 1.', tagApi: 'API direta',
+      cardNumber: 'Número do cartão', cardExp: 'Validade', cardCvv: 'CVV', cardName: 'Nome no cartão',
+      directNote: 'Cartão de teste do sandbox. Seu servidor (aqui, um Cloudflare Worker) envia estes dados para POST /v1/payments na hora.', directBtn: 'Pagar',
+      direct3ds: 'Seu banco pede verificação 3D Secure.', direct3dsBody: 'Continue na página de autenticação para concluir o pagamento.', direct3dsBtn: 'Continuar para 3D Secure',
+      noApi: 'Esta opção precisa do servidor da demo.', noApiBody: 'Enquanto isso, só as opções da Colômbia estão disponíveis.',
+      linkBtn: 'Pagar com link da Rapyd', methods: 'Meios de pagamento', loading: 'Criando o checkout na Rapyd…',
       secure: 'Pagamento processado pela Rapyd. A loja nunca vê os dados do seu cartão.',
-      summary: 'Seu pedido', product: 'Fones sem fio Nova', size: 'Tamanho', color: 'Preto', qty: 'Quantidade',
-      subtotal: 'Subtotal (sem IVA)', shipping: 'Frete', tax: 'IVA 19 %', total: 'Total', editCart: 'Editar carrinho',
-      perkShip: 'Entrega em toda a Colômbia', perkReturn: 'Trocas e devoluções em 30 dias',
+      summary: 'Seu pedido', product: 'Fones sem fio Nova', color: 'Preto', qty: 'Quantidade',
+      subtotal: 'Subtotal (sem impostos)', taxIncluded: 'Impostos incluídos', shipping: 'Frete', total: 'Total', editCart: 'Editar carrinho',
+      perkShip: 'Entrega em todo o país', perkReturn: 'Trocas e devoluções em 30 dias',
       fHelp: 'Ajuda', fOrders: 'Status do pedido', fShipping: 'Entregas', fReturns: 'Devoluções', fShop: 'Loja', fCompany: 'Empresa', fAbout: 'Quem somos', fContact: 'Contato',
-      fPay: 'Pagamentos', fPayText: 'Cartões, PSE, Nequi, dinheiro e transferência com a Rapyd.',
-      footer: 'Loja de demonstração. Dados de cliente fictícios. Os checkouts são gerados novamente todos os dias.',
-      payBtn: 'Pagar agora',
-      okTitle: 'Pagamento aprovado! Obrigado pela compra.', pendTitle: 'Pagamento criado, aguardando conclusão.',
+      fPay: 'Pagamentos', fPayText: 'Cartões, banco on-line, carteiras, dinheiro e transferências com a Rapyd.',
+      footer: 'Loja de demonstração. Dados de cliente fictícios.', payBtn: 'Pagar agora',
+      okTitle: 'Pagamento aprovado! Obrigado pela compra.', authTitle: 'Autorização aprovada (não capturada).', pendTitle: 'Pagamento criado, aguardando conclusão.',
       failTitle: 'O pagamento não foi concluído.', failDefault: 'A Rapyd recusou o pagamento. Tente outro meio ou outro cartão de teste.',
       pendingTitle: 'Pagamento pendente.', pendingBody: 'Conclua o pagamento com as instruções exibidas.',
       expTitle: 'O pagamento expirou.', expBody: 'Escolha novamente um meio de pagamento para tentar outra vez.', status: 'Status', code: 'Código',
       retOk: 'Pagamento recebido pelo link da Rapyd!', retOkBody: 'Você voltou da página de pagamento da Rapyd.',
       retErr: 'O pagamento pelo link da Rapyd não foi concluído.', retErrBody: 'Tente novamente ou escolha outra opção.',
       retCancel: 'Você cancelou o pagamento na página da Rapyd.', retCancelBody: 'Você pode escolher outra opção.',
-      noCfg: 'Ainda não há checkouts gerados.', noCfgBody: 'Execute o workflow do GitHub Actions para criá-los com as chaves do sandbox.',
-      noTk: 'Não foi possível carregar o Checkout Toolkit da Rapyd.', noTkBody: 'Verifique sua conexão e recarregue a página.' },
+      apiErr: 'A Rapyd não respondeu como esperado.', apiErrBody: 'Veja a resposta na visão técnica e tente novamente.',
+      noTk: 'Não foi possível carregar o Checkout Toolkit da Rapyd.', noTkBody: 'Verifique sua conexão e recarregue a página.',
+      devTitle: 'Visão técnica', devClose: 'Ocultar', devClear: 'Limpar eventos', devEvents: 'Eventos do Toolkit (ao vivo)', devEventsNote: 'O que o Toolkit emite em window enquanto você paga.', devNoEvents: 'Ainda não há eventos.',
+      devServer: 'Seu servidor → Rapyd', devServerNote: 'Executado pelo seu servidor (aqui, um Cloudflare Worker do sandbox) na hora. As chaves ficam só lá; o navegador nunca as vê.',
+      devServerNoteCfg: 'Executado pelo GitHub Actions hoje. As chaves ficam só no servidor; o navegador nunca as vê.',
+      devResp: 'Resposta da Rapyd', devBrowser: 'Navegador', devBrowserLink: 'O botão apenas redireciona para redirect_url. Ao terminar, a Rapyd volta para complete_payment_url ou error_payment_url.',
+      devBrowserTk: 'O Toolkit desenha o checkout em um iframe dentro de #rapyd-checkout. Só precisa do id do checkout.', devSig: 'Como a requisição é assinada',
+      devMethods: 'Meios disponíveis no país', devPick: 'Escolha um meio de pagamento à esquerda para ver seu checkout.', devFilterNote: 'Cada botão usa seu próprio checkout, filtrado por categoria.',
+      devDirectBrowser: 'Navegador → seu servidor', devDirectBrowserNote: 'Seu formulário envia o cartão ao seu backend; por isso exige PCI DSS nível 1.', devDirect3ds: 'Redirecionamento para 3D Secure', devAction: 'Última operação',
+      opsTitle: 'Operações do pagamento', opsCaptured: 'Capturado', yes: 'sim', no: 'não', capture: 'Capturar', void: 'Anular', refund: 'Reembolsar', working: 'Processando…',
+      stCaptured: 'Pagamento capturado.', stVoided: 'Autorização anulada.', stRefunded: 'Reembolso criado.', opsFail: 'A Rapyd recusou a operação.' },
   };
-  // Real method logos: Rapyd's icon library for local methods; Rapyd has no card icons, so card marks are inline SVG.
+
+  // Real method logos. Rapyd has no card icons, so card marks are inline SVG; Colombia uses curated Rapyd icons,
+  // other countries use the Worker's list (only icons that load).
   const ICON = 'https://iconslib.rapyd.net/checkout/';
   const svg = (x) => 'data:image/svg+xml,' + encodeURIComponent(x);
   const VISA = svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><rect width="48" height="32" rx="4" fill="#fff" stroke="#ddd"/><text x="24" y="21" text-anchor="middle" font-family="Arial" font-weight="900" font-style="italic" font-size="13" fill="#1A1F71">VISA</text></svg>');
   const MC = svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><rect width="48" height="32" rx="4" fill="#fff" stroke="#ddd"/><circle cx="19" cy="16" r="9" fill="#EB001B"/><circle cx="29" cy="16" r="9" fill="#F79E1B" fill-opacity=".9"/></svg>');
-  const LOGOS = { card: [VISA, MC], bank_redirect: [ICON + 'co_pse_bancolombia_bank.png'], ewallet: [ICON + 'co_nequi_ewallet.png'],
+  const CO_LOGOS = { bank_redirect: [ICON + 'co_pse_bancolombia_bank.png'], ewallet: [ICON + 'co_nequi_ewallet.png'],
     cash: [ICON + 'co_efecty_cash.png', ICON + 'co_sured_cash.png'], bank_transfer: [ICON + 'co_qrbreb_bank.png'] };
+  const CO_LABELS = { es: { bank_redirect: 'PSE y bancos', ewallet: 'Billetera (Nequi)' }, en: { bank_redirect: 'PSE and banks', ewallet: 'Wallet (Nequi)' }, pt: { bank_redirect: 'PSE e bancos', ewallet: 'Carteira (Nequi)' } };
+
   const $ = (s) => document.querySelector(s);
-  const msgEl = $('#msg');
   const params = new URLSearchParams(location.search);
-  const stored = (() => { try { return localStorage.getItem('lang'); } catch { return null; } })();
-  let lang = T[params.get('lang')] ? params.get('lang') : (T[stored] ? stored : 'es');
+  const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const state = {
+    lang: T[params.get('lang')] ? params.get('lang') : (T[read('lang')] ? read('lang') : 'es'),
+    country: COUNTRIES[params.get('country')] ? params.get('country') : (COUNTRIES[read('country')] ? read('country') : 'CO'),
+    capture: true, mode: 'link', methodKey: null, payment: null, action: null, busy: false,
+  };
+  if (!API) state.country = 'CO';
   let cfg = null;
-  let active = null; // mounted toolkit checkout: 'all' | method key | null
+  const cache = new Map();
+  const events = [];
   let lastMsg = null;
-  const t = (k) => T[lang][k];
-  const money = (n) => new Intl.NumberFormat(t('locale'), { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n);
+  const t = (k) => T[state.lang][k];
+  const C = () => COUNTRIES[state.country];
+  const money = (n) => new Intl.NumberFormat(C().locale, { style: 'currency', currency: C().currency, maximumFractionDigits: NO_DECIMALS.includes(C().currency) ? 0 : 2 }).format(n);
+  const round = (n) => NO_DECIMALS.includes(C().currency) ? Math.round(n) : Math.round(n * 100) / 100;
 
-  // Mobile summary reuses the desktop summary markup.
-  $('[data-summary-slot]').append($('[data-summary]').cloneNode(true));
-  $('[data-summary-slot] h2').remove();
-
+  // ---- Messages
+  const msgEl = $('#msg');
   function show(kind, titleKey, body) {
     lastMsg = { kind, titleKey, body };
     msgEl.className = 'msg ' + kind;
@@ -463,9 +568,51 @@
   }
   const hideMsg = () => { msgEl.hidden = true; lastMsg = null; };
 
+  // ---- Data: Worker first; Colombia falls back to the daily config.json when there is no Worker.
+  async function api(path, body) {
+    const res = await fetch(API + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok && !data.error, data };
+  }
+  const cfgLang = () => (!API && cfg && state.country === 'CO' && state.capture) ? cfg.langs[state.lang] : null;
+
+  async function getMethods() {
+    const key = `methods|${state.country}|${state.lang}`;
+    if (cache.has(key)) return cache.get(key);
+    let out;
+    if (API) {
+      const r = await api(`/methods?country=${state.country}`);
+      if (!r.ok) return { error: true, trace: r.data.trace };
+      out = { trace: r.data.trace, list: r.data.categories.map((c) => ({ key: c.category, names: c.names, logos: c.logos })) };
+    } else if (cfgLang()) {
+      out = { trace: cfg.methods_trace, list: cfgLang().methods.map((m) => ({ key: m.key, names: (m.examples || '').split(', '), logos: [] })) };
+    } else return { error: true, noApi: true };
+    out.list.forEach((m) => {
+      m.label = (state.country === 'CO' && CO_LABELS[state.lang][m.key]) || t('cat')[m.key] || m.key;
+      m.logos = m.key === 'card' ? [VISA, MC] : (state.country === 'CO' && CO_LOGOS[m.key]) || m.logos;
+    });
+    cache.set(key, out);
+    return out;
+  }
+
+  // kind: 'link' | 'all' | a category
+  async function getCheckout(kind) {
+    const key = `co|${state.country}|${state.lang}|${state.capture}|${kind}`;
+    if (cache.has(key)) return cache.get(key);
+    let out;
+    if (API) {
+      const r = await api('/checkout', { country: state.country, lang: state.lang, capture: state.capture, category: kind === 'link' || kind === 'all' ? null : kind });
+      out = r.ok ? { id: r.data.id, url: r.data.redirect_url, trace: r.data.trace } : { error: true, trace: r.data.trace };
+    } else if (cfgLang()) {
+      const L = cfgLang();
+      const c = kind === 'link' ? L.hosted : kind === 'all' ? L.all : L.methods.find((m) => m.key === kind);
+      out = c ? { id: c.id, url: c.url, trace: c.trace, recorded: true } : { error: true };
+    } else out = { error: true, noApi: true };
+    if (!out.error) cache.set(key, out);
+    return out;
+  }
+
   // ---- Technical view
-  let devView = { mode: 'link', key: null };
-  const events = [];
   const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const hlJson = (o) => esc(JSON.stringify(o, null, 2)).replace(
     /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?)/g,
@@ -477,51 +624,22 @@
   http_method + url_path + salt + timestamp
     + access_key + secret_key + body_json_sin_espacios
 )))`;
-  function traceHtml(tr, n) {
+  const section = (n, title, note, html) => `<section><h3>${n ? `<span class="n">${n}</span>` : ''}${esc(title)}</h3>${note ? `<p class="note">${esc(note)}</p>` : ''}${html}</section>`;
+  function traceHtml(tr, n, title, recorded) {
     if (!tr) return '';
     const v = tr.request.method;
-    return `<section><h3><span class="n">${n}</span>${esc(t('devServer'))}</h3><p class="note">${esc(t('devServerNote'))}</p>
-      <p><span class="verb ${v === 'GET' ? 'get' : ''}">${v}</span><span class="url">${esc(tr.request.url)}</span></p>
+    return section(n, title || t('devServer'), recorded ? t('devServerNoteCfg') : t('devServerNote'),
+      `<p><span class="verb ${v === 'GET' ? 'get' : v === 'DELETE' ? 'del' : ''}">${v}</span><span class="url">${esc(tr.request.url)}</span></p>
       <pre>${hlJson(tr.request.headers)}</pre>${tr.request.body ? `<pre style="margin-top:8px">${hlJson(tr.request.body)}</pre>` : ''}
-      <details><summary>${esc(t('devSig'))}</summary><pre style="margin-top:8px">${esc(SIG)}</pre></details></section>
-      <section><h3><span class="n">${n + 1}</span>${esc(t('devResp'))} · HTTP ${tr.response.status}</h3><pre>${hlJson(tr.response.body)}</pre></section>`;
+      <details><summary>${esc(t('devSig'))}</summary><pre style="margin-top:8px">${esc(SIG)}</pre></details>`)
+      + section(n + 1, `${t('devResp')} · HTTP ${tr.response.status}`, '', `<pre>${hlJson(tr.response.body)}</pre>`);
   }
-  function renderDev() {
-    const box = $('#dev-body');
-    const L = cfg && cfg.langs[lang];
-    if (!L) { box.innerHTML = ''; return; }
-    if (devView.mode === 'link') {
-      box.innerHTML = traceHtml(L.hosted.trace, 1) + `<section><h3><span class="n">3</span>${esc(t('devBrowser'))}</h3><p class="note">${esc(t('devBrowserLink'))}</p>
-        <pre>${hlCode(`// "${t('linkBtn')}"\n<a href="${L.hosted.url}">${t('linkBtn')}</a>\n\n// ${t('retOk')}\n// → ${L.hosted.trace?.request.body?.complete_payment_url || ''}`)}</pre></section>`;
-      return;
-    }
-    if (devView.mode === 'direct') {
-      const d = cfg.direct;
-      if (!d) { box.innerHTML = `<section><p>${esc(t('directNA'))} ${esc(t('directNABody'))}</p></section>`; return; }
-      box.innerHTML = `<section><h3><span class="n">1</span>${esc(t('devDirectBrowser'))}</h3><p class="note">${esc(t('devDirectBrowserNote'))}</p>
-        <pre>${hlCode(`// ${t('optDirect')}
-await fetch("/api/pagos", {
-  method: "POST",
-  body: JSON.stringify({ number, expiration_month, expiration_year, cvv, name }),
-});`)}</pre></section>`
-        + traceHtml(d.trace, 2)
-        + (d.redirect_url ? `<section><h3><span class="n">4</span>${esc(t('devDirect3ds'))}</h3><pre>${hlCode(`// status "${d.status}": ${t('direct3ds')}
-window.location.href = "${d.redirect_url}";`)}</pre></section>` : '');
-      return;
-    }
-    const m = devView.mode === 'one' ? L.all : L.methods.find((x) => x.key === devView.key);
-    if (!m) {
-      box.innerHTML = cfg.methods_trace ? traceHtml(cfg.methods_trace, 1).replace(esc(t('devServer')), esc(t('devMethods'))) : '';
-      box.insertAdjacentHTML('beforeend', `<section><p class="note">${esc(t('devFilterNote'))}</p><p>${esc(t('devPick'))}</p></section>`);
-      return;
-    }
-    box.innerHTML = traceHtml(m.trace, 1) + `<section><h3><span class="n">3</span>${esc(t('devBrowser'))}</h3><p class="note">${esc(t('devBrowserTk'))}</p>
-      <pre>${hlCode(`<script src="https://sandboxcheckouttoolkit.rapyd.net"><\/script>
+  const toolkitCode = (id) => `<script src="https://sandboxcheckouttoolkit.rapyd.net"><\/script>
 <div id="rapyd-checkout"></div>
 
 <script>
   const checkout = new RapydCheckoutToolkit({
-    id: "${m.id}",
+    id: "${id}",
     pay_button_text: "${t('payBtn')}",
     pay_button_color: "#000000",
     close_on_complete: true,
@@ -531,10 +649,38 @@ window.location.href = "${d.redirect_url}";`)}</pre></section>` : '');
   window.addEventListener("onCheckoutPaymentSuccess", (e) => showOk(e.detail));
   window.addEventListener("onCheckoutPaymentFailure", (e) => showError(e.detail.error));
   window.addEventListener("onCheckoutPaymentPending", (e) => showPending(e.detail));
-<\/script>`)}</pre></section>`;
+<\/script>`;
+
+  async function renderDev() {
+    const box = $('#dev-body');
+    const view = `${state.mode}|${state.methodKey}|${state.country}|${state.lang}|${state.capture}`;
+    box.dataset.view = view;
+    const set = (html) => { if (box.dataset.view === view) box.innerHTML = html; };
+    if (state.mode === 'direct') {
+      const p = state.directTrace;
+      set(section(1, t('devDirectBrowser'), t('devDirectBrowserNote'), `<pre>${hlCode(`// ${t('optDirect')}\nawait fetch("/api/pagos", {\n  method: "POST",\n  body: JSON.stringify({ number, expiration_month, expiration_year, cvv, name, capture: ${state.capture} }),\n});`)}</pre>`)
+        + (p ? traceHtml(p.trace, 2) : '')
+        + (p?.payment?.redirect_url ? section(4, t('devDirect3ds'), '', `<pre>${hlCode(`window.location.href = "${p.payment.redirect_url}";`)}</pre>`) : ''));
+      return;
+    }
+    if (state.mode === 'per' && !state.methodKey) {
+      const m = await getMethods();
+      set((m.trace ? traceHtml(m.trace, 1, t('devMethods'), !API) : '') + section(0, '', t('devFilterNote'), `<p>${esc(t('devPick'))}</p>`));
+      return;
+    }
+    const kind = state.mode === 'link' ? 'link' : state.mode === 'one' ? 'all' : state.methodKey;
+    const c = await getCheckout(kind);
+    if (c.error) { set(c.trace ? traceHtml(c.trace, 1) : ''); return; }
+    set(traceHtml(c.trace, 1, null, c.recorded) + (state.mode === 'link'
+      ? section(3, t('devBrowser'), t('devBrowserLink'), `<pre>${hlCode(`<a href="${c.url}">${t('linkBtn')}</a>`)}</pre>`)
+      : section(3, t('devBrowser'), t('devBrowserTk'), `<pre>${hlCode(toolkitCode(c.id))}</pre>`)));
+  }
+  function renderAction() {
+    const a = state.action;
+    $('#dev-action').innerHTML = a ? traceHtml(a.trace, 1, `${t('devAction')}: ${a.label}`) : '';
   }
   function logEvent(name, detail, isErr) {
-    events.unshift({ at: new Date().toLocaleTimeString(t('locale')), name, detail, isErr });
+    events.unshift({ at: new Date().toLocaleTimeString(T[state.lang].html), name, detail, isErr });
     renderEvents();
   }
   function renderEvents() {
@@ -547,138 +693,226 @@ window.location.href = "${d.redirect_url}";`)}</pre></section>` : '');
     $('#dev-toggle').hidden = on;
     $('#dev-toggle').setAttribute('aria-expanded', String(on));
   }
-  $('#dev-toggle').addEventListener('click', () => setDev(true));
-  $('#dev-close').addEventListener('click', () => setDev(false));
-  $('#dev-clear').addEventListener('click', () => { events.length = 0; renderEvents(); });
-  ['onCheckoutPaymentSuccess', 'onCheckoutPaymentFailure', 'onCheckoutPaymentPending', 'onCheckoutPaymentExpired', 'onLoading']
-    .forEach((n) => window.addEventListener(n, (e) => logEvent(n, e.detail, /Failure|Expired/.test(n))));
 
-  // ---- Toolkit: one instance at a time; the host div is replaced so the previous iframe is removed.
-  // Every toolkit instance listens to all window messages, so the previous one must be closed (closeCheckout
-  // removes its listener and iframe) or it answers the new iframe's messages and can remove it.
-  let tk = null;
-  function closeTk() {
-    if (!tk) return;
-    try { tk.closeCheckout(); } catch { /* already closed itself (close_on_complete) */ }
-    tk = null;
+  // ---- Payment operations (bottom 20 % of the technical view, only for card payments)
+  function renderOps() {
+    const ops = $('#ops');
+    const p = state.payment;
+    const isCard = p && (p.payment_method_type_category === 'card' || /_card$/.test(p.payment_method_type || p.payment_method_data?.type || ''));
+    ops.hidden = !isCard;
+    document.body.classList.toggle('has-ops', !!isCard);
+    if (!isCard) return;
+    const canCapture = API && !p.captured && p.status === 'ACT';
+    const canRefund = API && p.captured && p.status === 'CLO' && !p.refunded;
+    ops.innerHTML = `<h3>${esc(t('opsTitle'))}</h3>
+      <p class="ops-line"><code>${esc(p.id)}</code> · ${esc(t('status'))}: <strong>${esc(p.status)}</strong> · ${esc(t('opsCaptured'))}: <strong>${p.captured ? t('yes') : t('no')}</strong>${p.refunded ? ' · refunded' : ''}</p>
+      <div class="ops-actions">
+        ${canCapture ? `<button type="button" data-op="capture">${esc(t('capture'))}</button><button type="button" data-op="cancel">${esc(t('void'))}</button>` : ''}
+        ${canRefund ? `<button type="button" data-op="refund">${esc(t('refund'))}</button>` : ''}
+        ${state.opsNote ? `<span class="ops-note">${esc(state.opsNote)}</span>` : ''}
+      </div>`;
+    ops.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => runOp(b.dataset.op, b.textContent)));
   }
+  async function runOp(op, label) {
+    if (state.busy) return;
+    state.busy = true;
+    state.opsNote = t('working'); renderOps();
+    const r = await api(`/payments/${state.payment.id}/${op}`, {}).catch(() => ({ ok: false, data: {} }));
+    state.busy = false;
+    state.action = { label: `${label} (${op === 'cancel' ? 'DELETE /v1/payments/{id}' : op === 'refund' ? 'POST /v1/refunds' : 'POST /v1/payments/{id}/capture'})`, trace: r.data.trace };
+    renderAction();
+    $('#dev').querySelector('.dev-scroll').scrollTop = 0;
+    logEvent(`${op}`, r.data.result ? { id: r.data.result.id, status: r.data.result.status } : { error: r.data.error }, !r.ok);
+    if (!r.ok) { state.opsNote = t('opsFail'); renderOps(); return; }
+    if (op === 'refund') { state.payment = { ...state.payment, refunded: true }; state.opsNote = t('stRefunded'); }
+    else { state.payment = { ...state.payment, ...r.data.result }; state.opsNote = t(op === 'capture' ? 'stCaptured' : 'stVoided'); }
+    renderOps();
+  }
+  function setPayment(p) {
+    state.payment = p; state.opsNote = ''; renderOps();
+    if (p && !document.body.classList.contains('dev-on') && window.matchMedia('(max-width: 900px)').matches) setDev(true);
+  }
+
+  // ---- Toolkit: one instance at a time. Each instance listens to all window messages, so the previous one must be
+  // closed (closeCheckout removes its listener and iframe) or it answers the new iframe's messages and can remove it.
+  let tk = null;
   function freshHost() {
-    closeTk();
+    if (tk) { try { tk.closeCheckout(); } catch { /* already closed itself */ } tk = null; }
     const host = document.createElement('div');
     host.id = 'rapyd-checkout'; host.className = 'toolkit-host';
     $('#rapyd-checkout').replaceWith(host);
-    return host;
   }
-  function mountToolkit(key, slot) {
-    active = key;
-    const L = cfg && cfg.langs[lang];
-    if (!L) return;
-    const id = key === 'all' ? L.all.id : (L.methods.find((m) => m.key === key) || {}).id;
-    if (!id) return;
-    if (typeof RapydCheckoutToolkit !== 'function') { show('err', 'noTk', () => ' ' + t('noTkBody')); return; }
+  let mountSeq = 0;
+  async function mountToolkit(kind) {
+    const seq = ++mountSeq;
     freshHost();
     const wrap = $('#toolkit-wrap');
-    (slot || document.querySelector(`.option-body[data-for="${key === 'all' ? 'one' : 'per'}"]`)).append(wrap);
+    document.querySelector(`.option-body[data-for="${kind === 'all' ? 'one' : 'per'}"]`).append(wrap);
     wrap.hidden = false;
+    show('info', 'loading');
+    const c = await getCheckout(kind);
+    if (seq !== mountSeq) return; // a newer selection won
+    if (c.error) { show('err', c.noApi ? 'noApi' : 'apiErr', () => ' ' + t(c.noApi ? 'noApiBody' : 'apiErrBody')); return; }
+    if (typeof RapydCheckoutToolkit !== 'function') { show('err', 'noTk', () => ' ' + t('noTkBody')); return; }
     hideMsg();
-    tk = new RapydCheckoutToolkit({ id, pay_button_text: t('payBtn'), pay_button_color: '#000000', close_on_complete: true });
+    tk = new RapydCheckoutToolkit({ id: c.id, pay_button_text: t('payBtn'), pay_button_color: '#000000', close_on_complete: true });
     tk.displayCheckout();
-    logEvent('displayCheckout()', { id });
+    logEvent('displayCheckout()', { id: c.id });
   }
-  function unmountToolkit() {
-    active = null;
-    freshHost();
-    $('#toolkit-wrap').hidden = true;
-  }
+  function unmountToolkit() { mountSeq++; freshHost(); $('#toolkit-wrap').hidden = true; }
 
   window.addEventListener('onCheckoutPaymentSuccess', (e) => {
     const p = e.detail || {};
-    const pending = p.status && p.status !== 'CLO';
-    show(pending ? 'info' : 'ok', pending ? 'pendTitle' : 'okTitle',
-      () => ` ${t('status')}: ${p.status || '?'} · ID: ${p.id || '?'}` + (p.textual_codes?.code ? ` · ${t('code')}: ${p.textual_codes.code}` : ''));
+    const kind = p.status === 'CLO' ? 'okTitle' : (p.status === 'ACT' && p.captured === false && /_card$/.test(p.payment_method_type || p.payment_method_data?.type || '')) ? 'authTitle' : 'pendTitle';
+    show(kind === 'pendTitle' ? 'info' : 'ok', kind, () => ` ${t('status')}: ${p.status || '?'} · ID: ${p.id || '?'}` + (p.textual_codes?.code ? ` · ${t('code')}: ${p.textual_codes.code}` : ''));
+    if (p.id) setPayment(p);
   });
   window.addEventListener('onCheckoutPaymentFailure', (e) => show('err', 'failTitle', () => ' ' + (e.detail?.error || t('failDefault'))));
   window.addEventListener('onCheckoutPaymentPending', (e) => show('info', 'pendingTitle', () => ` ${t('pendingBody')} ID: ${e.detail?.id || '?'}`));
   window.addEventListener('onCheckoutPaymentExpired', () => show('err', 'expTitle', () => ' ' + t('expBody')));
+  ['onCheckoutPaymentSuccess', 'onCheckoutPaymentFailure', 'onCheckoutPaymentPending', 'onCheckoutPaymentExpired', 'onLoading']
+    .forEach((n) => window.addEventListener(n, (e) => logEvent(n, e.detail, /Failure|Expired/.test(n))));
 
-  function renderMethods() {
+  // ---- Per-method list
+  async function renderMethods() {
     const box = $('#methods');
     box.setAttribute('aria-label', t('methods'));
-    const L = cfg && cfg.langs[lang];
-    if (!L) return;
-    box.replaceChildren(...L.methods.map((m) => {
+    const m = await getMethods();
+    if (m.error) { box.replaceChildren(); return; }
+    box.replaceChildren(...m.list.map((x) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.title = m.examples || '';
-      b.setAttribute('aria-pressed', String(active === m.key));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(state.methodKey === x.key));
       const logos = document.createElement('span'); logos.className = 'logos';
-      (LOGOS[m.key] || []).forEach((src) => { const img = document.createElement('img'); img.src = src; img.alt = ''; logos.append(img); });
+      x.logos.forEach((src) => { const img = document.createElement('img'); img.src = src; img.alt = ''; logos.append(img); });
       const txt = document.createElement('span');
-      const l1 = document.createElement('span'); l1.className = 'm-label'; l1.textContent = m.label;
-      const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = m.examples || '';
+      const l1 = document.createElement('span'); l1.className = 'm-label'; l1.textContent = x.label;
+      const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = x.names.join(', ');
       txt.append(l1, l2);
       b.append(logos, txt);
       b.addEventListener('click', () => {
-        box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-        devView = { mode: 'per', key: m.key }; renderDev();
-        mountToolkit(m.key);
+        box.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === b)));
+        state.methodKey = x.key; renderDev(); mountToolkit(x.key);
       });
       return b;
     }));
-    const a = $('#hosted-btn');
-    a.href = L.hosted.url;
-    a.removeAttribute('aria-disabled');
   }
 
-  function applyLang(next) {
-    lang = next;
-    try { localStorage.setItem('lang', lang); } catch {}
-    document.documentElement.lang = t('html');
+  async function prepareLink() {
+    const a = $('#hosted-btn');
+    a.setAttribute('aria-disabled', 'true');
+    const c = await getCheckout('link');
+    if (c.error) { if (state.mode === 'link') show('err', c.noApi ? 'noApi' : 'apiErr', () => ' ' + t(c.noApi ? 'noApiBody' : 'apiErrBody')); return; }
+    a.href = c.url; a.removeAttribute('aria-disabled');
+  }
+
+  // ---- Static texts, country, totals
+  function renderStatic() {
+    document.documentElement.lang = T[state.lang].html;
     document.title = `Alejo's Store · ${t('checkout')}`;
     document.querySelectorAll('[data-i18n]').forEach((el) => el.textContent = t(el.dataset.i18n));
     document.querySelectorAll('[data-i18n-label]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nLabel)));
-    document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-    const sub = ORDER.qty * ORDER.price, total = sub + ORDER.shipping;
+    document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang)));
+    document.querySelectorAll('[data-capture]').forEach((b) => b.setAttribute('aria-pressed', String(String(state.capture) === b.dataset.capture)));
+    document.querySelectorAll('[data-capture]').forEach((b) => b.disabled = !API);
+    const c = C();
+    $('#country-flag').src = `https://flagcdn.com/w40/${state.country.toLowerCase()}.png`;
+    $('#country-code').textContent = state.country;
+    $('#country').querySelector('summary').title = t('countries')[state.country];
+    $('#country-list').replaceChildren(...Object.keys(COUNTRIES).map((k) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(k === state.country));
+      b.disabled = !API && k !== 'CO';
+      const img = document.createElement('img'); img.className = 'flag'; img.alt = ''; img.width = 20; img.height = 20; img.src = `https://flagcdn.com/w40/${k.toLowerCase()}.png`;
+      b.append(img, document.createTextNode(t('countries')[k]));
+      b.addEventListener('click', () => { $('#country').open = false; changeCountry(k); });
+      li.append(b); return li;
+    }));
+    document.querySelectorAll('[data-phone]').forEach((e) => e.textContent = c.phone);
+    document.querySelectorAll('[data-address]').forEach((e) => e.textContent = `${c.address}, ${t('countries')[state.country]}`);
+    const ship = round(c.total * 0.1), product = round(c.total - ship);
+    const net = c.tax ? round(product / (1 + c.tax[1] / 100)) : product;
     const set = (sel, v) => document.querySelectorAll(sel).forEach((e) => e.textContent = money(v));
-    const net = Math.round(sub / 1.19);
-    set('[data-price]', ORDER.price); set('[data-subtotal]', net); set('[data-tax]', sub - net); set('[data-shipping]', ORDER.shipping); set('[data-total]', total);
+    set('[data-price]', product); set('[data-subtotal]', net); set('[data-shipping]', ship); set('[data-total]', c.total);
+    document.querySelectorAll('[data-tax-label]').forEach((e) => e.textContent = c.tax ? `${c.tax[0]} ${c.tax[1]} %` : t('taxIncluded'));
+    document.querySelectorAll('[data-tax]').forEach((e) => e.textContent = c.tax ? money(round(product - net)) : '—');
     if (lastMsg) show(lastMsg.kind, lastMsg.titleKey, lastMsg.body);
-    renderMethods();
-    renderDev(); renderEvents();
-    if (active) mountToolkit(active); // reload the open checkout in the new language
+    renderEvents(); renderOps(); renderAction();
   }
-  document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => applyLang(b.dataset.lang)));
 
-  // ---- Payment option radios
+  // Re-runs everything that depends on country, language or capture.
+  function refresh() {
+    renderStatic();
+    renderMethods();
+    renderDev();
+    if (state.mode === 'link') prepareLink();
+    if (state.mode === 'one') mountToolkit('all');
+    else if (state.mode === 'per' && state.methodKey) mountToolkit(state.methodKey);
+  }
+  function changeCountry(k) {
+    state.country = k; save('country', k);
+    state.methodKey = null; state.directTrace = null; state.action = null; setPayment(null); hideMsg();
+    refresh();
+  }
+
+  document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { state.lang = b.dataset.lang; save('lang', state.lang); refresh(); }));
+  document.querySelectorAll('[data-capture]').forEach((b) => b.addEventListener('click', () => { state.capture = b.dataset.capture === 'true'; refresh(); }));
+  document.addEventListener('click', (e) => { const d = $('#country'); if (d.open && !d.contains(e.target)) d.open = false; });
+
   document.querySelectorAll('input[name="pay"]').forEach((r) => r.addEventListener('change', () => {
+    state.mode = r.value; state.methodKey = null;
     document.querySelectorAll('.option-body').forEach((b) => b.hidden = b.dataset.for !== r.value);
     document.querySelectorAll('#methods button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    devView = { mode: r.value, key: null }; renderDev();
+    hideMsg(); renderDev();
     if (r.value === 'one') mountToolkit('all'); else unmountToolkit();
+    if (r.value === 'link') prepareLink();
+    if (r.value === 'direct' && !API) show('err', 'noApi', () => ' ' + t('noApiBody'));
   }));
 
-  $('#direct-btn').addEventListener('click', () => {
-    const d = cfg && cfg.direct;
-    logEvent('POST /api/pagos → POST /v1/payments', d ? { id: d.id, status: d.status, redirect_url: d.redirect_url } : { error: 'no direct payment' }, !d);
-    if (!d) { show('err', 'directNA', () => ' ' + t('directNABody')); return; }
-    if (d.redirect_url) {
+  // ---- Direct card payment through the Worker
+  $('#card-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!API) { show('err', 'noApi', () => ' ' + t('noApiBody')); return; }
+    const f = new FormData(e.target);
+    const [mm, yy] = String(f.get('exp')).split('/').map((x) => x.trim());
+    const card = { number: String(f.get('number')).replace(/\D/g, ''), expiration_month: mm, expiration_year: yy, cvv: String(f.get('cvv')).trim(), name: String(f.get('name')) };
+    const btn = $('#direct-btn'); btn.setAttribute('aria-disabled', 'true');
+    show('info', 'loading');
+    const r = await api('/payments', { country: state.country, capture: state.capture, card }).catch(() => ({ ok: false, data: {} }));
+    btn.removeAttribute('aria-disabled');
+    state.directTrace = { trace: r.data.trace, payment: r.data.payment };
+    renderDev();
+    const p = r.data.payment;
+    logEvent('POST /api/pagos → POST /v1/payments', p ? { id: p.id, status: p.status, captured: p.captured } : { error: r.data.error }, !r.ok);
+    if (!r.ok || !p) { show('err', 'failTitle', () => ' ' + (r.data.trace?.response?.body?.status?.message || t('failDefault'))); return; }
+    if (p.redirect_url) {
       show('info', 'direct3ds', () => ' ' + t('direct3dsBody'));
-      $('#direct-3ds').href = d.redirect_url;
-      $('#direct-next').hidden = false;
-    } else show('ok', 'directOk', () => ` ID: ${d.id} · ${t('status')}: ${d.status}`);
+      $('#direct-3ds').href = p.redirect_url; $('#direct-next').hidden = false;
+    } else {
+      $('#direct-next').hidden = true;
+      show('ok', p.captured ? 'okTitle' : 'authTitle', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
+    }
+    setPayment(p);
   });
 
-  setDev(window.matchMedia('(min-width: 1100px)').matches);
-  applyLang(lang);
+  $('#dev-toggle').addEventListener('click', () => setDev(true));
+  $('#dev-close').addEventListener('click', () => setDev(false));
+  $('#dev-clear').addEventListener('click', () => { events.length = 0; renderEvents(); });
 
+  // Mobile summary reuses the desktop summary markup.
+  $('[data-summary-slot]').append($('[data-summary]').cloneNode(true));
+  $('[data-summary-slot] h2').remove();
+
+  setDev(window.matchMedia('(min-width: 1100px)').matches);
   const estado = params.get('estado');
   if (estado === 'exito') show('ok', 'retOk', () => ' ' + t('retOkBody'));
   else if (estado === 'error') show('err', 'retErr', () => ' ' + t('retErrBody'));
   else if (estado === 'cancelado') show('info', 'retCancel', () => ' ' + t('retCancelBody'));
 
-  fetch('config.json', { cache: 'no-store' })
-    .then((r) => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
-    .then((c) => { if (!c.langs) throw new Error('old config'); cfg = c; renderMethods(); renderDev(); if (active) mountToolkit(active); })
-    .catch(() => show('err', 'noCfg', () => ' ' + t('noCfgBody')));
+  const ready = API ? Promise.resolve() : fetch('config.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((c) => { if (c?.langs) cfg = c; }).catch(() => {});
+  renderStatic();
+  ready.then(refresh);
 })();
 </script>
 </body>
