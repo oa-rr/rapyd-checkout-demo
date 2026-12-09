@@ -1339,12 +1339,14 @@
   let pendingMode = null;
   try { pending3ds = sessionStorage.getItem('pending3ds'); pendingMode = sessionStorage.getItem('pendingMode'); sessionStorage.removeItem('pending3ds'); sessionStorage.removeItem('pendingMode'); } catch {}
   const back = API && estado && /^payment_[0-9a-f]{32}$/.test(pending3ds || '');
+  if (back && /^(apm|direct)$/.test(pendingMode || '')) {
+    // Reopen the option that paid before the first render, so the page and the technical view show this payment only.
+    const radio = document.querySelector(`input[name="pay"][value="${pendingMode}"]`);
+    radio.checked = true; radio.dispatchEvent(new Event('change'));
+  }
   if (back) {
     // The return URL only says the shopper came back; the payment's status says whether it is paid.
-    api(`/payments/${pending3ds}`).then(async (r) => { if (r.ok && r.data.payment) { const p = r.data.payment;
-      // Reopen the option that paid, so the page and the technical view show this payment only.
-      await ready; const radio = document.querySelector(`input[name="pay"][value="${pendingMode}"]`);
-      if (radio && /^(apm|direct)$/.test(pendingMode)) { radio.checked = true; radio.dispatchEvent(new Event('change')); }
+    api(`/payments/${pending3ds}`).then((r) => { if (r.ok && r.data.payment) { const p = r.data.payment;
       if (p.status === 'ACT') show('info', 'apmPending', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
       else if (p.status === 'CLO') show('ok', 'stCompleted', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
       else showReturn();
