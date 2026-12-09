@@ -166,4 +166,5 @@ test('direct card body follows required_fields: only declared fields/options, mi
   // Visa cancelable credit first.
   assert.equal(defaultCardType([{ type: 'x_debit_visa_card' }, { type: 'x_credit_visa_card' }, { type: 'x_mastercard_card', is_cancelable: true }]), 'x_credit_visa_card');
   assert.equal(defaultCardType([{ type: 'x_credit_visa_card' }, { type: 'x_visa_card', is_cancelable: true }]), 'x_visa_card');
+  assert.equal(defaultCardType([{ type: 'x_visa_be_card', is_cancelable: true, is_restricted: true }, { type: 'x_visa_f_card' }]), 'x_visa_f_card');
 });

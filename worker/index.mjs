@@ -68,8 +68,9 @@ async function requiredFieldsFor(env, type) {
 // Same rule as scripts/generate-config.mjs, so the page form and the payment use one type:
 // Visa first, cancelable (voidable) before not, credit before others.
 export function defaultCardType(cards) {
-  const visa = cards.filter((x) => /visa/.test(x.type));
-  return (visa.length ? visa : cards).slice().sort((a, b) => (!!b.is_cancelable - !!a.is_cancelable) || (/credit/.test(b.type) - /credit/.test(a.type)))[0]?.type;
+  const usable = cards.filter((x) => !x.is_restricted); // same set the page lists (scripts/rapyd.mjs activeCards)
+  const visa = usable.filter((x) => /visa/.test(x.type));
+  return (visa.length ? visa : usable).slice().sort((a, b) => (!!b.is_cancelable - !!a.is_cancelable) || (/credit/.test(b.type) - /credit/.test(a.type)))[0]?.type;
 }
 
 export const CARD_BASE = ['number', 'expiration_month', 'expiration_year', 'cvv', 'name'];
