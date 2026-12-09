@@ -484,7 +484,7 @@
   const NO_DECIMALS = ['COP', 'CLP'];
   // Reusable payment links are created by hand in the Rapyd Client Portal (sandbox); fixed amount, no tax added.
   // kind: open | fixed | fixedEditable | fixedTax (texts in T.plinkKind).
-  const SHOW_WALLETS = false;
+  const SHOW_WALLETS = true; // Google Pay renders and opens in the sandbox (CL, MX); Apple Pay still needs the domain verified
   const PAYMENT_LINKS = {
     AR: { url: 'https://sbox.rapyd.ly/pay/afzeunmv', kind: 'open' },
     BR: { url: 'https://sbox.rapyd.ly/pay/juIvaU5L', kind: 'fixed' },
@@ -807,7 +807,7 @@
       set((m.trace ? traceHtml(m.trace, 1, t('devMethods'), !API) : '') + section(0, '', t('devFilterNote'), `<p>${esc(t('devPick'))}</p>`));
       return;
     }
-    const kind = state.mode === 'link' ? 'link' : state.mode === 'one' || state.mode === 'wallets' ? 'all' : state.methodKey;
+    const kind = state.mode === 'link' ? 'link' : state.mode === 'one' ? 'all' : state.mode === 'wallets' ? 'card' : state.methodKey;
     const c = await getCheckout(kind);
     if (c.error) { set(c.trace ? traceHtml(c.trace, 1) : ''); return; }
     set(traceHtml(c.trace, 1, null, c.recorded) + (state.mode === 'link'
@@ -1332,7 +1332,7 @@
     await renderApm();
     if (state.mode === 'link') prepareLink();
     if (state.mode === 'one') mountToolkit('all');
-    else if (state.mode === 'wallets') mountToolkit('all', true);
+    else if (state.mode === 'wallets') mountToolkit('card', true); // buttons-only fails ("Algo salió mal") when the checkout has several categories
     else if (state.mode === 'per' && state.methodKey) mountToolkit(state.methodKey);
   }
   function changeCountry(k) {
@@ -1352,7 +1352,7 @@
     document.querySelectorAll('.option-body').forEach((b) => b.hidden = b.dataset.for !== r.value);
     document.querySelectorAll('#methods button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
     hideMsg(); renderDev();
-    if (r.value === 'one' || r.value === 'wallets') mountToolkit('all', r.value === 'wallets'); else unmountToolkit();
+    if (r.value === 'one') mountToolkit('all'); else if (r.value === 'wallets') mountToolkit('card', true); else unmountToolkit();
     if (r.value === 'link') prepareLink();
     if (r.value === 'direct' && !API) show('err', 'noApi', () => ' ' + t('noApiBody'));
     if (r.value === 'apm') renderApm();
