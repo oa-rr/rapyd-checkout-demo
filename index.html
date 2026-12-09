@@ -1397,7 +1397,7 @@
     const c = await getCheckout('link');
     if (c.error) { if (state.mode === 'link') show('err', c.noApi ? 'noApi' : 'apiErr', () => ' ' + t(c.noApi ? 'noApiBody' : 'apiErrBody')); return; }
     a.href = c.url; a.removeAttribute('aria-disabled');
-    a.onclick = () => { try { sessionStorage.setItem('pending3ds', c.id); sessionStorage.setItem('pendingMode', 'link'); } catch {} };
+    a.onclick = () => { try { sessionStorage.setItem('pending3ds', c.id); sessionStorage.setItem('pendingMode', 'link'); sessionStorage.setItem('pendingCapture', String(state.capture)); } catch {} };
   }
 
   // ---- Direct card form, driven by GET /v1/payment_methods/{type}/required_fields of the country's card type
@@ -1590,6 +1590,9 @@
   let pendingMode = null;
   try { pending3ds = sessionStorage.getItem('pending3ds'); pendingMode = sessionStorage.getItem('pendingMode'); sessionStorage.removeItem('pending3ds'); sessionStorage.removeItem('pendingMode'); } catch {}
   const back = API && estado && /^(payment|checkout)_[0-9a-f]{32}$/.test(pending3ds || '');
+  let pendingCapture = null;
+  try { pendingCapture = sessionStorage.getItem('pendingCapture'); sessionStorage.removeItem('pendingCapture'); } catch {}
+  if (back && pendingCapture === 'false') state.capture = false; // the result explains why a link payment was charged anyway
   if (back && /^(apm|direct|one|per|link)$/.test(pendingMode || '')) {
     // Reopen the option that paid before the first render, so the page and the technical view show this payment only.
     const radio = document.querySelector(`input[name="pay"][value="${pendingMode}"]`);
