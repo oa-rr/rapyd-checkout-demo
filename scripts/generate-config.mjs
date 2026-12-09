@@ -82,7 +82,9 @@ try {
 
   // Direct card (merchant handles card data, PCI DSS Level 1): one real sandbox payment with Rapyd's test card.
   let direct = null;
-  const cardTypes = methods.filter((m) => m.category === 'card' && /visa/.test(m.type)).map((m) => m.type);
+  // co_credit_visa_card needs no installments field; other CO Visa types reject the request without it.
+  const cardTypes = methods.filter((m) => m.category === 'card' && /visa/.test(m.type)).map((m) => m.type)
+    .sort((a, b) => (b === 'co_credit_visa_card') - (a === 'co_credit_visa_card'));
   for (const type of cardTypes) {
     let trace;
     try {
