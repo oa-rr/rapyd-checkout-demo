@@ -1042,8 +1042,8 @@
     $('#apm-type-wrap').hidden = cat.types.length < 2;
     $('#apm-type-label').textContent = t(/bank/.test(cat.key) ? 'apmBank' : 'apmOption');
     form.hidden = false; $('#apm-result').hidden = true;
-    form.after($('#apm-result'));
     $('#apm-methods button[aria-pressed="true"]')?.after(form);
+    form.after($('#apm-result')); // after moving the form, so the result sits under the chosen method
     await renderApmFields();
   }
   async function getRequired(type) {
@@ -1125,6 +1125,7 @@
       box.querySelector('#apm-go').addEventListener('click', () => { try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', 'apm'); } catch {} });
     }
     if (images.length) { const img = document.createElement('img'); img.src = images[0][1]; img.alt = 'QR'; img.width = 180; box.querySelector('[data-qr]').append(img); }
+    $('#apm-form').after(box);
     box.hidden = false;
   }
 
