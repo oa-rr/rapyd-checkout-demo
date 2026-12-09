@@ -115,3 +115,27 @@ test('capture sends no body (Rapyd signs an empty body as the empty string, not 
   await call('/payments/payment_' + 'e'.repeat(32) + '/capture', { method: 'POST', body: '{}' });
   assert.equal(sent.at(-1).body, undefined);
 });
+
+test('checkout sends capture only for card-only checkouts (Rapyd rejects APM payments when capture is set)', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: 'checkout_x', redirect_url: 'https://x' } })); };
+  for (const [category, has] of [[null, false], ['cash', false], ['bank_redirect', false], ['card', true]]) {
+    await call('/checkout', { method: 'POST', body: JSON.stringify({ country: 'CO', lang: 'es', capture: false, category }) });
+    assert.equal('capture' in sent.at(-1), has, String(category));
+  }
+  assert.equal(sent.at(-1).capture, false);
+});
+
+test('authorize-only direct payments prefer a card type Rapyd lets you cancel (void)', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    if (url.includes('payment_methods')) return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: [
+      { type: 'mx_credit_visa_card', category: 'card', status: 1, is_cancelable: false },
+      { type: 'mx_visa_f_card', category: 'card', status: 1, is_cancelable: true }] }));
+    sent.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: 'payment_' + 'f'.repeat(32), status: 'ACT' } }));
+  };
+  const card = { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' };
+  await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'MX', capture: false, card }) });
+  assert.equal(sent.at(-1).payment_method.type, 'mx_visa_f_card');
+});

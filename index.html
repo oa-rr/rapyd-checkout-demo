@@ -759,12 +759,15 @@
     document.body.classList.toggle('has-ops', !ops.hidden);
     if (ops.hidden) return;
     const canCapture = API && isCard && !p.captured && p.status === 'ACT' && !p.redirect_url;
+    // Void only for card types Rapyd marks is_cancelable (config.json); others are refunded after capture.
+    const cancelable = (cardInfo()?.brands || []).flatMap((b) => b.cancelable || []);
+    const canVoid = canCapture && cancelable.includes(p.payment_method_type || p.payment_method_data?.type);
     const canRefund = API && isCard && p.captured && p.status === 'CLO' && !p.refunded;
     const canComplete = API && isApm && p.status === 'ACT';
     ops.innerHTML = `<h3>${esc(t('opsTitle'))}</h3>
       <p class="ops-line"><code>${esc(p.id)}</code> · ${esc(t('status'))}: <strong>${esc(p.status)}</strong> · ${esc(t('opsCaptured'))}: <strong>${p.captured ? t('yes') : t('no')}</strong>${p.refunded ? ' · refunded' : ''}</p>
       <div class="ops-actions">
-        ${canCapture ? `<button type="button" data-op="capture">${esc(t('capture'))}</button><button type="button" data-op="cancel">${esc(t('void'))}</button>` : ''}
+        ${canCapture ? `<button type="button" data-op="capture">${esc(t('capture'))}</button>${canVoid ? `<button type="button" data-op="cancel">${esc(t('void'))}</button>` : ''}` : ''}
         ${canRefund ? `<button type="button" data-op="refund">${esc(t('refund'))}</button>` : ''}
         ${canComplete ? `<button type="button" data-op="complete" title="${esc(t('opsApmNote'))}">${esc(t('complete'))}</button>` : ''}
         ${state.opsNote ? `<span class="ops-note">${esc(state.opsNote)}</span>` : ''}

@@ -87,11 +87,12 @@ export default {
       return json({ country, currency: C.currency, total: C.total, categories: cats, trace: r.trace }, 200, origin);
     }
 
-    // Checkout page: hosted link or Toolkit, optionally filtered to one category; capture applies to cards.
+    // Checkout page: hosted link or Toolkit, optionally filtered to one category. capture only on card-only checkouts:
+    // Rapyd rejects any non-card payment whose checkout carries capture (ERROR_CREATE_PAYMENT_CAPTURE_FOR_CARD_METHODS_ONLY).
     if (url.pathname === '/checkout' && req.method === 'POST') {
       const category = q.category && CATEGORIES.includes(q.category) ? q.category : null;
       const r = await rapyd(env, 'post', '/v1/checkout', {
-        amount: C.total, country, currency: C.currency, language: lang, capture,
+        amount: C.total, country, currency: C.currency, language: lang, ...(category === 'card' ? { capture } : {}),
         merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',
         page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
         complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
@@ -110,8 +111,9 @@ export default {
       const keys = Object.keys(extra);
       if (keys.length > 5 || keys.some((k) => BASE.includes(k) || !/^[a-z_]{1,40}$/.test(k) || typeof extra[k] !== 'string' || extra[k].length > 64)) return json({ error: 'bad_fields' }, 400, origin);
       const r = await methodsFor(env, country);
-      const visa = r.list.filter((x) => x.category === 'card' && /visa/.test(x.type)).map((x) => x.type)
-        .sort((a, b) => /credit/.test(b) - /credit/.test(a));
+      // Authorize-only payments use a type Rapyd can cancel (void); otherwise credit Visa first.
+      const visa = r.list.filter((x) => x.category === 'card' && /visa/.test(x.type))
+        .sort((a, b) => (!capture && !!b.is_cancelable - !!a.is_cancelable) || /credit/.test(b.type) - /credit/.test(a.type)).map((x) => x.type);
       let last;
       for (const type of visa) {
         last = await rapyd(env, 'post', '/v1/payments', {
