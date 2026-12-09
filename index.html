@@ -917,7 +917,7 @@
     const wrap = $('#toolkit-wrap');
     // Per-method: right under the chosen button; otherwise at the end of the option.
     const chosen = !wallets && kind !== 'all' && $('#methods button[aria-pressed="true"]');
-    $('#tk-test-cards').hidden = !(kind === 'all' || kind === 'card'); // the one-button Toolkit opens on card (Worker sends card first)
+    $('#tk-test-cards').hidden = wallets || !(kind === 'all' || kind === 'card'); // the one-button Toolkit opens on card (Worker sends card first)
     if (chosen) { chosen.after(wrap); keepInView(chosen); }
     else document.querySelector(`.option-body[data-for="${wallets ? 'wallets' : 'one'}"]`).append(wrap);
     wrap.hidden = false;
