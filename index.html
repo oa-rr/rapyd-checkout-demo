@@ -3,328 +3,607 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alejo's Store · Pago (demo sandbox Rapyd)</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232B4C7E'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>A</text></svg>">
+<title>Alejo's Store · Pago</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='black'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800'>A</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Barlow (OFL), a free DIN-style face. -->
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700;800&family=Barlow+Condensed:ital,wght@1,800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --paper: #F1F3F5; --surface: #FFFFFF; --ink: #18202B; --muted: #5D6876;
-    --line: #D9DEE4; --accent: #2B4C7E; --accent-soft: #E6ECF5;
-    --ok: #1F7A4D; --ok-soft: #E5F3EB; --err: #B42318; --err-soft: #FCEBE9; --warn-soft: #FFF4DB;
-    --radius-lg: 14px; --radius-sm: 8px;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    color: var(--ink); background: var(--paper);
-    font-size: 16px; line-height: 1.5;
+    --black: #000; --white: #fff; --grey-1: #ECEFF1; --grey-2: #D3D7DA; --grey-3: #767677;
+    --ok: #007A3D; --ok-soft: #E6F4EC; --err: #C8102E; --err-soft: #FBE9EC;
+    font-family: "Barlow", "Helvetica Neue", Arial, sans-serif;
+    color: var(--black); background: var(--white); font-size: 16px; line-height: 1.5;
   }
   * { box-sizing: border-box; }
   body { margin: 0; }
+  a { color: inherit; }
   .num { font-variant-numeric: tabular-nums; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--black); outline-offset: 3px; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
+  .condensed { font-family: "Barlow Condensed", "Barlow", sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: .005em; }
 
-  header.top { background: var(--surface); border-bottom: 1px solid var(--line); }
-  .top-inner { max-width: 1160px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .brand { font-weight: 750; font-size: 1.2rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
-  .brand-mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: .95rem; }
-  .sandbox { font-size: .8rem; color: #7A4B00; background: var(--warn-soft); border: 1px solid #F0D9A8; padding: 3px 10px; border-radius: 999px; }
+  /* Announcement + header */
+  .announce { background: var(--black); color: var(--white); text-align: center; font-size: .85rem; font-weight: 700; padding: 7px 16px; letter-spacing: .03em; }
+  header.site { border-bottom: 1px solid var(--grey-2); background: var(--white); }
+  .site .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
+  .logo { font-size: 1.75rem; line-height: 1; text-decoration: none; white-space: nowrap; }
+  nav.cats { display: flex; gap: 22px; margin-right: auto; }
+  nav.cats a { text-decoration: none; font-weight: 700; font-size: .92rem; text-transform: uppercase; letter-spacing: .03em; padding: 4px 0; border-bottom: 2px solid transparent; }
+  nav.cats a:hover { border-bottom-color: var(--black); }
+  .icons { display: flex; align-items: center; gap: 16px; }
+  .icons a { display: inline-grid; place-items: center; position: relative; text-decoration: none; }
+  .badge { position: absolute; top: -6px; right: -9px; background: var(--black); color: var(--white); font-size: .68rem; font-weight: 800; min-width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; }
+  .lang { display: flex; border: 1px solid var(--black); }
+  .lang button { background: transparent; border: 0; padding: 3px 8px; font-weight: 700; font-size: .8rem; }
+  .lang button[aria-pressed="true"] { background: var(--black); color: var(--white); }
+  .menu-btn { display: none; background: none; border: 0; padding: 0; }
 
-  /* Stepper rail: the one bold element on the page */
-  .stepper { max-width: 1160px; margin: 0 auto; padding: 28px 24px 8px; }
-  .stepper h1 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 0 0 16px; }
-  .rail { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .rail li { border-top: 5px solid var(--accent); padding-top: 8px; font-size: .9rem; color: var(--muted); }
-  .rail li.done { color: var(--ink); }
-  .rail li.done::before { content: "✓ "; color: var(--ok); font-weight: 700; }
-  .rail li.current { color: var(--accent); font-weight: 650; border-top-color: var(--accent); }
-  .rail li.current::after { content: ""; display: block; }
+  /* Page */
+  .page-head { padding: 34px 0 6px; }
+  .crumbs { font-size: .85rem; color: var(--grey-3); margin: 0 0 6px; }
+  .crumbs a { text-decoration: underline; }
+  .page-head h1 { font-size: 2.8rem; line-height: 1; margin: 0; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 56px; align-items: start; padding: 26px 0 64px; }
 
-  main { max-width: 1160px; margin: 0 auto; padding: 16px 24px 48px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; }
-  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px; }
-  h2 { font-size: 1.1rem; margin: 0 0 4px; }
-  .hint { color: var(--muted); margin: 0 0 18px; font-size: .95rem; max-width: 64ch; }
+  /* Vertical steps */
+  .steps { list-style: none; margin: 0; padding: 0; }
+  .step { display: grid; grid-template-columns: 34px 1fr; gap: 0 16px; position: relative; padding-bottom: 22px; }
+  .step:not(:last-child)::before { content: ""; position: absolute; left: 16px; top: 34px; bottom: 0; width: 2px; background: var(--black); }
+  .dot { width: 34px; height: 34px; border: 2px solid var(--black); display: grid; place-items: center; font-weight: 800; background: var(--white); position: relative; }
+  .step.done .dot { background: var(--black); color: var(--white); }
+  .step-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-height: 34px; }
+  .step-head h2 { margin: 0; font-size: 1.35rem; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; line-height: 34px; }
+  .step-state { font-size: .82rem; color: var(--grey-3); }
+  .step-head .edit { margin-left: auto; font-size: .88rem; font-weight: 700; }
+  .step-body { grid-column: 2; color: #333; font-size: .95rem; }
+  .step-body p { margin: 2px 0 0; }
+  .step-current-label { font-size: .85rem; font-weight: 700; color: var(--grey-3); }
 
-  /* Tabs */
-  .tabs { display: flex; gap: 4px; background: var(--paper); padding: 4px; border-radius: 10px; margin-bottom: 20px; }
-  .tabs button { flex: 1; border: 0; background: transparent; padding: 10px 12px; border-radius: 7px; color: var(--muted); font-weight: 600; font-size: .92rem; }
-  .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(24,32,43,.12); }
-  [role="tabpanel"][hidden] { display: none; }
+  /* Payment options: radio cards */
+  .options { display: grid; gap: 10px; margin-top: 14px; border: 0; padding: 0; }
+  .options legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .option { border: 1px solid var(--grey-2); background: var(--white); }
+  .option:has(input:checked) { border-color: var(--black); box-shadow: inset 0 0 0 1px var(--black); }
+  .option > label { display: grid; grid-template-columns: 22px 1fr auto; gap: 14px; align-items: start; padding: 16px 18px; cursor: pointer; }
+  .option input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--black); }
+  .option-title { font-weight: 800; text-transform: uppercase; letter-spacing: .02em; display: block; }
+  .option-desc { display: block; color: #444; font-size: .92rem; }
+  .option-tag { font-size: .75rem; font-weight: 700; background: var(--grey-1); padding: 2px 8px; white-space: nowrap; }
+  .option-body { padding: 0 18px 18px 54px; }
+  .option-body[hidden] { display: none; }
 
-  .btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: var(--accent); color: #fff; padding: 13px 22px; border-radius: var(--radius-sm); font-weight: 650; text-decoration: none; }
-  .btn:hover { background: #22406B; }
-  .btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+  .btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 18px; border: 0; background: var(--black); color: var(--white); padding: 16px 22px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; text-decoration: none; box-shadow: 3px 3px 0 var(--white), 3px 3px 0 1px var(--black); transition: box-shadow .12s, color .12s; }
+  .btn:hover { box-shadow: 0 0 0 var(--white), 0 0 0 1px var(--black); color: var(--grey-2); }
+  .btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
 
-  .methods { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-  .methods button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); padding: 8px 14px 8px 10px; border-radius: 999px; font-size: .92rem; color: var(--ink); }
-  .methods button img { width: 28px; height: 18px; object-fit: contain; }
-  .methods button small { color: var(--muted); }
-  .methods button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-
-  .toolkit-host { min-height: 120px; border: 1px dashed var(--line); border-radius: var(--radius-sm); }
-  .toolkit-host:empty::before { content: attr(data-empty); display: block; padding: 40px 16px; text-align: center; color: var(--muted); font-size: .95rem; }
+  .methods { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .methods button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--grey-2); background: var(--white); padding: 8px 14px 8px 10px; font-size: .92rem; font-weight: 500; }
+  .methods button img { width: 30px; height: 20px; object-fit: contain; }
+  .methods button:hover { border-color: var(--black); }
+  .methods button[aria-pressed="true"] { border-color: var(--black); box-shadow: inset 0 0 0 1px var(--black); font-weight: 700; }
+  .toolkit-host { min-height: 60px; }
   .toolkit-host iframe { width: 100%; border: 0; }
+  .secure { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--grey-3); margin-top: 16px; }
 
-  .msg { border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 18px; font-size: .95rem; }
+  .msg { padding: 12px 14px; margin-top: 14px; font-size: .95rem; border-left: 4px solid; }
   .msg[hidden] { display: none; }
-  .msg.ok { background: var(--ok-soft); color: #14532F; border: 1px solid #B7DEC7; }
-  .msg.err { background: var(--err-soft); color: #7F1D14; border: 1px solid #F3C1BB; }
-  .msg.info { background: var(--accent-soft); color: #1C3557; border: 1px solid #C6D4E8; }
+  .msg.ok { background: var(--ok-soft); border-color: var(--ok); }
+  .msg.err { background: var(--err-soft); border-color: var(--err); }
+  .msg.info { background: var(--grey-1); border-color: var(--black); }
   .msg strong { display: block; }
 
   /* Order summary */
-  aside { position: sticky; top: 16px; display: grid; gap: 16px; }
-  .item { display: grid; grid-template-columns: 72px 1fr auto; gap: 14px; align-items: center; }
-  .thumb { width: 72px; height: 72px; border-radius: 10px; background: linear-gradient(135deg, #DCE3EC, #C3CFDD); display: grid; place-items: center; }
-  .item-name { font-weight: 600; }
-  .item-meta { color: var(--muted); font-size: .88rem; }
-  dl.totals { margin: 18px 0 0; display: grid; grid-template-columns: 1fr auto; row-gap: 6px; }
-  dl.totals dt { color: var(--muted); }
+  aside.summary { position: sticky; top: 20px; background: var(--grey-1); padding: 26px; }
+  .summary h2 { font-size: 1.35rem; margin: 0 0 18px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
+  .line { display: grid; grid-template-columns: 96px 1fr; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--grey-2); }
+  .thumb { width: 96px; height: 96px; background: var(--white); display: grid; place-items: center; position: relative; }
+  .thumb .badge { top: -7px; right: -7px; }
+  .line-name { font-weight: 700; margin: 0; }
+  .line-meta { color: #444; font-size: .88rem; margin: 2px 0 0; }
+  .line-price { font-weight: 700; margin: 6px 0 0; }
+  dl.totals { margin: 16px 0 0; display: grid; grid-template-columns: 1fr auto; row-gap: 6px; font-size: .95rem; }
   dl.totals dd { margin: 0; text-align: right; }
-  dl.totals .grand { font-weight: 750; font-size: 1.15rem; color: var(--ink); border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; }
-  .info h3 { font-size: .95rem; margin: 0 0 4px; }
-  .info p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
-  .info p:last-child { margin-bottom: 0; }
-  .edit { float: right; font-size: .85rem; color: var(--accent); }
-  footer { max-width: 1160px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: .82rem; }
+  dl.totals .tax { color: var(--grey-3); font-size: .82rem; }
+  dl.totals .grand { font-weight: 800; font-size: 1.25rem; border-top: 1px solid var(--black); padding-top: 12px; margin-top: 8px; text-transform: uppercase; }
+  .back-cart { display: inline-block; margin-top: 16px; font-weight: 700; font-size: .9rem; }
+  .perks { list-style: none; padding: 16px 0 0; margin: 16px 0 0; border-top: 1px solid var(--grey-2); display: grid; gap: 8px; font-size: .88rem; }
+  .perks li { display: flex; gap: 10px; align-items: center; }
 
-  details.summary-toggle > summary { display: none; }
+  /* Mobile summary bar */
+  details.mobile-summary { display: none; }
 
-  @media (max-width: 860px) {
-    main { grid-template-columns: 1fr; gap: 16px; padding: 12px 16px 40px; }
-    aside { position: static; order: -1; }
-    .stepper { padding: 20px 16px 4px; }
-    .stepper h1 { font-size: 1.3rem; }
-    .top-inner { padding: 12px 16px; }
-    .panel { padding: 18px; }
-    .tabs { flex-direction: column; }
-    details.summary-toggle > summary { display: flex; justify-content: space-between; cursor: pointer; font-weight: 650; list-style: none; }
-    details.summary-toggle[open] > summary { margin-bottom: 14px; }
-    footer { padding: 0 16px 24px; }
+  footer.site { background: var(--black); color: var(--white); padding: 40px 0 24px; font-size: .9rem; }
+  footer .cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+  footer h3 { font-size: .95rem; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 10px; }
+  footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  footer a { text-decoration: none; color: #ccc; }
+  footer a:hover { color: var(--white); text-decoration: underline; }
+  footer .legal { border-top: 1px solid #333; margin-top: 28px; padding-top: 16px; color: #999; font-size: .8rem; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  .store { container-type: inline-size; min-width: 0; }
+  @container (max-width: 980px) {
+    .wrap { padding: 0 16px; }
+    nav.cats { display: none; }
+    .menu-btn { display: inline-grid; place-items: center; }
+    .site .wrap { gap: 14px; height: 58px; }
+    .logo { font-size: 1.35rem; margin-right: auto; }
+    .icons { gap: 14px; }
+    .icon-search, .icon-user { display: none !important; }
+    .page-head { padding: 22px 0 0; }
+    .page-head h1 { font-size: 2rem; }
+    .layout { grid-template-columns: 1fr; gap: 0; padding: 16px 0 48px; }
+    aside.summary { display: none; }
+    details.mobile-summary { display: block; background: var(--grey-1); margin-bottom: 22px; }
+    details.mobile-summary > summary { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; cursor: pointer; font-weight: 700; list-style: none; }
+    details.mobile-summary > summary::-webkit-details-marker { display: none; }
+    details.mobile-summary .inner { padding: 0 16px 16px; }
+    .option > label { padding: 14px; gap: 12px; grid-template-columns: 22px 1fr; }
+    .option-tag { display: none; }
+    .option-body { padding: 0 14px 16px; }
+    .step-head .edit { margin-left: 0; }
+    footer .cols { grid-template-columns: 1fr 1fr; }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .msg:not([hidden]) { animation: in .25s ease-out; }
-    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+
+  /* Technical split view */
+  body.dev-on { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 42vw, 680px); }
+  .dev { display: none; background: #0E0E0E; color: #E6E6E6; font-size: .86rem; }
+  body.dev-on .dev { display: block; position: sticky; top: 0; height: 100vh; overflow: auto; border-left: 4px solid var(--black); }
+  .dev-head { position: sticky; top: 0; background: #0E0E0E; border-bottom: 1px solid #2A2A2A; padding: 14px 20px; display: flex; align-items: center; gap: 12px; z-index: 1; }
+  .dev-head h2 { margin: 0; font-size: 1rem; text-transform: uppercase; letter-spacing: .06em; margin-right: auto; }
+  .dev-head button { background: none; border: 1px solid #555; color: #E6E6E6; padding: 3px 10px; font-size: .8rem; }
+  .dev section { padding: 16px 20px; border-bottom: 1px solid #2A2A2A; }
+  .dev h3 { margin: 0 0 4px; font-size: .9rem; color: #fff; display: flex; gap: 10px; align-items: baseline; }
+  .dev h3 .n { background: #fff; color: #000; font-weight: 800; padding: 0 7px; }
+  .dev .note { margin: 0 0 10px; color: #9A9A9A; }
+  .dev pre { margin: 0; background: #1A1A1A; border: 1px solid #2A2A2A; padding: 12px; overflow: auto; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; max-height: 420px; }
+  .dev .verb { color: #000; background: #8EE3A6; font-weight: 800; padding: 0 6px; margin-right: 8px; }
+  .dev .verb.get { background: #8EC5FF; }
+  .dev .url { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
+  .dev .k { color: #9CDCFE; } .dev .s { color: #CE9178; } .dev .d { color: #B5CEA8; } .dev .b { color: #569CD6; } .dev .c { color: #6A9955; }
+  .dev details summary { cursor: pointer; color: #ccc; margin-top: 10px; }
+  .dev .ev { border-left: 3px solid #8EE3A6; padding-left: 10px; margin-top: 10px; }
+  .dev .ev.err { border-color: #FF8A8A; }
+  .dev .ev time { color: #9A9A9A; margin-right: 8px; }
+  .dev-toggle { position: fixed; right: 16px; bottom: 16px; z-index: 5; background: var(--black); color: var(--white); border: 2px solid var(--white); outline: 1px solid var(--black); padding: 10px 14px; font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; }
+  @media (max-width: 900px) {
+    body.dev-on { display: block; }
+    body.dev-on .dev { position: fixed; inset: 0; height: auto; z-index: 10; border-left: 0; }
   }
 </style>
 <script src="https://sandboxcheckouttoolkit.rapyd.net"></script>
 </head>
 <body>
-<header class="top">
-  <div class="top-inner">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">A</span>Alejo's Store</div>
-    <span class="sandbox">Demo · sandbox de Rapyd, no se cobra dinero real</span>
+<div class="store">
+<div class="announce" data-i18n="announce"></div>
+<header class="site">
+  <div class="wrap">
+    <button class="menu-btn" type="button" data-i18n-label="menu">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <a class="logo condensed" href="#">Alejo's Store</a>
+    <nav class="cats" data-i18n-label="categories">
+      <a href="#" data-i18n="navMen"></a><a href="#" data-i18n="navWomen"></a><a href="#" data-i18n="navKids"></a><a href="#" data-i18n="navRun"></a><a href="#" data-i18n="navSale"></a>
+    </nav>
+    <div class="icons">
+      <a href="#" class="icon-search" data-i18n-label="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></a>
+      <a href="#" class="icon-user" data-i18n-label="account"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a>
+      <a href="#" data-i18n-label="cart"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="badge">1</span></a>
+      <div class="lang" role="group" aria-label="Idioma / Language">
+        <button type="button" data-lang="es" lang="es">ES</button><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="pt" lang="pt">PT</button>
+      </div>
+    </div>
   </div>
 </header>
 
-<section class="stepper" aria-label="Progreso de la compra">
-  <h1>Paso 3 de 3: Pago</h1>
-  <ol class="rail">
-    <li class="done">Datos de contacto</li>
-    <li class="done">Envío</li>
-    <li class="current" aria-current="step">Pago</li>
-  </ol>
-</section>
+<main class="wrap">
+  <div class="page-head">
+    <p class="crumbs"><a href="#" data-i18n="crumbCart"></a> / <span data-i18n="checkout"></span></p>
+    <h1 class="condensed" data-i18n="title"></h1>
+  </div>
 
-<main>
-  <section class="panel" aria-labelledby="pay-title">
-    <h2 id="pay-title">Elige cómo pagar</h2>
-    <p class="hint">Tres formas de integrar el checkout de Rapyd para Colombia. Usa los datos de prueba del sandbox.</p>
+  <div class="layout">
+    <div>
+      <details class="mobile-summary">
+        <summary><span data-i18n="showSummary"></span><span class="num" data-total></span></summary>
+        <div class="inner" data-summary-slot></div>
+      </details>
 
-    <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
-
-    <div class="tabs" role="tablist" aria-label="Opciones de pago">
-      <button role="tab" id="tab-link" aria-controls="panel-link" aria-selected="true">Link de pago</button>
-      <button role="tab" id="tab-one" aria-controls="panel-one" aria-selected="false" tabindex="-1">Toolkit – un botón</button>
-      <button role="tab" id="tab-per" aria-controls="panel-per" aria-selected="false" tabindex="-1">Toolkit – un botón por medio</button>
+      <ol class="steps">
+        <li class="step done">
+          <span class="dot" aria-hidden="true">✓</span>
+          <div class="step-head"><h2 data-i18n="s1"></h2><span class="step-state" data-i18n="completed"></span><a class="edit" href="#" data-i18n="edit"></a></div>
+          <div class="step-body"><p>John Doe · john.doe@example.com · +57 300 000 0000</p></div>
+        </li>
+        <li class="step done">
+          <span class="dot" aria-hidden="true">✓</span>
+          <div class="step-head"><h2 data-i18n="s2"></h2><span class="step-state" data-i18n="completed"></span><a class="edit" href="#" data-i18n="edit"></a></div>
+          <div class="step-body"><p>Calle 99 # 14-49, <span data-i18n="floor"></span> 8, Bogotá D.C., Colombia</p><p data-i18n="deliveryVal"></p></div>
+        </li>
+        <li class="step" aria-current="step">
+          <span class="dot" aria-hidden="true">3</span>
+          <div class="step-head"><h2 data-i18n="s3"></h2><span class="step-current-label" data-i18n="stepOf"></span></div>
+          <div class="step-body">
+            <fieldset class="options">
+              <legend data-i18n="choose"></legend>
+              <div class="option">
+                <label><input type="radio" name="pay" value="link" checked>
+                  <span><span class="option-title" data-i18n="optLink"></span><span class="option-desc" data-i18n="optLinkDesc"></span></span>
+                  <span class="option-tag" data-i18n="tagHosted"></span></label>
+                <div class="option-body" data-for="link">
+                  <a id="hosted-btn" class="btn" href="#" aria-disabled="true"><span data-i18n="linkBtn"></span><span aria-hidden="true">⟶</span></a>
+                </div>
+              </div>
+              <div class="option">
+                <label><input type="radio" name="pay" value="one">
+                  <span><span class="option-title" data-i18n="optOne"></span><span class="option-desc" data-i18n="optOneDesc"></span></span>
+                  <span class="option-tag" data-i18n="tagEmbedded"></span></label>
+                <div class="option-body" data-for="one" hidden></div>
+              </div>
+              <div class="option">
+                <label><input type="radio" name="pay" value="per">
+                  <span><span class="option-title" data-i18n="optPer"></span><span class="option-desc" data-i18n="optPerDesc"></span></span>
+                  <span class="option-tag" data-i18n="tagEmbedded"></span></label>
+                <div class="option-body" data-for="per" hidden>
+                  <div class="methods" id="methods" role="group"></div>
+                </div>
+              </div>
+            </fieldset>
+            <div id="toolkit-wrap" hidden><div id="rapyd-checkout" class="toolkit-host"></div></div>
+            <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
+            <p class="secure"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-i18n="secure"></span></p>
+          </div>
+        </li>
+      </ol>
     </div>
 
-    <div role="tabpanel" id="panel-link" aria-labelledby="tab-link">
-      <p class="hint">Te lleva a la página de pago alojada por Rapyd y vuelve aquí al terminar.</p>
-      <a id="hosted-btn" class="btn" href="#" aria-disabled="true">Pagar con link de Rapyd</a>
-    </div>
-
-    <div role="tabpanel" id="panel-one" aria-labelledby="tab-one" hidden>
-      <p class="hint">Un solo checkout embebido con todos los medios de pago disponibles en Colombia.</p>
-    </div>
-
-    <div role="tabpanel" id="panel-per" aria-labelledby="tab-per" hidden>
-      <p class="hint">Un checkout embebido por medio de pago. Elige uno para cargarlo.</p>
-      <div class="methods" id="methods" role="group" aria-label="Medios de pago"></div>
-    </div>
-
-    <div id="toolkit-wrap" hidden>
-      <div id="rapyd-checkout" class="toolkit-host" data-empty="Cargando el checkout…"></div>
-    </div>
-  </section>
-
-  <aside>
-    <section class="panel">
-      <details class="summary-toggle" id="summary" open>
-        <summary><span>Resumen del pedido</span><span class="num" data-total></span></summary>
-        <h2 class="desktop-only">Resumen del pedido</h2>
-        <div class="item" style="margin-top:14px">
+    <aside class="summary" aria-labelledby="sum-title">
+      <div data-summary>
+        <h2 id="sum-title" data-i18n="summary"></h2>
+        <div class="line">
           <div class="thumb" aria-hidden="true">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#5D6876" stroke-width="1.6" stroke-linecap="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>
+            <svg width="84" height="56" viewBox="0 0 84 56" fill="none"><path d="M6 38c0-6 2-12 6-16l8-8c2-2 5-2 7 0 4 5 10 8 17 8 7 0 13 3 19 7l9 5c5 3 7 6 7 10v3H6z" fill="#000"/><path d="M6 44h72v4c0 2-2 3-4 3H9c-2 0-3-1-3-3z" fill="#fff" stroke="#000" stroke-width="2"/><path d="M30 22l6 10M36 20l7 11M43 21l7 11" stroke="#fff" stroke-width="2.4"/></svg>
+            <span class="badge">1</span>
           </div>
           <div>
-            <div class="item-name" data-product></div>
-            <div class="item-meta">Cantidad: <span class="num" data-qty></span> · Color grafito</div>
+            <p class="line-name" data-i18n="product"></p>
+            <p class="line-meta"><span data-i18n="size"></span> 42 · <span data-i18n="color"></span></p>
+            <p class="line-meta"><span data-i18n="qty"></span>: 1</p>
+            <p class="line-price num" data-price></p>
           </div>
-          <div class="num" data-price></div>
         </div>
         <dl class="totals">
-          <dt>Subtotal</dt><dd class="num" data-subtotal></dd>
-          <dt>Envío a Bogotá</dt><dd class="num" data-shipping></dd>
-          <dt class="grand">Total</dt><dd class="num grand" data-total></dd>
+          <dt data-i18n="subtotal"></dt><dd class="num" data-subtotal></dd>
+          <dt data-i18n="shipping"></dt><dd class="num" data-shipping></dd>
+          <dt class="tax" data-i18n="tax"></dt><dd class="num tax" data-tax></dd>
+          <dt class="grand" data-i18n="total"></dt><dd class="num grand" data-total></dd>
         </dl>
-      </details>
-    </section>
-    <section class="panel info">
-      <h3>Contacto <a class="edit" href="#" aria-disabled="true" onclick="return false">Editar</a></h3>
-      <p>Laura Gómez<br>laura.gomez@ejemplo.co<br>+57 300 123 4567</p>
-      <h3>Dirección de envío <a class="edit" href="#" aria-disabled="true" onclick="return false">Editar</a></h3>
-      <p>Calle 93 # 11-26, Apto 402<br>Chicó, Bogotá D.C.<br>Colombia</p>
-      <h3>Entrega</h3>
-      <p>Estándar, 2 a 3 días hábiles</p>
-    </section>
-  </aside>
+        <a class="back-cart" href="#" data-i18n="editCart"></a>
+        <ul class="perks">
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span data-i18n="perkShip"></span></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg><span data-i18n="perkReturn"></span></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
 </main>
-<footer>Datos de cliente ficticios. Los checkouts del sandbox se regeneran a diario; si uno ya se pagó, recarga la página al día siguiente o vuelve a ejecutar el workflow.</footer>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="cols">
+      <div><h3 data-i18n="fHelp"></h3><ul><li><a href="#" data-i18n="fOrders"></a></li><li><a href="#" data-i18n="fShipping"></a></li><li><a href="#" data-i18n="fReturns"></a></li></ul></div>
+      <div><h3 data-i18n="fShop"></h3><ul><li><a href="#" data-i18n="navMen"></a></li><li><a href="#" data-i18n="navWomen"></a></li><li><a href="#" data-i18n="navRun"></a></li></ul></div>
+      <div><h3 data-i18n="fCompany"></h3><ul><li><a href="#" data-i18n="fAbout"></a></li><li><a href="#" data-i18n="fContact"></a></li></ul></div>
+      <div><h3 data-i18n="fPay"></h3><p style="margin:0;color:#ccc" data-i18n="fPayText"></p></div>
+    </div>
+    <div class="legal"><span>© 2026 Alejo's Store</span><span data-i18n="footer"></span></div>
+  </div>
+</footer>
+</div>
+
+<aside class="dev" id="dev" aria-labelledby="dev-title">
+  <div class="dev-head"><h2 id="dev-title" data-i18n="devTitle"></h2><button type="button" id="dev-clear" data-i18n="devClear"></button><button type="button" id="dev-close" data-i18n="devClose"></button></div>
+  <div id="dev-body"></div>
+  <section>
+    <h3 data-i18n="devEvents"></h3>
+    <p class="note" data-i18n="devEventsNote"></p>
+    <div id="dev-events"></div>
+  </section>
+</aside>
+<button type="button" class="dev-toggle" id="dev-toggle" aria-controls="dev" aria-expanded="false">&lt;/&gt; <span data-i18n="devTitle"></span></button>
 
 <script>
 (() => {
-  const DEFAULT_ORDER = { product: 'Audífonos inalámbricos Aura', qty: 1, price: 189900, shipping: 12000 };
-  const cop = (n) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n);
-  const $ = (s, el = document) => el.querySelector(s);
+  const ORDER = { qty: 1, price: 389900, shipping: 12000 };
+  const T = {
+    es: { locale: 'es-CO', html: 'es-CO',
+      devTitle: 'Vista técnica', devClose: 'Ocultar', devClear: 'Limpiar eventos', devEvents: 'Eventos del Toolkit (en vivo)', devEventsNote: 'Lo que el Toolkit emite en window mientras pagas.', devNoEvents: 'Aún no hay eventos.', devServer: 'Tu servidor → Rapyd', devServerNote: 'Lo ejecuta GitHub Actions a diario. Las llaves viven solo en el servidor; el navegador nunca las ve.', devResp: 'Respuesta de Rapyd', devBrowser: 'Navegador', devBrowserLink: 'El botón solo redirige a redirect_url. Al terminar, Rapyd vuelve a complete_payment_url o error_payment_url.', devBrowserTk: 'El Toolkit pinta el checkout en un iframe dentro de #rapyd-checkout. Solo necesita el id del checkout.', devSig: 'Cómo se firma la petición', devMethods: 'Medios disponibles en Colombia', devPick: 'Elige un medio de pago a la izquierda para ver su checkout.', devFilterNote: 'Cada botón usa su propio checkout, filtrado por categoría.',
+      announce: 'Demo de pagos con Rapyd (sandbox): no se cobra dinero real', menu: 'Menú', categories: 'Categorías', search: 'Buscar', account: 'Mi cuenta', cart: 'Carrito',
+      navMen: 'Hombre', navWomen: 'Mujer', navKids: 'Niños', navRun: 'Running', navSale: 'Ofertas',
+      crumbCart: 'Carrito', checkout: 'Pago', title: 'Finaliza tu pedido', showSummary: 'Ver resumen del pedido',
+      s1: 'Tus datos', s2: 'Entrega', s3: 'Pago', completed: 'Completado', edit: 'Editar', stepOf: 'Paso 3 de 3: Pago', floor: 'Piso',
+      deliveryVal: 'Envío estándar: 2 a 3 días hábiles', choose: 'Elige cómo pagar',
+      optLink: 'Link de pago', optLinkDesc: 'Paga en la página segura de Rapyd y vuelve a la tienda al terminar.', tagHosted: 'Página de Rapyd',
+      optOne: 'Toolkit – un botón', optOneDesc: 'Todos los medios de Colombia en un solo checkout, aquí mismo.', tagEmbedded: 'Embebido',
+      optPer: 'Toolkit – un botón por medio', optPerDesc: 'Elige tarjeta, PSE, Nequi, efectivo o transferencia y paga aquí mismo.',
+      linkBtn: 'Pagar con link de Rapyd', methods: 'Medios de pago',
+      secure: 'Pago procesado por Rapyd. La tienda nunca ve los datos de tu tarjeta.',
+      summary: 'Tu pedido', product: 'Tenis de running Aero 3', size: 'Talla', color: 'Negro/Blanco', qty: 'Cantidad',
+      subtotal: 'Subtotal', shipping: 'Envío', tax: 'Incluye IVA 19 %', total: 'Total', editCart: 'Editar el carrito',
+      perkShip: 'Envío a todo Colombia', perkReturn: 'Cambios y devoluciones en 30 días',
+      fHelp: 'Ayuda', fOrders: 'Estado del pedido', fShipping: 'Envíos', fReturns: 'Devoluciones', fShop: 'Tienda', fCompany: 'Empresa', fAbout: 'Quiénes somos', fContact: 'Contacto',
+      fPay: 'Pagos', fPayText: 'Tarjetas, PSE, Nequi, efectivo y transferencia con Rapyd.',
+      footer: 'Tienda de demostración. Datos de cliente ficticios. Los checkouts se regeneran a diario.',
+      payBtn: 'Pagar ahora',
+      okTitle: '¡Pago aprobado! Gracias por tu compra.', pendTitle: 'Pago creado, pendiente de completar.',
+      failTitle: 'El pago no se completó.', failDefault: 'Rapyd rechazó el pago. Prueba con otro medio o con otra tarjeta de prueba.',
+      pendingTitle: 'Pago pendiente.', pendingBody: 'Completa el pago con las instrucciones mostradas.',
+      expTitle: 'El pago expiró.', expBody: 'Elige de nuevo un medio de pago para intentarlo otra vez.', status: 'Estado', code: 'Código',
+      retOk: '¡Pago recibido desde el link de Rapyd!', retOkBody: 'Volviste desde la página de pago de Rapyd.',
+      retErr: 'El pago con el link de Rapyd no se completó.', retErrBody: 'Intenta de nuevo o elige otra opción.',
+      retCancel: 'Cancelaste el pago en la página de Rapyd.', retCancelBody: 'Puedes elegir otra opción.',
+      noCfg: 'Aún no hay checkouts generados.', noCfgBody: 'Ejecuta el workflow de GitHub Actions para crearlos con las llaves del sandbox.',
+      noTk: 'No se pudo cargar el Checkout Toolkit de Rapyd.', noTkBody: 'Revisa tu conexión y recarga la página.' },
+    en: { locale: 'en-US', html: 'en',
+      devTitle: 'Technical view', devClose: 'Hide', devClear: 'Clear events', devEvents: 'Toolkit events (live)', devEventsNote: 'What the Toolkit emits on window while you pay.', devNoEvents: 'No events yet.', devServer: 'Your server → Rapyd', devServerNote: 'Run daily by GitHub Actions. Keys live only on the server; the browser never sees them.', devResp: 'Rapyd response', devBrowser: 'Browser', devBrowserLink: 'The button just redirects to redirect_url. When done, Rapyd returns to complete_payment_url or error_payment_url.', devBrowserTk: 'The Toolkit renders the checkout in an iframe inside #rapyd-checkout. It only needs the checkout id.', devSig: 'How the request is signed', devMethods: 'Methods available in Colombia', devPick: 'Pick a payment method on the left to see its checkout.', devFilterNote: 'Each button uses its own checkout, filtered by category.',
+      announce: 'Rapyd payments demo (sandbox): no real money is charged', menu: 'Menu', categories: 'Categories', search: 'Search', account: 'My account', cart: 'Cart',
+      navMen: 'Men', navWomen: 'Women', navKids: 'Kids', navRun: 'Running', navSale: 'Sale',
+      crumbCart: 'Cart', checkout: 'Checkout', title: 'Complete your order', showSummary: 'Show order summary',
+      s1: 'Your details', s2: 'Delivery', s3: 'Payment', completed: 'Completed', edit: 'Edit', stepOf: 'Step 3 of 3: Payment', floor: 'Floor',
+      deliveryVal: 'Standard shipping: 2 to 3 business days', choose: 'Choose how to pay',
+      optLink: 'Payment link', optLinkDesc: 'Pay on the secure Rapyd page and come back to the store when done.', tagHosted: 'Rapyd page',
+      optOne: 'Toolkit – one button', optOneDesc: 'Every method available in Colombia in one checkout, right here.', tagEmbedded: 'Embedded',
+      optPer: 'Toolkit – one button per method', optPerDesc: 'Pick card, PSE, Nequi, cash or bank transfer and pay right here.',
+      linkBtn: 'Pay with Rapyd link', methods: 'Payment methods',
+      secure: 'Payment processed by Rapyd. The store never sees your card details.',
+      summary: 'Your order', product: 'Aero 3 running shoes', size: 'Size', color: 'Black/White', qty: 'Quantity',
+      subtotal: 'Subtotal', shipping: 'Shipping', tax: 'Includes 19% VAT', total: 'Total', editCart: 'Edit cart',
+      perkShip: 'Shipping across Colombia', perkReturn: 'Exchanges and returns within 30 days',
+      fHelp: 'Help', fOrders: 'Order status', fShipping: 'Shipping', fReturns: 'Returns', fShop: 'Shop', fCompany: 'Company', fAbout: 'About us', fContact: 'Contact',
+      fPay: 'Payments', fPayText: 'Cards, PSE, Nequi, cash and bank transfer with Rapyd.',
+      footer: 'Demo store. Fictional customer data. Checkouts are regenerated daily.',
+      payBtn: 'Pay now',
+      okTitle: 'Payment approved! Thanks for your order.', pendTitle: 'Payment created, waiting to be completed.',
+      failTitle: 'The payment did not go through.', failDefault: 'Rapyd declined the payment. Try another method or another test card.',
+      pendingTitle: 'Payment pending.', pendingBody: 'Complete the payment with the instructions shown.',
+      expTitle: 'The payment expired.', expBody: 'Choose a payment method again to retry.', status: 'Status', code: 'Code',
+      retOk: 'Payment received from the Rapyd link!', retOkBody: 'You came back from the Rapyd payment page.',
+      retErr: 'The Rapyd link payment did not go through.', retErrBody: 'Try again or choose another option.',
+      retCancel: 'You cancelled the payment on the Rapyd page.', retCancelBody: 'You can choose another option.',
+      noCfg: 'No checkouts generated yet.', noCfgBody: 'Run the GitHub Actions workflow to create them with the sandbox keys.',
+      noTk: 'Rapyd Checkout Toolkit failed to load.', noTkBody: 'Check your connection and reload the page.' },
+    pt: { locale: 'pt-BR', html: 'pt-BR',
+      devTitle: 'Visão técnica', devClose: 'Ocultar', devClear: 'Limpar eventos', devEvents: 'Eventos do Toolkit (ao vivo)', devEventsNote: 'O que o Toolkit emite em window enquanto você paga.', devNoEvents: 'Ainda não há eventos.', devServer: 'Seu servidor → Rapyd', devServerNote: 'Executado diariamente pelo GitHub Actions. As chaves ficam só no servidor; o navegador nunca as vê.', devResp: 'Resposta da Rapyd', devBrowser: 'Navegador', devBrowserLink: 'O botão apenas redireciona para redirect_url. Ao terminar, a Rapyd volta para complete_payment_url ou error_payment_url.', devBrowserTk: 'O Toolkit desenha o checkout em um iframe dentro de #rapyd-checkout. Só precisa do id do checkout.', devSig: 'Como a requisição é assinada', devMethods: 'Meios disponíveis na Colômbia', devPick: 'Escolha um meio de pagamento à esquerda para ver seu checkout.', devFilterNote: 'Cada botão usa seu próprio checkout, filtrado por categoria.',
+      announce: 'Demo de pagamentos com Rapyd (sandbox): nenhum valor real é cobrado', menu: 'Menu', categories: 'Categorias', search: 'Buscar', account: 'Minha conta', cart: 'Carrinho',
+      navMen: 'Masculino', navWomen: 'Feminino', navKids: 'Infantil', navRun: 'Corrida', navSale: 'Ofertas',
+      crumbCart: 'Carrinho', checkout: 'Pagamento', title: 'Finalize seu pedido', showSummary: 'Ver resumo do pedido',
+      s1: 'Seus dados', s2: 'Entrega', s3: 'Pagamento', completed: 'Concluído', edit: 'Editar', stepOf: 'Etapa 3 de 3: Pagamento', floor: 'Andar',
+      deliveryVal: 'Frete padrão: 2 a 3 dias úteis', choose: 'Escolha como pagar',
+      optLink: 'Link de pagamento', optLinkDesc: 'Pague na página segura da Rapyd e volte à loja ao terminar.', tagHosted: 'Página da Rapyd',
+      optOne: 'Toolkit – um botão', optOneDesc: 'Todos os meios da Colômbia em um único checkout, aqui mesmo.', tagEmbedded: 'Incorporado',
+      optPer: 'Toolkit – um botão por meio', optPerDesc: 'Escolha cartão, PSE, Nequi, dinheiro ou transferência e pague aqui mesmo.',
+      linkBtn: 'Pagar com link da Rapyd', methods: 'Meios de pagamento',
+      secure: 'Pagamento processado pela Rapyd. A loja nunca vê os dados do seu cartão.',
+      summary: 'Seu pedido', product: 'Tênis de corrida Aero 3', size: 'Tamanho', color: 'Preto/Branco', qty: 'Quantidade',
+      subtotal: 'Subtotal', shipping: 'Frete', tax: 'Inclui IVA de 19 %', total: 'Total', editCart: 'Editar carrinho',
+      perkShip: 'Entrega em toda a Colômbia', perkReturn: 'Trocas e devoluções em 30 dias',
+      fHelp: 'Ajuda', fOrders: 'Status do pedido', fShipping: 'Entregas', fReturns: 'Devoluções', fShop: 'Loja', fCompany: 'Empresa', fAbout: 'Quem somos', fContact: 'Contato',
+      fPay: 'Pagamentos', fPayText: 'Cartões, PSE, Nequi, dinheiro e transferência com a Rapyd.',
+      footer: 'Loja de demonstração. Dados de cliente fictícios. Os checkouts são gerados novamente todos os dias.',
+      payBtn: 'Pagar agora',
+      okTitle: 'Pagamento aprovado! Obrigado pela compra.', pendTitle: 'Pagamento criado, aguardando conclusão.',
+      failTitle: 'O pagamento não foi concluído.', failDefault: 'A Rapyd recusou o pagamento. Tente outro meio ou outro cartão de teste.',
+      pendingTitle: 'Pagamento pendente.', pendingBody: 'Conclua o pagamento com as instruções exibidas.',
+      expTitle: 'O pagamento expirou.', expBody: 'Escolha novamente um meio de pagamento para tentar outra vez.', status: 'Status', code: 'Código',
+      retOk: 'Pagamento recebido pelo link da Rapyd!', retOkBody: 'Você voltou da página de pagamento da Rapyd.',
+      retErr: 'O pagamento pelo link da Rapyd não foi concluído.', retErrBody: 'Tente novamente ou escolha outra opção.',
+      retCancel: 'Você cancelou o pagamento na página da Rapyd.', retCancelBody: 'Você pode escolher outra opção.',
+      noCfg: 'Ainda não há checkouts gerados.', noCfgBody: 'Execute o workflow do GitHub Actions para criá-los com as chaves do sandbox.',
+      noTk: 'Não foi possível carregar o Checkout Toolkit da Rapyd.', noTkBody: 'Verifique sua conexão e recarregue a página.' },
+  };
+  const $ = (s) => document.querySelector(s);
   const msgEl = $('#msg');
+  const params = new URLSearchParams(location.search);
+  const stored = (() => { try { return localStorage.getItem('lang'); } catch { return null; } })();
+  let lang = T[params.get('lang')] ? params.get('lang') : (T[stored] ? stored : 'es');
   let cfg = null;
+  let active = null; // mounted toolkit checkout: 'all' | method key | null
+  let lastMsg = null;
+  const t = (k) => T[lang][k];
+  const money = (n) => new Intl.NumberFormat(t('locale'), { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n);
 
-  function show(kind, title, detail = '') {
+  // Mobile summary reuses the desktop summary markup.
+  $('[data-summary-slot]').append($('[data-summary]').cloneNode(true));
+  $('[data-summary-slot] h2').remove();
+
+  function show(kind, titleKey, body) {
+    lastMsg = { kind, titleKey, body };
     msgEl.className = 'msg ' + kind;
-    msgEl.innerHTML = '';
-    const t = document.createElement('strong'); t.textContent = title; msgEl.append(t);
-    if (detail) msgEl.append(document.createTextNode(detail));
+    const s = document.createElement('strong'); s.textContent = t(titleKey);
+    msgEl.replaceChildren(s, document.createTextNode(body ? body() : ''));
     msgEl.hidden = false;
   }
+  const hideMsg = () => { msgEl.hidden = true; lastMsg = null; };
 
-  function renderOrder(o) {
-    const sub = o.qty * o.price;
-    document.querySelectorAll('[data-product]').forEach((e) => e.textContent = o.product);
-    document.querySelectorAll('[data-qty]').forEach((e) => e.textContent = o.qty);
-    document.querySelectorAll('[data-price]').forEach((e) => e.textContent = cop(o.price));
-    document.querySelectorAll('[data-subtotal]').forEach((e) => e.textContent = cop(sub));
-    document.querySelectorAll('[data-shipping]').forEach((e) => e.textContent = cop(o.shipping));
-    document.querySelectorAll('[data-total]').forEach((e) => e.textContent = cop(sub + o.shipping));
+  // ---- Technical view
+  let devView = { mode: 'link', key: null };
+  const events = [];
+  const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const hlJson = (o) => esc(JSON.stringify(o, null, 2)).replace(
+    /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?)/g,
+    (m, str, colon, lit, num) => str ? `<span class="${colon ? 'k' : 's'}">${str}</span>${colon || ''}` : lit ? `<span class="b">${lit}</span>` : `<span class="d">${num}</span>`);
+  const hlCode = (code) => esc(code).split('\n').map((ln) => /^\s*\/\//.test(ln)
+    ? `<span class="c">${ln}</span>` : ln.replace(/"[^"]*"/g, (q) => `<span class="s">${q}</span>`)).join('\n');
+  const SIG = `signature = BASE64( HEX( HMAC_SHA256(
+  secret_key,
+  http_method + url_path + salt + timestamp
+    + access_key + secret_key + body_json_sin_espacios
+)))`;
+  function traceHtml(tr, n) {
+    if (!tr) return '';
+    const v = tr.request.method;
+    return `<section><h3><span class="n">${n}</span>${esc(t('devServer'))}</h3><p class="note">${esc(t('devServerNote'))}</p>
+      <p><span class="verb ${v === 'GET' ? 'get' : ''}">${v}</span><span class="url">${esc(tr.request.url)}</span></p>
+      <pre>${hlJson(tr.request.headers)}</pre>${tr.request.body ? `<pre style="margin-top:8px">${hlJson(tr.request.body)}</pre>` : ''}
+      <details><summary>${esc(t('devSig'))}</summary><pre style="margin-top:8px">${esc(SIG)}</pre></details></section>
+      <section><h3><span class="n">${n + 1}</span>${esc(t('devResp'))} · HTTP ${tr.response.status}</h3><pre>${hlJson(tr.response.body)}</pre></section>`;
   }
-
-  // ---- Toolkit: one instance at a time; the host div is replaced so the old iframe goes away.
-  function mountToolkit(id) {
-    if (!cfg) return;
-    if (typeof RapydCheckoutToolkit !== 'function') {
-      show('err', 'No se pudo cargar el Checkout Toolkit de Rapyd.', ' Revisa tu conexión y recarga la página.');
+  function renderDev() {
+    const box = $('#dev-body');
+    const L = cfg && cfg.langs[lang];
+    if (!L) { box.innerHTML = ''; return; }
+    if (devView.mode === 'link') {
+      box.innerHTML = traceHtml(L.hosted.trace, 1) + `<section><h3><span class="n">3</span>${esc(t('devBrowser'))}</h3><p class="note">${esc(t('devBrowserLink'))}</p>
+        <pre>${hlCode(`// "${t('linkBtn')}"\n<a href="${L.hosted.url}">${t('linkBtn')}</a>\n\n// ${t('retOk')}\n// → ${L.hosted.trace?.request.body?.complete_payment_url || ''}`)}</pre></section>`;
       return;
     }
-    const wrap = $('#toolkit-wrap');
-    const old = $('#rapyd-checkout');
-    const host = document.createElement('div');
-    host.id = 'rapyd-checkout';
-    host.className = 'toolkit-host';
-    host.dataset.empty = 'Cargando el checkout…';
-    old.replaceWith(host);
-    wrap.hidden = false;
-    msgEl.hidden = true;
-    const checkout = new RapydCheckoutToolkit({
-      id,
-      pay_button_text: ('Pagar ' + cop(cfg.amount)).slice(0, 16), // Rapyd max 16 chars
-      pay_button_color: '#2B4C7E',
-      close_on_complete: true,
-    });
-    checkout.displayCheckout();
-  }
+    const m = devView.mode === 'one' ? L.all : L.methods.find((x) => x.key === devView.key);
+    if (!m) {
+      box.innerHTML = cfg.methods_trace ? traceHtml(cfg.methods_trace, 1).replace(esc(t('devServer')), esc(t('devMethods'))) : '';
+      box.insertAdjacentHTML('beforeend', `<section><p class="note">${esc(t('devFilterNote'))}</p><p>${esc(t('devPick'))}</p></section>`);
+      return;
+    }
+    box.innerHTML = traceHtml(m.trace, 1) + `<section><h3><span class="n">3</span>${esc(t('devBrowser'))}</h3><p class="note">${esc(t('devBrowserTk'))}</p>
+      <pre>${hlCode(`<script src="https://sandboxcheckouttoolkit.rapyd.net"><\/script>
+<div id="rapyd-checkout"></div>
 
+<script>
+  const checkout = new RapydCheckoutToolkit({
+    id: "${m.id}",
+    pay_button_text: "${t('payBtn')}",
+    pay_button_color: "#000000",
+    close_on_complete: true,
+  });
+  checkout.displayCheckout();
+
+  window.addEventListener("onCheckoutPaymentSuccess", (e) => showOk(e.detail));
+  window.addEventListener("onCheckoutPaymentFailure", (e) => showError(e.detail.error));
+  window.addEventListener("onCheckoutPaymentPending", (e) => showPending(e.detail));
+<\/script>`)}</pre></section>`;
+  }
+  function logEvent(name, detail, isErr) {
+    events.unshift({ at: new Date().toLocaleTimeString(t('locale')), name, detail, isErr });
+    renderEvents();
+  }
+  function renderEvents() {
+    $('#dev-events').innerHTML = events.length ? events.map((e) =>
+      `<div class="ev ${e.isErr ? 'err' : ''}"><p style="margin:0 0 6px"><time>${esc(e.at)}</time><strong>${esc(e.name)}</strong></p>${e.detail !== undefined ? `<pre>${hlJson(e.detail)}</pre>` : ''}</div>`).join('')
+      : `<p class="note">${esc(t('devNoEvents'))}</p>`;
+  }
+  function setDev(on) {
+    document.body.classList.toggle('dev-on', on);
+    $('#dev-toggle').hidden = on;
+    $('#dev-toggle').setAttribute('aria-expanded', String(on));
+  }
+  $('#dev-toggle').addEventListener('click', () => setDev(true));
+  $('#dev-close').addEventListener('click', () => setDev(false));
+  $('#dev-clear').addEventListener('click', () => { events.length = 0; renderEvents(); });
+  ['onCheckoutPaymentSuccess', 'onCheckoutPaymentFailure', 'onCheckoutPaymentPending', 'onCheckoutPaymentExpired', 'onLoading']
+    .forEach((n) => window.addEventListener(n, (e) => logEvent(n, e.detail, /Failure|Expired/.test(n))));
+
+  // ---- Toolkit: one instance at a time; the host div is replaced so the previous iframe is removed.
+  function freshHost() {
+    const host = document.createElement('div');
+    host.id = 'rapyd-checkout'; host.className = 'toolkit-host';
+    $('#rapyd-checkout').replaceWith(host);
+    return host;
+  }
+  function mountToolkit(key, slot) {
+    active = key;
+    const L = cfg && cfg.langs[lang];
+    if (!L) return;
+    const id = key === 'all' ? L.all.id : (L.methods.find((m) => m.key === key) || {}).id;
+    if (!id) return;
+    if (typeof RapydCheckoutToolkit !== 'function') { show('err', 'noTk', () => ' ' + t('noTkBody')); return; }
+    freshHost();
+    const wrap = $('#toolkit-wrap');
+    (slot || document.querySelector(`.option-body[data-for="${key === 'all' ? 'one' : 'per'}"]`)).append(wrap);
+    wrap.hidden = false;
+    hideMsg();
+    new RapydCheckoutToolkit({ id, pay_button_text: t('payBtn'), pay_button_color: '#000000', close_on_complete: true }).displayCheckout();
+    logEvent('displayCheckout()', { id });
+  }
   function unmountToolkit() {
-    const old = $('#rapyd-checkout');
-    const host = old.cloneNode(false);
-    old.replaceWith(host);
+    active = null;
+    freshHost();
     $('#toolkit-wrap').hidden = true;
   }
 
   window.addEventListener('onCheckoutPaymentSuccess', (e) => {
     const p = e.detail || {};
     const pending = p.status && p.status !== 'CLO';
-    show(pending ? 'info' : 'ok',
-      pending ? 'Pago creado, pendiente de completar.' : '¡Pago aprobado! Gracias por tu compra.',
-      ` Estado: ${p.status || 'desconocido'} · ID: ${p.id || 'n/d'}` + (p.textual_codes?.code ? ` · Código: ${p.textual_codes.code}` : ''));
+    show(pending ? 'info' : 'ok', pending ? 'pendTitle' : 'okTitle',
+      () => ` ${t('status')}: ${p.status || '?'} · ID: ${p.id || '?'}` + (p.textual_codes?.code ? ` · ${t('code')}: ${p.textual_codes.code}` : ''));
   });
-  window.addEventListener('onCheckoutPaymentFailure', (e) => {
-    show('err', 'El pago no se completó.', ' ' + (e.detail?.error || 'Rapyd rechazó el pago. Prueba con otro medio o con otra tarjeta de prueba.'));
-  });
-  window.addEventListener('onCheckoutPaymentPending', (e) => {
-    show('info', 'Pago pendiente.', ` Completa el pago con las instrucciones mostradas. ID: ${e.detail?.id || 'n/d'}`);
-  });
-  window.addEventListener('onCheckoutPaymentExpired', () => {
-    show('err', 'El pago expiró.', ' Elige de nuevo un medio de pago para intentarlo otra vez.');
-  });
+  window.addEventListener('onCheckoutPaymentFailure', (e) => show('err', 'failTitle', () => ' ' + (e.detail?.error || t('failDefault'))));
+  window.addEventListener('onCheckoutPaymentPending', (e) => show('info', 'pendingTitle', () => ` ${t('pendingBody')} ID: ${e.detail?.id || '?'}`));
+  window.addEventListener('onCheckoutPaymentExpired', () => show('err', 'expTitle', () => ' ' + t('expBody')));
 
-  // ---- Tabs
-  const tabs = [...document.querySelectorAll('[role="tab"]')];
-  function selectTab(tab) {
-    tabs.forEach((t) => {
-      const on = t === tab;
-      t.setAttribute('aria-selected', on);
-      t.tabIndex = on ? 0 : -1;
-      $('#' + t.getAttribute('aria-controls')).hidden = !on;
-    });
-    document.querySelectorAll('#methods button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    if (tab.id === 'tab-one' && cfg) mountToolkit(cfg.all.id);
-    else unmountToolkit();
-  }
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => selectTab(t));
-    t.addEventListener('keydown', (e) => {
-      const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-      if (!d) return;
-      e.preventDefault();
-      const next = tabs[(i + d + tabs.length) % tabs.length];
-      next.focus(); selectTab(next);
-    });
-  });
-
-  // ---- Return from the hosted page
-  const estado = new URLSearchParams(location.search).get('estado');
-  if (estado === 'exito') show('ok', '¡Pago recibido desde el link de Rapyd!', ' Volviste desde la página de pago alojada.');
-  else if (estado === 'error') show('err', 'El pago con el link de Rapyd no se completó.', ' Intenta de nuevo o elige otra opción.');
-  else if (estado === 'cancelado') show('info', 'Cancelaste el pago en la página de Rapyd.', ' Puedes elegir otra opción.');
-
-  if (window.matchMedia('(max-width: 860px)').matches) $('#summary').open = false;
-  document.querySelectorAll('.desktop-only').forEach((e) => e.hidden = window.matchMedia('(max-width: 860px)').matches);
-  renderOrder(DEFAULT_ORDER);
-
-  // ---- Config
-  fetch('config.json', { cache: 'no-store' })
-    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then((c) => {
-      cfg = c;
-      if (c.order) renderOrder(c.order);
-      const a = $('#hosted-btn');
-      a.href = c.hosted.url;
-      a.removeAttribute('aria-disabled');
-      const box = $('#methods');
-      c.methods.forEach((m) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('aria-pressed', 'false');
-        if (m.image) { const img = document.createElement('img'); img.src = m.image; img.alt = ''; img.loading = 'lazy'; b.append(img); }
-        b.append(document.createTextNode(m.label + ' '));
-        b.title = m.examples || '';
-        b.addEventListener('click', () => {
-          box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-          mountToolkit(m.id);
-        });
-        box.append(b);
+  function renderMethods() {
+    const box = $('#methods');
+    box.setAttribute('aria-label', t('methods'));
+    const L = cfg && cfg.langs[lang];
+    if (!L) return;
+    box.replaceChildren(...L.methods.map((m) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.title = m.examples || '';
+      b.setAttribute('aria-pressed', String(active === m.key));
+      if (m.image) { const img = document.createElement('img'); img.src = m.image; img.alt = ''; b.append(img); }
+      b.append(document.createTextNode(m.label));
+      b.addEventListener('click', () => {
+        box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        devView = { mode: 'per', key: m.key }; renderDev();
+        mountToolkit(m.key);
       });
-    })
-    .catch(() => {
-      show('err', 'Aún no hay checkouts generados.', ' Ejecuta el workflow de GitHub Actions para crearlos con las llaves del sandbox.');
-    });
+      return b;
+    }));
+    const a = $('#hosted-btn');
+    a.href = L.hosted.url;
+    a.removeAttribute('aria-disabled');
+  }
+
+  function applyLang(next) {
+    lang = next;
+    try { localStorage.setItem('lang', lang); } catch {}
+    document.documentElement.lang = t('html');
+    document.title = `Alejo's Store · ${t('checkout')}`;
+    document.querySelectorAll('[data-i18n]').forEach((el) => el.textContent = t(el.dataset.i18n));
+    document.querySelectorAll('[data-i18n-label]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nLabel)));
+    document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    const sub = ORDER.qty * ORDER.price, total = sub + ORDER.shipping;
+    const set = (sel, v) => document.querySelectorAll(sel).forEach((e) => e.textContent = money(v));
+    set('[data-price]', ORDER.price); set('[data-subtotal]', sub); set('[data-shipping]', ORDER.shipping);
+    set('[data-tax]', Math.round(total * 19 / 119)); set('[data-total]', total);
+    if (lastMsg) show(lastMsg.kind, lastMsg.titleKey, lastMsg.body);
+    renderMethods();
+    renderDev(); renderEvents();
+    if (active) mountToolkit(active); // reload the open checkout in the new language
+  }
+  document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => applyLang(b.dataset.lang)));
+
+  // ---- Payment option radios
+  document.querySelectorAll('input[name="pay"]').forEach((r) => r.addEventListener('change', () => {
+    document.querySelectorAll('.option-body').forEach((b) => b.hidden = b.dataset.for !== r.value);
+    document.querySelectorAll('#methods button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    devView = { mode: r.value, key: null }; renderDev();
+    if (r.value === 'one') mountToolkit('all'); else unmountToolkit();
+  }));
+
+  setDev(window.matchMedia('(min-width: 1100px)').matches);
+  applyLang(lang);
+
+  const estado = params.get('estado');
+  if (estado === 'exito') show('ok', 'retOk', () => ' ' + t('retOkBody'));
+  else if (estado === 'error') show('err', 'retErr', () => ' ' + t('retErrBody'));
+  else if (estado === 'cancelado') show('info', 'retCancel', () => ' ' + t('retCancelBody'));
+
+  fetch('config.json', { cache: 'no-store' })
+    .then((r) => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+    .then((c) => { if (!c.langs) throw new Error('old config'); cfg = c; renderMethods(); renderDev(); if (active) mountToolkit(active); })
+    .catch(() => show('err', 'noCfg', () => ' ' + t('noCfgBody')));
 })();
 </script>
 </body>

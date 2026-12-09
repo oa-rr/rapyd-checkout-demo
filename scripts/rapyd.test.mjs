@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sign } from './rapyd.mjs';
+import { sign, traceOf } from './rapyd.mjs';
 
 test('sign() matches the Python reference from Rapyd docs', () => {
   // Vector computed with the docs' Python utilities.py algorithm (urlsafe_b64encode of the hex digest).
@@ -10,4 +10,16 @@ test('sign() matches the Python reference from Rapyd docs', () => {
     body: '{"amount":201900,"country":"CO","description":"Audífonos"}',
   });
   assert.equal(got, 'ZWQzMzA5MGNjMTA4ZDkxYzlhYzA4MzI3MGI5NzYzNThiYzNjNWI5MDYyOTMxYTBhOWE5MGEyMWE0NzYxYmM1YQ==');
+});
+
+test('traceOf() never exposes the access key or the signature', () => {
+  const tr = traceOf({
+    method: 'post', path: '/v1/checkout', payload: { amount: 1 }, status: 200,
+    headers: { access_key: 'rak_SECRETISH123', signature: 'SIG123', salt: 's', timestamp: '1' },
+    json: { status: { status: 'SUCCESS' }, data: { id: 'checkout_1', redirect_url: 'u', merchant_website: 'x' } },
+  });
+  const text = JSON.stringify(tr);
+  assert.ok(!text.includes('SECRETISH123') && !text.includes('SIG123'));
+  assert.equal(tr.request.headers.access_key, 'rak_••••');
+  assert.deepEqual(tr.response.body.data, { id: 'checkout_1', redirect_url: 'u' });
 });

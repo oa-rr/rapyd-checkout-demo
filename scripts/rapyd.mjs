@@ -10,23 +10,41 @@ export function sign({ method, path, salt, timestamp, accessKey, secretKey, body
   return Buffer.from(hex, 'utf8').toString('base64');
 }
 
-export async function rapyd(method, path, payload, { accessKey, secretKey }) {
+// Fields of a response worth showing in the demo's technical panel.
+const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'currency', 'country', 'language',
+  'merchant_reference_id', 'payment_method_type_categories', 'payment_method_types_include', 'complete_payment_url', 'error_payment_url'];
+
+// Masks credentials for display: only the first 4 chars of the access key; the signature is never shown.
+export function traceOf({ method, path, headers, payload, status, json }) {
+  const data = json?.data;
+  return {
+    request: {
+      method: method.toUpperCase(), url: BASE_URL + path,
+      headers: { ...headers, access_key: headers.access_key.slice(0, 4) + '••••', signature: '•••• (HMAC-SHA256)' },
+      body: payload || null,
+    },
+    response: {
+      status,
+      body: { status: json?.status, data: Array.isArray(data) ? `[${data.length} items]` : Object.fromEntries(SHOWN.filter((k) => data?.[k] !== undefined).map((k) => [k, data[k]])) },
+    },
+  };
+}
+
+export async function rapyd(method, path, payload, { accessKey, secretKey, onTrace }) {
   const body = payload ? JSON.stringify(payload) : '';
   const salt = crypto.randomBytes(8).toString('hex');
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const res = await fetch(BASE_URL + path, {
-    method: method.toUpperCase(),
-    headers: {
-      'content-type': 'application/json',
-      access_key: accessKey,
-      salt,
-      timestamp,
-      idempotency: timestamp + salt,
-      signature: sign({ method, path, salt, timestamp, accessKey, secretKey, body }),
-    },
-    body: body || undefined,
-  });
+  const headers = {
+    'content-type': 'application/json',
+    access_key: accessKey,
+    salt,
+    timestamp,
+    idempotency: timestamp + salt,
+    signature: sign({ method, path, salt, timestamp, accessKey, secretKey, body }),
+  };
+  const res = await fetch(BASE_URL + path, { method: method.toUpperCase(), headers, body: body || undefined });
   const json = await res.json().catch(() => ({}));
+  onTrace?.(traceOf({ method, path, headers, payload, status: res.status, json }));
   if (!res.ok || json?.status?.status !== 'SUCCESS') {
     const s = json?.status || {};
     // Only Rapyd's status fields are reported: never headers or keys.
