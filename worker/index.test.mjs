@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { COUNTRIES, sign, maskBody } from './index.mjs';
+import worker, { COUNTRIES, sign, maskBody, cardFirst } from './index.mjs';
 import { sign as nodeSign } from '../scripts/rapyd.mjs';
 
 test('Web Crypto sign() matches the Node signer (and so the docs vector)', async () => {
@@ -193,4 +193,10 @@ test('POST /apm-payments refuses a type the country does not offer, without payi
   const res = await call('/apm-payments', { method: 'POST', body: JSON.stringify({ country: 'CO', type: 'co_bre_b_bank', fields: {} }) });
   assert.equal(res.status, 400);
   assert.ok(!sent.some((u) => u.endsWith('/v1/payments')));
+});
+
+test('cardFirst puts card first and keeps only the country\'s categories', () => {
+  const list = [{ category: 'cash' }, { category: 'bank_redirect' }, { category: 'card' }, { category: 'cash' }];
+  assert.deepEqual(cardFirst(list), ['card', 'bank_redirect', 'cash']);
+  assert.deepEqual(cardFirst([{ category: 'cash' }]), ['cash']);
 });

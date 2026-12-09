@@ -14,6 +14,8 @@ export const COUNTRIES = {
 };
 const LANGS = ['es', 'en', 'pt'];
 const CATEGORIES = ['card', 'bank_redirect', 'bank_transfer', 'ewallet', 'cash'];
+// The one-button checkout lists categories in the order sent (Rapyd docs): card first, then the country's others.
+export const cardFirst = (list) => CATEGORIES.filter((c) => list.some((x) => x.category === c));
 const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
   'language', 'merchant_reference_id', 'payment_method_type', 'payment_method_type_categories', 'captured', 'paid', 'refunded',
   'refunded_amount', 'payment', 'failure_code', 'failure_message', 'auth_code', 'complete_payment_url', 'error_payment_url'];
@@ -153,12 +155,14 @@ export default {
     // Rapyd rejects any non-card payment whose checkout carries capture (ERROR_CREATE_PAYMENT_CAPTURE_FOR_CARD_METHODS_ONLY).
     if (url.pathname === '/checkout' && req.method === 'POST') {
       const category = q.category && CATEGORIES.includes(q.category) ? q.category : null;
+      const all = category ? null : await methodsFor(env, country);
+      const categories = category ? [category] : all.error ? null : cardFirst(all.list);
       const r = await rapyd(env, 'post', '/v1/checkout', {
         amount: C.total, country, currency: C.currency, language: lang, ...(category === 'card' ? { capture } : {}),
         merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',
         page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
         complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
-        ...(category ? { payment_method_type_categories: [category] } : {}),
+        ...(categories?.length ? { payment_method_type_categories: categories } : {}),
       });
       return json({ id: r.data?.id, redirect_url: r.data?.redirect_url, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }
