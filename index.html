@@ -136,6 +136,10 @@
 
   .msg { padding: 12px 14px; margin-top: 14px; font-size: .95rem; border-left: 4px solid; border-radius: 0 8px 8px 0; }
   .msg[hidden] { display: none; }
+  .result { display: grid; gap: 4px; }
+  .result .msg { margin-top: 0; font-size: 1.05rem; padding: 18px 20px; }
+  .result .next { margin-top: 8px; padding: 16px 20px; }
+  .result #restart { justify-self: start; margin-top: 14px; }
   #toolkit-wrap.wallets-only iframe { height: 96px !important; min-height: 0 !important; }
   .next { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line, #ddd); border-radius: 8px; font-size: .9rem; }
   .next h4 { margin: 0 0 6px; font-size: .95rem; }
@@ -269,7 +273,9 @@
     border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow);
   }
   header.site { position: sticky; top: 0; z-index: 15; border-width: 0 0 1px; border-bottom-color: rgba(255,255,255,.6); box-shadow: 0 1px 0 rgba(0,0,0,.05); }
-  aside.summary { background: var(--glass-strong); border-radius: 24px; padding: 28px; }
+  aside.summary { background: var(--glass-strong); border-radius: 24px; padding: 28px; top: 88px; }
+  html { scroll-padding-top: 84px; }
+  .methods button:not(.btn) { scroll-margin-top: 84px; }
   .line, .perks { border-color: rgba(0,0,0,.08); }
   .thumb { background: rgba(255,255,255,.7); box-shadow: 0 1px 0 #fff inset, 0 6px 16px -8px rgba(40,44,80,.25); border-radius: 16px; }
   .option { border-radius: 18px; transition: background .2s, box-shadow .2s, transform .2s; }
@@ -351,6 +357,10 @@
         <div class="inner" data-summary-slot></div>
       </details>
 
+      <section id="result" class="result" aria-live="polite" hidden>
+        <div id="result-slot"></div>
+        <button type="button" class="btn" id="restart"></button>
+      </section>
       <ol class="steps">
         <li class="step done">
           <span class="dot" aria-hidden="true">✓</span>
@@ -795,7 +805,7 @@
   }
   function renderNext() {
     const box = $('#next');
-    if (msgEl.hidden || !lastMsg || lastMsg.titleKey === 'loading') { box.hidden = true; return; }
+    if (msgEl.hidden || !lastMsg || lastMsg.titleKey === 'loading') { box.hidden = true; syncFinished(); return; }
     const N = NEXT[state.lang] || NEXT.es, p = state.payment, c = nextCase(p);
     const rows = [];
     if (p?.id) rows.push([`GET /v1/payments/${p.id}`, N.getPayment]);
@@ -805,6 +815,24 @@
     box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.why[c.why])}</p><p>${esc(N.hook(c.ev.join(', ')))}</p>
       <p>${esc(N.api)}</p><ul>${rows.map(([e, d]) => `<li><code>${esc(e)}</code>: ${esc(d)}</li>`).join('')}</ul>`;
     box.hidden = false;
+    syncFinished();
+  }
+  // A finished payment (paid, voided, refunded, failed, or the shopper came back) replaces the checkout steps with
+  // its result and a restart button; pending or authorized payments keep the steps (instructions, capture).
+  const FINAL_MSGS = ['okTitle', 'failTitle', 'expTitle', 'retOk', 'retErr', 'retCancel', 'stCompleted', 'stCaptured', 'stVoided', 'stRefunded'];
+  const RESTART = { es: 'Hacer otra prueba', en: 'Run another test', pt: 'Fazer outro teste' };
+  function syncFinished() {
+    const p = state.payment;
+    const done = !msgEl.hidden && (p?.id ? /^(CLO|CAN|ERR|EXP)$/.test(p.status) || !!p.refunded : FINAL_MSGS.includes(lastMsg?.titleKey));
+    const res = $('#result');
+    if (done) {
+      $('#result-slot').append(msgEl, $('#next'));
+      $('#restart').textContent = RESTART[state.lang] || RESTART.es;
+      if (res.hidden) { res.hidden = false; $('.steps').hidden = true; res.scrollIntoView({ block: 'start' }); }
+    } else if (!res.hidden) {
+      $('.secure').before(msgEl, $('#next'));
+      res.hidden = true; $('.steps').hidden = false;
+    }
   }
 
   // ---- Messages
@@ -1579,6 +1607,7 @@
   }
   if (!back) showReturn();
 
+  $('#restart').addEventListener('click', () => { location.href = `${location.pathname}?lang=${state.lang}&country=${state.country}`; });
   const ready = fetch('config.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((c) => { if (c?.langs) cfg = c; }).catch(() => {});
   renderStatic();
   ready.then(refresh);
