@@ -95,6 +95,18 @@ export function buildCardPayment({ type, required, card, extra, threeDs, capture
   };
 }
 
+// APM payment from GET required_fields: only declared fields, each checked against Rapyd's regex. No capture (APMs only).
+export function buildApmPayment({ type, required, fields, amount, currency, customer, urls }) {
+  const declared = required.fields || [];
+  const sent = Object.fromEntries(declared.filter((f) => typeof fields[f.name] === 'string' && fields[f.name] !== '').map((f) => [f.name, fields[f.name].slice(0, 100)]));
+  const missing = declared.filter((f) => f.is_required && !sent[f.name]).map((f) => f.name);
+  if (missing.length) return { missing };
+  const invalid = declared.filter((f) => sent[f.name] && f.regex && !safeTest(f.regex, sent[f.name])).map((f) => f.name);
+  if (invalid.length) return { invalid };
+  return { amount, currency, merchant_reference_id: `store-${Date.now()}`, payment_method: { type, fields: sent }, ...(customer ? { customer } : {}), ...urls };
+}
+function safeTest(re, v) { try { return new RegExp(re).test(v); } catch { return true; } }
+
 function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
 }
@@ -121,7 +133,8 @@ export default {
       if (r.error) return json({ error: 'rapyd', trace: r.trace }, 502, origin);
       // Logos come from config.json (checked by GitHub Actions); Rapyd's icon host refuses requests from Workers.
       const cats = CATEGORIES.filter((c) => r.list.some((x) => x.category === c)).map((c) => ({
-        category: c, names: [...new Set(r.list.filter((x) => x.category === c).map((x) => x.name))] }));
+        category: c, names: [...new Set(r.list.filter((x) => x.category === c).map((x) => x.name))],
+        types: r.list.filter((x) => x.category === c && !x.is_restricted).map((x) => ({ type: x.type, name: x.name })) }));
       return json({ country, currency: C.currency, total: C.total, categories: cats, trace: r.trace }, 200, origin);
     }
 
@@ -129,7 +142,8 @@ export default {
     if (url.pathname === '/required' && req.method === 'GET') {
       const r = await methodsFor(env, country);
       if (r.error) return json({ trace: r.trace, error: 'rapyd' }, 502, origin);
-      const type = defaultCardType(r.list.filter((x) => x.category === 'card'));
+      // ?type= any active type of this country (APMs); otherwise the card type the direct payment charges.
+      const type = q.type ? r.list.find((x) => x.type === q.type && !x.is_restricted)?.type : defaultCardType(r.list.filter((x) => x.category === 'card'));
       if (!type) return json({ error: 'no_card_method' }, 404, origin);
       const rf = await requiredFieldsFor(env, type);
       return json({ type, required: rf.data, trace: rf.trace, error: rf.ok ? undefined : 'rapyd' }, rf.ok ? 200 : 502, origin);
@@ -146,6 +160,30 @@ export default {
         ...(category ? { payment_method_type_categories: [category] } : {}),
       });
       return json({ id: r.data?.id, redirect_url: r.data?.redirect_url, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+
+    // Direct APM payment (bank redirect, e-wallet, cash): the merchant's own UI, fields from required_fields.
+    if (url.pathname === '/apm-payments' && req.method === 'POST') {
+      const fields = q.fields && typeof q.fields === 'object' ? q.fields : {};
+      if (Object.keys(fields).length > 10) return json({ error: 'bad_fields' }, 400, origin);
+      const r = await methodsFor(env, country);
+      if (r.error) return json({ trace: r.trace, error: 'rapyd' }, 502, origin);
+      const m = r.list.find((x) => x.type === q.type && x.category !== 'card' && !x.is_restricted);
+      if (!m) return json({ error: 'bad_type' }, 400, origin);
+      const rf = await requiredFieldsFor(env, m.type);
+      if (!rf.ok) return json({ trace: rf.trace, error: 'rapyd' }, 502, origin);
+      const probe = buildApmPayment({ type: m.type, required: rf.data, fields, amount: C.total, currency: C.currency, urls: {} });
+      if (probe.missing || probe.invalid) return json({ error: 'bad_fields', missing: probe.missing, invalid: probe.invalid }, 400, origin);
+      let customer;
+      if (rf.data.payment_options?.some((o) => o.name === 'customer' && o.is_required)) {
+        const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: fields.email || 'john.doe@example.com', phone_number: '+14155550100' });
+        if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
+        customer = cu.data.id;
+      }
+      const body = buildApmPayment({ type: m.type, required: rf.data, fields, amount: C.total, currency: C.currency, customer,
+        urls: { complete_payment_url: back('exito'), error_payment_url: back('error') } });
+      const p = await rapyd(env, 'post', '/v1/payments', body);
+      return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
     }
 
     // Direct card payment (merchant handles card data, PCI DSS Level 1). Uses exactly the card type the page shows

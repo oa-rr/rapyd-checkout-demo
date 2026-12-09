@@ -115,6 +115,9 @@
   .card-extra:empty { display: none; }
   .card-form .opt { font-weight: 500; color: var(--grey-3); }
   .card-form input, .card-form select { width: 100%; box-sizing: border-box; font: inherit; font-weight: 500; padding: 11px 12px; border: 1px solid var(--grey-2); background: var(--grey-1); color: var(--black); border-radius: 8px; }
+  .apm-result { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--grey-2); border-radius: 10px; max-width: 60ch; }
+  .apm-result ol { margin: 8px 0 0; padding-left: 20px; }
+  .apm-result .code { font-family: ui-monospace, monospace; font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; }
   .impl-note { font-size: .85rem; margin: 0 0 14px; padding: 10px 12px; border-left: 3px solid var(--black); background: var(--grey-1); max-width: 60ch; }
   .small-note { font-size: .85rem; color: var(--grey-3); max-width: 60ch; margin: 0 0 14px; }
   .methods button:hover { border-color: var(--black); }
@@ -357,6 +360,21 @@
                   <p id="direct-next" hidden style="margin:14px 0 0"><a class="btn" id="direct-3ds" href="#" data-i18n="direct3dsBtn"></a></p>
                 </div>
               </div>
+              <div class="option" id="opt-apm" hidden>
+                <label><input type="radio" name="pay" value="apm">
+                  <span><span class="option-title" data-i18n="optApm"></span><span class="option-desc" data-i18n="optApmDesc"></span></span>
+                  <span class="option-tag" data-i18n="tagApi"></span></label>
+                <div class="option-body" data-for="apm" hidden>
+                  <div class="methods" id="apm-methods"></div>
+                  <form class="card-form" id="apm-form" autocomplete="off" novalidate hidden>
+                    <label class="full" id="apm-type-wrap"><span data-i18n="apmPick"></span><select name="type" id="apm-type"></select></label>
+                    <div class="full card-extra" id="apm-fields"></div>
+                    <p class="impl-note full" data-i18n="implNote"></p>
+                    <div class="full"><button type="submit" class="btn" id="apm-btn"><span data-i18n="directBtn"></span> <span class="num" data-total></span></button></div>
+                  </form>
+                  <div id="apm-result" class="apm-result" hidden></div>
+                </div>
+              </div>
             </fieldset>
             <div id="toolkit-wrap" hidden><div id="rapyd-checkout" class="toolkit-host"></div></div>
             <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
@@ -443,10 +461,11 @@
   const NO_DECIMALS = ['COP', 'CLP'];
   // Reusable payment links are created by hand in the Rapyd Client Portal (sandbox); fixed amount, no tax added.
   // kind: open | fixed | fixedEditable | fixedTax (texts in T.plinkKind).
+  const SHOW_WALLETS = false;
   const PAYMENT_LINKS = { CO: { url: 'https://sbox.rapyd.ly/pay/HHaNIE5t', kind: 'fixedEditable' } };
 
   const T = {
-    es: { html: 'es-CO', optPlink: 'Payment Link reutilizable', implNote: 'Ejemplo de implementación: con la API directa, la interfaz y la experiencia de pago son 100 % personalizables por el comercio.', optPlinkDesc: (k) => `Link creado en el Client Portal de Rapyd (${k}). Se puede reutilizar y compartir por chat o correo; se abre en otra pestaña.`, plinkKind: { open: 'monto abierto: el comprador lo escribe', fixed: 'monto fijo', fixedEditable: 'monto fijo que el comprador puede modificar', fixedTax: 'monto fijo más impuesto' }, noPlink: (c) => `Aún no hay un Payment Link creado para ${c}. Hoy existe solo para Colombia.`, tagPortal: 'Client Portal', plinkBtn: 'Abrir Payment Link', devPlink: 'Payment Link (Client Portal)', devPlinkNote: 'No hay llamada a la API: el link se creó a mano en el Client Portal del sandbox y la tienda solo lo enlaza. Al abrirlo, Rapyd muestra una página previa y luego su checkout.', noWallets: (c) => `Rapyd no ofrece Google Pay ni Apple Pay con tarjetas en ${c} hoy (supported_digital_wallet_providers vacío). Disponible en Chile, México y Perú.`, optWallets: 'Toolkit – billeteras digitales', optWalletsDesc: 'Solo botones de Google Pay y Apple Pay (digital_wallets_buttons_only). Requieren Chrome con Google Pay o Safari con Apple Pay; si no, Rapyd avisa que no están disponibles.', tdsOn: 'Solicitar', tdsOff: 'No solicitar', complete: 'Completar pago (sandbox)', stCompleted: 'Pago completado: Rapyd lo marcó CLO.', opsApmNote: 'Simula que el cliente pagó en el banco, la billetera o el punto de efectivo (POST /v1/payments/completePayment).', optional: ' (opcional)', badField: 'Revisa este campo: no cumple el formato que pide Rapyd.', devRequired: 'Campos requeridos de la tarjeta (consultado hoy)', fieldLabels: { customer_identification_type: 'Tipo de documento', customer_identification_number: 'Número de documento' }, countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colombia', MX: 'México', PA: 'Panamá', PE: 'Perú' },
+    es: { html: 'es-CO', optPlink: 'Payment Link reutilizable', optApm: 'Medios locales por API', optApmDesc: 'Bancos, billeteras y efectivo con tu propia interfaz (POST /v1/payments). Solo se muestran los medios probados en el sandbox.', apmPick: 'Elige', apmGo: 'Ir a pagar', apmPending: 'Pago creado, pendiente de completar.', apmCode: 'Código de pago', apmCompleteHint: 'En el sandbox, usa Completar pago en la vista técnica para simular que el cliente pagó.', apmFieldLabels: { email: 'Correo electrónico', source: 'Origen del pago', document_type: 'Tipo de documento', document_number: 'Número de documento' }, implNote: 'Ejemplo de implementación: con la API directa, la interfaz y la experiencia de pago son 100 % personalizables por el comercio.', optPlinkDesc: (k) => `Link creado en el Client Portal de Rapyd (${k}). Se puede reutilizar y compartir por chat o correo; se abre en otra pestaña.`, plinkKind: { open: 'monto abierto: el comprador lo escribe', fixed: 'monto fijo', fixedEditable: 'monto fijo que el comprador puede modificar', fixedTax: 'monto fijo más impuesto' }, noPlink: (c) => `Aún no hay un Payment Link creado para ${c}. Hoy existe solo para Colombia.`, tagPortal: 'Client Portal', plinkBtn: 'Abrir Payment Link', devPlink: 'Payment Link (Client Portal)', devPlinkNote: 'No hay llamada a la API: el link se creó a mano en el Client Portal del sandbox y la tienda solo lo enlaza. Al abrirlo, Rapyd muestra una página previa y luego su checkout.', noWallets: (c) => `Rapyd no ofrece Google Pay ni Apple Pay con tarjetas en ${c} hoy (supported_digital_wallet_providers vacío). Disponible en Chile, México y Perú.`, optWallets: 'Toolkit – billeteras digitales', optWalletsDesc: 'Solo botones de Google Pay y Apple Pay (digital_wallets_buttons_only). Requieren Chrome con Google Pay o Safari con Apple Pay; si no, Rapyd avisa que no están disponibles.', tdsOn: 'Solicitar', tdsOff: 'No solicitar', complete: 'Completar pago (sandbox)', stCompleted: 'Pago completado: Rapyd lo marcó CLO.', opsApmNote: 'Simula que el cliente pagó en el banco, la billetera o el punto de efectivo (POST /v1/payments/completePayment).', optional: ' (opcional)', badField: 'Revisa este campo: no cumple el formato que pide Rapyd.', devRequired: 'Campos requeridos de la tarjeta (consultado hoy)', fieldLabels: { customer_identification_type: 'Tipo de documento', customer_identification_number: 'Número de documento' }, countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colombia', MX: 'México', PA: 'Panamá', PE: 'Perú' },
       cat: { card: 'Tarjeta', bank_redirect: 'Banca en línea', bank_transfer: 'Transferencia', ewallet: 'Billetera', cash: 'Efectivo' },
       announce: 'Demo de pagos con Rapyd (sandbox): no se cobra dinero real', menu: 'Menú', categories: 'Categorías', search: 'Buscar', account: 'Mi cuenta', cart: 'Carrito', country: 'País',
       navProducts: 'Productos', navNew: 'Novedades', navGifts: 'Regalos', navCollections: 'Colecciones', navSale: 'Ofertas',
@@ -488,7 +507,7 @@
       devDirectBrowser: 'Navegador → tu servidor', devDirectBrowserNote: 'Tu formulario envía la tarjeta a tu backend: por eso exige PCI DSS nivel 1.', devDirect3ds: 'Redirección a 3D Secure', devAction: 'Última operación',
       opsTitle: 'Operaciones del pago', opsCaptured: 'Capturado', yes: 'sí', no: 'no', capture: 'Capturar', void: 'Anular', refund: 'Reembolsar', working: 'Procesando…',
       stCaptured: 'Pago capturado.', stVoided: 'Autorización anulada.', stRefunded: 'Reembolso creado.', opsFail: 'Rapyd rechazó la operación.' },
-    en: { html: 'en', optPlink: 'Reusable Payment Link', implNote: 'Implementation example: with the direct API, the payment UI and UX are fully customizable by the merchant.', optPlinkDesc: (k) => `Link created in the Rapyd Client Portal (${k}). Reusable and shareable by chat or email; opens in a new tab.`, plinkKind: { open: 'open amount: the buyer types it', fixed: 'fixed amount', fixedEditable: 'fixed amount the buyer can change', fixedTax: 'fixed amount plus tax' }, noPlink: (c) => `No Payment Link has been created for ${c} yet. Today there is one only for Colombia.`, tagPortal: 'Client Portal', plinkBtn: 'Open Payment Link', devPlink: 'Payment Link (Client Portal)', devPlinkNote: 'No API call: the link was created by hand in the sandbox Client Portal and the store just links to it. When opened, Rapyd shows a pre-checkout page and then its checkout.', noWallets: (c) => `Rapyd does not offer Google Pay or Apple Pay with cards in ${c} today (empty supported_digital_wallet_providers). Available in Chile, Mexico and Peru.`, optWallets: 'Toolkit – digital wallets', optWalletsDesc: 'Google Pay and Apple Pay buttons only (digital_wallets_buttons_only). They need Chrome with Google Pay or Safari with Apple Pay; otherwise Rapyd says they are not available.', tdsOn: 'Request', tdsOff: 'Do not request', complete: 'Complete payment (sandbox)', stCompleted: 'Payment completed: Rapyd marked it CLO.', opsApmNote: 'Simulates the customer paying at the bank, wallet or cash point (POST /v1/payments/completePayment).', optional: ' (optional)', badField: 'Check this field: it does not match the format Rapyd requires.', devRequired: 'Required card fields (fetched today)', fieldLabels: { customer_identification_type: 'ID type', customer_identification_number: 'ID number' }, countries: { AR: 'Argentina', BR: 'Brazil', CL: 'Chile', CO: 'Colombia', MX: 'Mexico', PA: 'Panama', PE: 'Peru' },
+    en: { html: 'en', optPlink: 'Reusable Payment Link', optApm: 'Local methods by API', optApmDesc: 'Banks, wallets and cash with your own UI (POST /v1/payments). Only methods tested in the sandbox are shown.', apmPick: 'Choose', apmGo: 'Go to pay', apmPending: 'Payment created, pending completion.', apmCode: 'Payment code', apmCompleteHint: 'In the sandbox, use Complete payment in the technical view to simulate the shopper paying.', apmFieldLabels: { email: 'Email', source: 'Payment source', document_type: 'Document type', document_number: 'Document number' }, implNote: 'Implementation example: with the direct API, the payment UI and UX are fully customizable by the merchant.', optPlinkDesc: (k) => `Link created in the Rapyd Client Portal (${k}). Reusable and shareable by chat or email; opens in a new tab.`, plinkKind: { open: 'open amount: the buyer types it', fixed: 'fixed amount', fixedEditable: 'fixed amount the buyer can change', fixedTax: 'fixed amount plus tax' }, noPlink: (c) => `No Payment Link has been created for ${c} yet. Today there is one only for Colombia.`, tagPortal: 'Client Portal', plinkBtn: 'Open Payment Link', devPlink: 'Payment Link (Client Portal)', devPlinkNote: 'No API call: the link was created by hand in the sandbox Client Portal and the store just links to it. When opened, Rapyd shows a pre-checkout page and then its checkout.', noWallets: (c) => `Rapyd does not offer Google Pay or Apple Pay with cards in ${c} today (empty supported_digital_wallet_providers). Available in Chile, Mexico and Peru.`, optWallets: 'Toolkit – digital wallets', optWalletsDesc: 'Google Pay and Apple Pay buttons only (digital_wallets_buttons_only). They need Chrome with Google Pay or Safari with Apple Pay; otherwise Rapyd says they are not available.', tdsOn: 'Request', tdsOff: 'Do not request', complete: 'Complete payment (sandbox)', stCompleted: 'Payment completed: Rapyd marked it CLO.', opsApmNote: 'Simulates the customer paying at the bank, wallet or cash point (POST /v1/payments/completePayment).', optional: ' (optional)', badField: 'Check this field: it does not match the format Rapyd requires.', devRequired: 'Required card fields (fetched today)', fieldLabels: { customer_identification_type: 'ID type', customer_identification_number: 'ID number' }, countries: { AR: 'Argentina', BR: 'Brazil', CL: 'Chile', CO: 'Colombia', MX: 'Mexico', PA: 'Panama', PE: 'Peru' },
       cat: { card: 'Card', bank_redirect: 'Online banking', bank_transfer: 'Bank transfer', ewallet: 'Wallet', cash: 'Cash' },
       announce: 'Rapyd payments demo (sandbox): no real money is charged', menu: 'Menu', categories: 'Categories', search: 'Search', account: 'My account', cart: 'Cart', country: 'Country',
       navProducts: 'Products', navNew: 'New in', navGifts: 'Gifts', navCollections: 'Collections', navSale: 'Sale',
@@ -530,7 +549,7 @@
       devDirectBrowser: 'Browser → your server', devDirectBrowserNote: 'Your form sends the card to your backend, which is why PCI DSS Level 1 is required.', devDirect3ds: '3D Secure redirect', devAction: 'Last operation',
       opsTitle: 'Payment operations', opsCaptured: 'Captured', yes: 'yes', no: 'no', capture: 'Capture', void: 'Void', refund: 'Refund', working: 'Processing…',
       stCaptured: 'Payment captured.', stVoided: 'Authorization voided.', stRefunded: 'Refund created.', opsFail: 'Rapyd rejected the operation.' },
-    pt: { html: 'pt-BR', optPlink: 'Payment Link reutilizável', implNote: 'Exemplo de implementação: com a API direta, a interface e a experiência de pagamento são 100 % personalizáveis pelo comerciante.', optPlinkDesc: (k) => `Link criado no Client Portal da Rapyd (${k}). Reutilizável e compartilhável por chat ou e-mail; abre em outra aba.`, plinkKind: { open: 'valor aberto: o comprador digita', fixed: 'valor fixo', fixedEditable: 'valor fixo que o comprador pode alterar', fixedTax: 'valor fixo mais imposto' }, noPlink: (c) => `Ainda não há um Payment Link criado para ${c}. Hoje existe só para a Colômbia.`, tagPortal: 'Client Portal', plinkBtn: 'Abrir Payment Link', devPlink: 'Payment Link (Client Portal)', devPlinkNote: 'Sem chamada à API: o link foi criado à mão no Client Portal do sandbox e a loja só aponta para ele. Ao abrir, a Rapyd mostra uma página prévia e depois seu checkout.', noWallets: (c) => `A Rapyd não oferece Google Pay nem Apple Pay com cartões em ${c} hoje (supported_digital_wallet_providers vazio). Disponível no Chile, México e Peru.`, optWallets: 'Toolkit – carteiras digitais', optWalletsDesc: 'Só botões de Google Pay e Apple Pay (digital_wallets_buttons_only). Exigem Chrome com Google Pay ou Safari com Apple Pay; caso contrário, a Rapyd avisa que não estão disponíveis.', tdsOn: 'Solicitar', tdsOff: 'Não solicitar', complete: 'Concluir pagamento (sandbox)', stCompleted: 'Pagamento concluído: a Rapyd o marcou CLO.', opsApmNote: 'Simula o cliente pagando no banco, na carteira ou no ponto de dinheiro (POST /v1/payments/completePayment).', optional: ' (opcional)', badField: 'Verifique este campo: não segue o formato exigido pela Rapyd.', devRequired: 'Campos obrigatórios do cartão (consultado hoje)', fieldLabels: { customer_identification_type: 'Tipo de documento', customer_identification_number: 'Número do documento' }, countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colômbia', MX: 'México', PA: 'Panamá', PE: 'Peru' },
+    pt: { html: 'pt-BR', optPlink: 'Payment Link reutilizável', optApm: 'Meios locais por API', optApmDesc: 'Bancos, carteiras e dinheiro com a sua própria interface (POST /v1/payments). Só aparecem os meios testados no sandbox.', apmPick: 'Escolha', apmGo: 'Ir pagar', apmPending: 'Pagamento criado, pendente de conclusão.', apmCode: 'Código de pagamento', apmCompleteHint: 'No sandbox, use Concluir pagamento na visão técnica para simular que o cliente pagou.', apmFieldLabels: { email: 'E-mail', source: 'Origem do pagamento', document_type: 'Tipo de documento', document_number: 'Número do documento' }, implNote: 'Exemplo de implementação: com a API direta, a interface e a experiência de pagamento são 100 % personalizáveis pelo comerciante.', optPlinkDesc: (k) => `Link criado no Client Portal da Rapyd (${k}). Reutilizável e compartilhável por chat ou e-mail; abre em outra aba.`, plinkKind: { open: 'valor aberto: o comprador digita', fixed: 'valor fixo', fixedEditable: 'valor fixo que o comprador pode alterar', fixedTax: 'valor fixo mais imposto' }, noPlink: (c) => `Ainda não há um Payment Link criado para ${c}. Hoje existe só para a Colômbia.`, tagPortal: 'Client Portal', plinkBtn: 'Abrir Payment Link', devPlink: 'Payment Link (Client Portal)', devPlinkNote: 'Sem chamada à API: o link foi criado à mão no Client Portal do sandbox e a loja só aponta para ele. Ao abrir, a Rapyd mostra uma página prévia e depois seu checkout.', noWallets: (c) => `A Rapyd não oferece Google Pay nem Apple Pay com cartões em ${c} hoje (supported_digital_wallet_providers vazio). Disponível no Chile, México e Peru.`, optWallets: 'Toolkit – carteiras digitais', optWalletsDesc: 'Só botões de Google Pay e Apple Pay (digital_wallets_buttons_only). Exigem Chrome com Google Pay ou Safari com Apple Pay; caso contrário, a Rapyd avisa que não estão disponíveis.', tdsOn: 'Solicitar', tdsOff: 'Não solicitar', complete: 'Concluir pagamento (sandbox)', stCompleted: 'Pagamento concluído: a Rapyd o marcou CLO.', opsApmNote: 'Simula o cliente pagando no banco, na carteira ou no ponto de dinheiro (POST /v1/payments/completePayment).', optional: ' (opcional)', badField: 'Verifique este campo: não segue o formato exigido pela Rapyd.', devRequired: 'Campos obrigatórios do cartão (consultado hoje)', fieldLabels: { customer_identification_type: 'Tipo de documento', customer_identification_number: 'Número do documento' }, countries: { AR: 'Argentina', BR: 'Brasil', CL: 'Chile', CO: 'Colômbia', MX: 'México', PA: 'Panamá', PE: 'Peru' },
       cat: { card: 'Cartão', bank_redirect: 'Banco on-line', bank_transfer: 'Transferência', ewallet: 'Carteira digital', cash: 'Dinheiro' },
       announce: 'Demo de pagamentos com Rapyd (sandbox): nenhum valor real é cobrado', menu: 'Menu', categories: 'Categorias', search: 'Buscar', account: 'Minha conta', cart: 'Carrinho', country: 'País',
       navProducts: 'Produtos', navNew: 'Novidades', navGifts: 'Presentes', navCollections: 'Coleções', navSale: 'Ofertas',
@@ -641,7 +660,7 @@
     if (API) {
       const r = await api(`/methods?country=${state.country}`);
       if (!r.ok) return { error: true, trace: r.data.trace };
-      out = { trace: r.data.trace, list: r.data.categories.map((c) => ({ key: c.category, names: c.names })) };
+      out = { trace: r.data.trace, list: r.data.categories.map((c) => ({ key: c.category, names: c.names, types: c.types || [] })) };
     } else if (cfgLang()) {
       out = { trace: cfg.methods_trace, list: cfgLang().methods.map((m) => ({ key: m.key, names: m.names || (m.examples || '').split(', '), logos: [] })) };
     } else return { error: true, noApi: true };
@@ -735,6 +754,11 @@
       set((req?.trace ? traceHtml(req.trace, 1, t('devRequired'), true) : '') + section(3, t('devDirectBrowser'), t('devDirectBrowserNote'), `<pre>${hlCode(`// ${t('optDirect')}\nawait fetch("/api/pagos", {\n  method: "POST",\n  body: JSON.stringify({ number, expiration_month, expiration_year, cvv, name, capture: ${state.capture}, three_ds: ${state.threeDs} }),\n});`)}</pre>`)
         + (p ? traceHtml(p.trace, 4) : '')
         + (p?.payment?.redirect_url ? section(6, t('devDirect3ds'), '', `<pre>${hlCode(`window.location.href = "${p.payment.redirect_url}";`)}</pre>`) : ''));
+      return;
+    }
+    if (state.mode === 'apm') {
+      const a = state.apmTrace || {};
+      set((a.required ? traceHtml(a.required, 1, t('devRequired'), true) : section(0, '', '', `<p>${esc(t('devPick'))}</p>`)) + (a.trace ? traceHtml(a.trace, 2) : ''));
       return;
     }
     if (state.mode === 'per' && !state.methodKey) {
@@ -901,6 +925,133 @@
     }));
   }
 
+  // ---- Local methods by API (bank redirect, e-wallet, cash). Only types created AND completed in the sandbox
+  // are listed (tested 9 Dec 2026, amount fixed per country); everything else stays hidden so no button fails.
+  // TODO: the other countries, one at a time, each fully tested before it is listed.
+  const VERIFIED_APMS = {
+    CO: {
+      bank_redirect: ['co_pse_bancolombia_bank', 'co_bancolombia_bank', 'co_bbva_bank', 'co_bbva_colombia_bank', 'co_bancodebogota_bank',
+        'co_bancocolpatria_bank', 'co_bancodavivienda_bank', 'co_pse_banco_davivienda_bank', 'co_bancodeoccidente_bank', 'co_bancognbsudameris_bank',
+        'co_bancopopular_bank', 'co_bancoomeva_bank', 'co_itau_bank', 'co_bancofalabella_bank', 'co_nequi_bank', 'co_bancocooperativocoopcentral_bank',
+        'co_pse_ding_bank', 'co_pse_banco_caja_social_bank', 'co_bancocajasocial_bank', 'co_pse_banco_av_villas_bank', 'co_bancoavvillas_bank',
+        'co_pse_banco_union_bank', 'co_pse_banco_contactar_bank', 'co_pse_accion_fiduciaria_bank', 'co_pse_paycash_bank', 'co_bancoagrario_bank',
+        'co_citibankcolombia_bank', 'co_bancopichinchacol_bank', 'co_bancosantander_bank'],
+      ewallet: ['co_nequi_rec_ewallet'],
+      cash: ['co_efecty_cash', 'co_sured_s_cash'],
+    },
+  };
+  const cleanName = (n) => n.replace(/^online bank payment\s+/i, '').replace(/\s+Colombia$/i, '').trim();
+  const nameKey = (n) => cleanName(n).toLowerCase().replace(/villas?\b/, 'villa').replace(/[^a-z]/g, '');
+  const apm = { key: null, required: new Map() };
+  async function apmCategories() {
+    const v = VERIFIED_APMS[state.country];
+    if (!API || !v) return [];
+    const m = await getMethods();
+    if (m.error) return [];
+    return m.list.filter((x) => v[x.key]).map((x) => {
+      const seen = new Set();
+      const types = (x.types || []).filter((y) => v[x.key].includes(y.type))
+        .filter((y) => { const k = nameKey(y.name); if (seen.has(k)) return false; seen.add(k); return true; })
+        .map((y) => ({ ...y, name: cleanName(y.name) })).sort((a, b) => a.name.localeCompare(b.name));
+      return { key: x.key, types, label: (state.country === 'CO' && x.key === 'bank_redirect' ? 'PSE' : t('cat')[x.key]) + (x.key === 'ewallet' && types.length === 1 ? ` (${types[0].name})` : ''),
+        logos: apmLogos(types.map((y) => y.name)).length ? apmLogos(types.map((y) => y.name)) : [{ text: types[0]?.name || x.key }] };
+    }).filter((x) => x.types.length);
+  }
+  async function renderApm() {
+    const cats = await apmCategories();
+    $('#opt-apm').hidden = !cats.length;
+    if (!cats.length && state.mode === 'apm') document.querySelector('input[name="pay"][value="link"]').click();
+    const box = $('#apm-methods');
+    box.replaceChildren(...cats.map((x) => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.setAttribute('aria-pressed', String(apm.key === x.key));
+      const logos = document.createElement('span'); logos.className = 'logos'; logos.append(...x.logos.map(logoEl));
+      const txt = document.createElement('span');
+      const l1 = document.createElement('span'); l1.className = 'm-label'; l1.textContent = x.label;
+      const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = x.types.length > 3 ? `${x.types.length} ${t('apmPick').toLowerCase()}: ${x.types.slice(0, 3).map((y) => y.name).join(', ')}…` : x.types.map((y) => y.name).join(', ');
+      txt.append(l1, l2); b.append(logos, txt);
+      b.addEventListener('click', () => { apm.key = x.key; box.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); openApm(x); });
+      return b;
+    }));
+    const cur = cats.find((x) => x.key === apm.key);
+    if (cur) openApm(cur, true); else { $('#apm-form').hidden = true; apm.key = null; }
+  }
+  async function openApm(cat, keep) {
+    const form = $('#apm-form'), sel = $('#apm-type');
+    const prevType = keep ? sel.value : null;
+    sel.replaceChildren(...cat.types.map((y) => new Option(y.name, y.type)));
+    if (prevType && cat.types.some((y) => y.type === prevType)) sel.value = prevType;
+    $('#apm-type-wrap').hidden = cat.types.length < 2;
+    form.hidden = false; $('#apm-result').hidden = true;
+    form.after($('#apm-result'));
+    $('#apm-methods button[aria-pressed="true"]')?.after(form);
+    await renderApmFields();
+  }
+  async function getRequired(type) {
+    if (!apm.required.has(type)) {
+      const r = await api(`/required?country=${state.country}&type=${type}`).catch(() => ({ ok: false, data: {} }));
+      apm.required.set(type, r.ok ? { fields: r.data.required.fields, trace: r.data.trace } : { fields: [], error: true, trace: r.data.trace });
+    }
+    return apm.required.get(type);
+  }
+  async function renderApmFields() {
+    const type = $('#apm-type').value;
+    const rf = await getRequired(type);
+    if (type !== $('#apm-type').value) return;
+    const box = $('#apm-fields');
+    box.replaceChildren(...rf.fields.filter((x) => x.is_required).map((x) => {
+      const label = document.createElement('label');
+      const span = document.createElement('span'); span.textContent = t('fieldLabels')[x.name] || t('apmFieldLabels')[x.name] || x.instructions || x.name;
+      const opts = (x.regex || '').match(/^\^\(([A-Za-z|]+)\)\$$/);
+      const input = document.createElement(opts ? 'select' : 'input');
+      if (opts) opts[1].split('|').forEach((o) => input.add(new Option(o, o)));
+      input.name = x.name; input.dataset.regex = x.regex || '';
+      if (DEMO_VALUES[x.name]) input.value = DEMO_VALUES[x.name];
+      if (x.name === 'customer_identification_number') input.value = '1234567890';
+      label.append(span, input); return label;
+    }));
+    state.apmTrace = { required: rf.trace }; renderDev();
+  }
+  $('#apm-type').addEventListener('change', renderApmFields);
+  $('#apm-form').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
+  $('#apm-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inputs = [...$('#apm-fields').querySelectorAll('[name]')];
+    for (const i of inputs) {
+      let ok = !!i.value.trim();
+      if (ok && i.dataset.regex) { try { ok = new RegExp(i.dataset.regex).test(i.value.trim()); } catch {} }
+      i.setCustomValidity(ok ? '' : t('badField'));
+    }
+    if (!e.target.reportValidity()) return;
+    const btn = $('#apm-btn'); btn.setAttribute('aria-disabled', 'true');
+    show('info', 'loading');
+    const type = $('#apm-type').value;
+    const r = await api('/apm-payments', { country: state.country, lang: state.lang, type, fields: Object.fromEntries(inputs.map((i) => [i.name, i.value.trim()])) }).catch(() => ({ ok: false, data: {} }));
+    btn.removeAttribute('aria-disabled');
+    state.apmTrace = { ...state.apmTrace, trace: r.data.trace };
+    renderDev();
+    const p = r.data.payment;
+    logEvent('POST /api/apm → POST /v1/payments', p ? { id: p.id, status: p.status } : { error: r.data.error }, !r.ok);
+    if (!r.ok || !p) { show('err', 'failTitle', () => ' ' + (r.data.trace?.response?.body?.status?.message || t('failDefault'))); return; }
+    renderApmResult(p);
+    show('info', 'apmPending', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
+    setPayment(p);
+  });
+  // What the shopper needs to finish: the bank or wallet page, or the cash code and Rapyd's steps.
+  function renderApmResult(p) {
+    const box = $('#apm-result');
+    const parts = [];
+    if (p.redirect_url) parts.push(`<p><a class="btn" id="apm-go" target="_blank" rel="noopener">${esc(t('apmGo'))}</a></p>`);
+    const code = p.textual_codes && Object.values(p.textual_codes)[0];
+    if (code) parts.push(`<p>${esc(t('apmCode'))}: <span class="code">${esc(code)}</span></p>`);
+    const steps = (p.instructions || []).flatMap((i) => (i.steps || []).flatMap((st) => Object.values(st)));
+    if (steps.length) parts.push(`<ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`);
+    parts.push(`<p class="small-note" style="margin:10px 0 0">${esc(t('apmCompleteHint'))}</p>`);
+    box.innerHTML = parts.join('');
+    if (p.redirect_url && /^https:\/\//.test(p.redirect_url)) box.querySelector('#apm-go').href = p.redirect_url;
+    box.hidden = false;
+  }
+
   async function prepareLink() {
     const a = $('#hosted-btn');
     a.setAttribute('aria-disabled', 'true');
@@ -911,7 +1062,7 @@
 
   // ---- Direct card form, driven by GET /v1/payment_methods/{type}/required_fields of the country's card type
   const BASE_FIELDS = ['number', 'expiration_month', 'expiration_year', 'cvv', 'name'];
-  const DEMO_VALUES = { customer_identification_number: '12345678' };
+  const DEMO_VALUES = { customer_identification_number: '12345678', email: 'john.doe@example.com', document_number: '1234567890' };
   const reqField = (n) => cardInfo()?.required?.fields.find((x) => x.name === n);
   function renderCardForm() {
     $('#card-brands').replaceChildren(...cardLogos().map(logoEl));
@@ -977,12 +1128,15 @@
     const wRadio = document.querySelector('input[name="pay"][value="wallets"]');
     wRadio.disabled = !wallets.length;
     wRadio.closest('.option').classList.toggle('is-disabled', !wallets.length);
+    // Hidden until Google Pay / Apple Pay are enabled and the domain is verified (PENDIENTES): no button that fails.
+    wRadio.closest('.option').hidden = !SHOW_WALLETS || !wallets.length;
     $('#wallets-desc').textContent = wallets.length ? `${t('optWalletsDesc')} (${wallets.join(', ')})` : t('noWallets')(t('countries')[state.country]);
     if (!wallets.length && state.mode === 'wallets') document.querySelector('input[name="pay"][value="link"]').click();
     const plink = PAYMENT_LINKS[state.country];
     const pRadio = document.querySelector('input[name="pay"][value="plink"]');
     pRadio.disabled = !plink;
     pRadio.closest('.option').classList.toggle('is-disabled', !plink);
+    pRadio.closest('.option').hidden = !plink;
     $('#plink-desc').textContent = plink ? t('optPlinkDesc')(t('plinkKind')[plink.kind]) : t('noPlink')(t('countries')[state.country]);
     $('#plink-btn').href = plink?.url || '#';
     if (!plink && state.mode === 'plink') document.querySelector('input[name="pay"][value="link"]').click();
@@ -1004,12 +1158,14 @@
     renderStatic();
     renderDev();
     await renderMethods(); // the per-method Toolkit mounts under a button, so the buttons must exist first
+    await renderApm();
     if (state.mode === 'link') prepareLink();
     if (state.mode === 'one') mountToolkit('all');
     else if (state.mode === 'wallets') mountToolkit('all', true);
     else if (state.mode === 'per' && state.methodKey) mountToolkit(state.methodKey);
   }
   function changeCountry(k) {
+    apm.key = null; state.apmTrace = null; $('#apm-result').hidden = true;
     state.country = k; save('country', k);
     state.methodKey = null; state.directTrace = null; state.action = null; setPayment(null); hideMsg();
     refresh();
@@ -1027,6 +1183,7 @@
     if (r.value === 'one' || r.value === 'wallets') mountToolkit('all', r.value === 'wallets'); else unmountToolkit();
     if (r.value === 'link') prepareLink();
     if (r.value === 'direct' && !API) show('err', 'noApi', () => ' ' + t('noApiBody'));
+    if (r.value === 'apm') renderApm();
   }));
 
   // ---- Direct card payment through the Worker

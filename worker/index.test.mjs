@@ -168,3 +168,29 @@ test('direct card body follows required_fields: only declared fields/options, mi
   assert.equal(defaultCardType([{ type: 'x_credit_visa_card' }, { type: 'x_visa_card', is_cancelable: true }]), 'x_visa_card');
   assert.equal(defaultCardType([{ type: 'x_visa_be_card', is_cancelable: true, is_restricted: true }, { type: 'x_visa_f_card' }]), 'x_visa_f_card');
 });
+
+test('APM body follows required_fields: declared fields only, regex checked, required ones reported', async () => {
+  const { buildApmPayment } = await import('./index.mjs');
+  const required = { fields: [
+    { name: 'customer_identification_type', is_required: true, regex: '^(CC|CE)$' },
+    { name: 'customer_identification_number', is_required: true, regex: '^[0-9]{5,20}$' },
+    { name: 'merchant_identification_type', is_required: false, regex: '' }] };
+  const base = { type: 'co_pse_bancolombia_bank', required, amount: 900, currency: 'COP', urls: { complete_payment_url: 'x' } };
+  const ok = buildApmPayment({ ...base, fields: { customer_identification_type: 'CC', customer_identification_number: '1234567', evil: 'x' } });
+  assert.deepEqual(ok.payment_method, { type: 'co_pse_bancolombia_bank', fields: { customer_identification_type: 'CC', customer_identification_number: '1234567' } });
+  assert.equal(ok.amount, 900);
+  assert.equal(ok.capture, undefined);
+  assert.deepEqual(buildApmPayment({ ...base, fields: { customer_identification_type: 'XX', customer_identification_number: '1234567' } }).invalid, ['customer_identification_type']);
+  assert.deepEqual(buildApmPayment({ ...base, fields: { customer_identification_type: 'CC' } }).missing, ['customer_identification_number']);
+});
+
+test('POST /apm-payments refuses a type the country does not offer, without paying', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push(url);
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: [{ type: 'co_efecty_cash', category: 'cash', status: 1 }] }));
+  };
+  const res = await call('/apm-payments', { method: 'POST', body: JSON.stringify({ country: 'CO', type: 'co_bre_b_bank', fields: {} }) });
+  assert.equal(res.status, 400);
+  assert.ok(!sent.some((u) => u.endsWith('/v1/payments')));
+});
