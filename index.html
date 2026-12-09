@@ -406,6 +406,13 @@
                 <button type="button" data-capture="false"><span data-i18n="capManual"></span> <code>capture: false</code></button>
               </div>
             </div>
+            <div class="capture" role="group" aria-labelledby="tds-label">
+              <span id="tds-label">3D Secure</span>
+              <div class="seg">
+                <button type="button" data-tds="true"><span data-i18n="tdsOn"></span> <code>3d_required: true</code></button>
+                <button type="button" data-tds="false"><span data-i18n="tdsOff"></span> <code>false</code></button>
+              </div>
+            </div>
             <div class="capture" role="group" aria-labelledby="fx-label" id="fx-group">
               <span id="fx-label" data-i18n="fxLabel"></span>
               <div class="seg">
@@ -467,13 +474,6 @@
                     <label><span><span data-i18n="cardCvv"></span><span class="opt" data-opt="cvv"></span></span><input name="cvv" value="123" inputmode="numeric" required></label>
                     <label class="full"><span><span data-i18n="cardName"></span><span class="opt" data-opt="name"></span></span><input name="name" value="John Doe"></label>
                     <div class="full card-extra" id="card-extra"></div>
-                    <div class="capture full" role="group" aria-labelledby="tds-label">
-                      <span id="tds-label">3D Secure</span>
-                      <div class="seg">
-                        <button type="button" data-tds="true"><span data-i18n="tdsOn"></span> <code>3d_required: true</code></button>
-                        <button type="button" data-tds="false"><span data-i18n="tdsOff"></span> <code>false</code></button>
-                      </div>
-                    </div>
                     <p class="small-note full" data-i18n="directNote"></p>
                     <p class="impl-note full" data-i18n="implNote"></p>
                     <div class="full"><button type="submit" class="btn" id="direct-btn"><span data-i18n="directBtn"></span> <span class="num" data-total></span></button></div>
@@ -917,11 +917,12 @@
 
   // kind: 'link' | 'all' | a category
   async function getCheckout(kind) {
-    const key = `co|${state.country}|${state.lang}|${state.capture}|${fxOn() ? state.fx : ''}|${kind}`;
+    const tds = kind === 'card' && state.mode === 'per' && state.methodKey === 'card' ? state.threeDs : undefined;
+    const key = `co|${state.country}|${state.lang}|${state.capture}|${tds}|${fxOn() ? state.fx : ''}|${kind}`;
     if (cache.has(key)) return cache.get(key);
     let out;
     if (API) {
-      const r = await api('/checkout', { country: state.country, lang: state.lang, capture: state.capture, fx: fxOn() ? state.fx : undefined, category: kind === 'link' || kind === 'all' ? null : kind });
+      const r = await api('/checkout', { country: state.country, lang: state.lang, capture: state.capture, three_ds: tds, fx: fxOn() ? state.fx : undefined, category: kind === 'link' || kind === 'all' ? null : kind });
       out = r.ok ? { id: r.data.id, url: r.data.redirect_url, trace: r.data.trace } : { error: true, trace: r.data.trace };
     } else if (cfgLang()) {
       const L = cfgLang();
@@ -1632,7 +1633,7 @@
     setPayment(p);
   });
 
-  document.querySelectorAll('[data-tds]').forEach((b) => b.addEventListener('click', () => { state.threeDs = b.dataset.tds === 'true'; renderStatic(); renderDev(); }));
+  document.querySelectorAll('[data-tds]').forEach((b) => b.addEventListener('click', () => { state.threeDs = b.dataset.tds === 'true'; refresh(); }));
   $('#card-form').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
   $('#dev-toggle').addEventListener('click', () => setDev(true));
   $('#dev-close').addEventListener('click', () => setDev(false));

@@ -185,6 +185,8 @@ export default {
       const categories = category ? [category] : all.error ? null : cardFirst(all.list);
       const r = await rapyd(env, 'post', '/v1/checkout', {
         ...fxFields(q.fx, C), country, language: lang, ...(category === 'card' ? { capture } : {}),
+        // Like capture, 3d_required only on card-only checkouts: with it, Rapyd fails the cash/bank payments of a mixed page (tested 9 Dec).
+        ...(category === 'card' && !sub && typeof q.three_ds === 'boolean' ? { payment_method_options: { '3d_required': q.three_ds } } : {}),
         merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',
         page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
         complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
