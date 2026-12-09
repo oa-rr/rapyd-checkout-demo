@@ -136,6 +136,7 @@
 
   .msg { padding: 12px 14px; margin-top: 14px; font-size: .95rem; border-left: 4px solid; border-radius: 0 8px 8px 0; }
   .msg[hidden] { display: none; }
+  #toolkit-wrap.wallets-only iframe { height: 96px !important; min-height: 0 !important; }
   .next { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line, #ddd); border-radius: 8px; font-size: .9rem; }
   .next h4 { margin: 0 0 6px; font-size: .95rem; }
   .next p { margin: 6px 0; }
@@ -828,7 +829,7 @@
       <details><summary>${esc(t('devSig'))}</summary><pre style="margin-top:8px">${esc(SIG)}</pre></details>`)
       + section(n + 1, `${t('devResp')} · HTTP ${tr.response.status}`, '', `<pre>${hlJson(tr.response.body)}</pre>`);
   }
-  const WALLET_OPTS = { digital_wallets_buttons_only: true, digital_wallets_include_methods: ['google_pay', 'apple_pay'] };
+  const WALLET_OPTS = { digital_wallets_buttons_only: true, digital_wallets_include_methods: ['google_pay'] }; // Apple Pay: domain not verified yet
   const toolkitCode = (id, wallets) => `<script src="https://sandboxcheckouttoolkit.rapyd.net"><\/script>
 <div id="rapyd-checkout"></div>
 
@@ -839,7 +840,7 @@
     pay_button_color: "#000000",
     close_on_complete: true,${wallets ? `
     digital_wallets_buttons_only: true,
-    digital_wallets_include_methods: ["google_pay", "apple_pay"],` : ''}
+    digital_wallets_include_methods: ["google_pay"],` : ''}
   });
   checkout.displayCheckout();
 
@@ -876,12 +877,12 @@
       set((m.trace ? traceHtml(m.trace, 1, t('devMethods'), !API) : '') + section(0, '', t('devFilterNote'), `<p>${esc(t('devPick'))}</p>`));
       return;
     }
-    const kind = state.mode === 'link' ? 'link' : state.mode === 'one' ? 'all' : state.mode === 'wallets' ? 'card' : state.methodKey;
+    const kind = state.mode === 'link' ? 'link' : state.mode === 'one' ? 'all' : state.mode === 'wallets' || state.methodKey === 'wallets' ? 'card' : state.methodKey;
     const c = await getCheckout(kind);
     if (c.error) { set(c.trace ? traceHtml(c.trace, 1) : ''); return; }
     set(traceHtml(c.trace, 1, null, c.recorded) + (state.mode === 'link'
       ? section(3, t('devBrowser'), t('devBrowserLink'), `<pre>${hlCode(`<a href="${c.url}">${t('linkBtn')}</a>`)}</pre>`)
-      : section(3, t('devBrowser'), t('devBrowserTk'), `<pre>${hlCode(toolkitCode(c.id, state.mode === 'wallets'))}</pre>`)));
+      : section(3, t('devBrowser'), t('devBrowserTk'), `<pre>${hlCode(toolkitCode(c.id, state.mode === 'wallets' || state.methodKey === 'wallets'))}</pre>`)));
   }
   // Every operation on the current payment, newest first: the browser's call to your server, then Rapyd's request and response.
   function renderAction() {
@@ -980,13 +981,15 @@
     let t; const onScroll = () => { clearTimeout(t); t = setTimeout(fix, 120); };
     addEventListener('scroll', onScroll, { passive: true });
   }
+  const mountMethod = (key) => key === 'wallets' ? mountToolkit('card', true) : mountToolkit(key);
   async function mountToolkit(kind, wallets = false) {
     $('#tk-go')?.remove();
     const seq = ++mountSeq;
     freshHost();
     const wrap = $('#toolkit-wrap');
     // Per-method: right under the chosen button; otherwise at the end of the option.
-    const chosen = !wallets && kind !== 'all' && $('#methods button[aria-pressed="true"]');
+    const chosen = state.mode === 'per' && kind !== 'all' && $('#methods button[aria-pressed="true"]');
+    wrap.classList.toggle('wallets-only', wallets);
     $('#tk-test-cards').hidden = wallets || !(kind === 'all' || kind === 'card'); // the one-button Toolkit opens on card (Worker sends card first)
     if (chosen) { chosen.after(wrap); keepInView(chosen); }
     else document.querySelector(`.option-body[data-for="${wallets ? 'wallets' : 'one'}"]`).append(wrap);
@@ -1044,7 +1047,10 @@
     if (m.error) { box.replaceChildren(); return; }
     const wrap = $('#toolkit-wrap');
     if (box.contains(wrap)) box.after(wrap); // keep the Toolkit host alive while the buttons are rebuilt
-    box.replaceChildren(...[...m.list].sort((a, b) => a.label.localeCompare(b.label, state.lang)).map((x) => {
+    const wallets = [...new Set((cardInfo()?.brands || []).flatMap((b) => b.wallets || []))];
+    const WL = { es: 'Billetera digital', en: 'Digital wallet', pt: 'Carteira digital' };
+    const list = SHOW_WALLETS && wallets.includes('google_pay') ? [...m.list, { key: 'wallets', label: WL[state.lang] || WL.es, logos: [{ text: 'G Pay' }], names: ['Google Pay'] }] : m.list;
+    box.replaceChildren(...[...list].sort((a, b) => a.label.localeCompare(b.label, state.lang)).map((x) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.setAttribute('aria-pressed', String(state.methodKey === x.key));
@@ -1057,7 +1063,7 @@
       b.append(logos, txt);
       b.addEventListener('click', () => {
         box.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === b)));
-        state.methodKey = x.key; resetTrail(); renderDev(); mountToolkit(x.key);
+        state.methodKey = x.key; resetTrail(); renderDev(); mountMethod(x.key);
       });
       return b;
     }));
@@ -1377,7 +1383,7 @@
     wRadio.disabled = !wallets.length;
     wRadio.closest('.option').classList.toggle('is-disabled', !wallets.length);
     // Hidden until Google Pay / Apple Pay are enabled and the domain is verified (PENDIENTES): no button that fails.
-    wRadio.closest('.option').hidden = !SHOW_WALLETS || !wallets.length;
+    wRadio.closest('.option').hidden = true; // wallets live in the per-method list (same Toolkit, buttons-only)
     $('#wallets-desc').textContent = wallets.length ? `${t('optWalletsDesc')} (${wallets.join(', ')})` : t('noWallets')(t('countries')[state.country]);
     if (!wallets.length && state.mode === 'wallets') document.querySelector('input[name="pay"][value="link"]').click();
     const plink = PAYMENT_LINKS[state.country];
@@ -1411,7 +1417,7 @@
     if (state.mode === 'link') prepareLink();
     if (state.mode === 'one') mountToolkit('all');
     else if (state.mode === 'wallets') mountToolkit('card', true); // buttons-only fails ("Algo salió mal") when the checkout has several categories
-    else if (state.mode === 'per' && state.methodKey) mountToolkit(state.methodKey);
+    else if (state.mode === 'per' && state.methodKey) mountMethod(state.methodKey);
   }
   function changeCountry(k) {
     apm.key = null; state.apmTrace = null; $('#apm-result').hidden = true;
