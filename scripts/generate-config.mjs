@@ -1,6 +1,6 @@
 // Creates the sandbox checkouts and writes config.json. Exits 1 on any API failure.
 import { writeFile } from 'node:fs/promises';
-import { COUNTRIES } from '../worker/index.mjs';
+import { COUNTRIES, defaultCardType } from '../worker/index.mjs';
 import { activeCards, rapyd } from './rapyd.mjs';
 
 const keys = { accessKey: process.env.RAPYD_ACCESS_KEY, secretKey: process.env.RAPYD_SECRET_KEY };
@@ -114,8 +114,8 @@ try {
       const list = await rapyd('get', `/v1/payment_methods/countries/${cc.toLowerCase()}?currency=${currency}`, null, keys);
       const brands = activeCards(list);
       for (const b of brands) if (b.image && !(await fetch(b.image, { method: 'HEAD' }).then((r) => r.ok).catch(() => false))) b.image = null;
-      const visa = brands.find((b) => b.brand === 'visa');
-      const type = visa ? (visa.types.find((t) => /credit/.test(t)) || visa.types[0]) : brands[0]?.types[0];
+      // Same type the Worker charges, so the form asks exactly that type's required fields.
+      const type = defaultCardType(list.filter((m) => m.category === 'card' && m.status === 1));
       let requiredTrace;
       const req = type ? await rapyd('get', `/v1/payment_methods/${type}/required_fields`, null, { ...keys, onTrace: (tr) => { requiredTrace = tr; } }) : null;
       // Per category, up to 2 Rapyd icons that actually load (many return 403), for the per-method buttons.

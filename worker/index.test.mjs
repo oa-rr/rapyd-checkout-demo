@@ -15,6 +15,10 @@ test('maskBody hides card number and cvv', () => {
 });
 
 const env = { RAPYD_ACCESS_KEY: 'rak_test', RAPYD_SECRET_KEY: 'rsk_test' };
+// GET required_fields answer used by every mocked card type (module-level cache in the Worker keeps the first one).
+const REQ = { type: 'any', fields: [...['number', 'expiration_month', 'expiration_year', 'cvv'].map((name) => ({ name, is_required: true })),
+  ...['name', 'customer_identification_type', 'customer_identification_number'].map((name) => ({ name, is_required: false }))], payment_method_options: [{ name: '3d_required' }] };
+const required = (url) => url.includes('/required_fields') && new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: REQ }));
 const call = (path, init = {}) => worker.fetch(new Request('https://w.example' + path, { ...init, headers: { origin: 'https://oa-rr.github.io', 'content-type': 'application/json', ...(init.headers || {}) } }), env);
 
 test('rejects unknown countries, malformed ids and bad cards without calling Rapyd', async () => {
@@ -27,6 +31,7 @@ test('rejects unknown countries, malformed ids and bad cards without calling Rap
 test('capture=false reaches Rapyd and the response trace never carries keys or the card', async () => {
   const sent = [];
   globalThis.fetch = async (url, init) => {
+    if (required(url)) return required(url);
     sent.push({ url, body: init.body && JSON.parse(init.body) });
     const data = url.includes('payment_methods') ? [{ type: 'co_credit_visa_card', category: 'card', status: 1 }] : { id: 'payment_' + 'a'.repeat(32), status: 'ACT', captured: false };
     return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
@@ -43,6 +48,7 @@ test('capture=false reaches Rapyd and the response trace never carries keys or t
 test('country-specific required card fields (e.g. Peru ID) reach Rapyd; unsafe extras are rejected', async () => {
   const sent = [];
   globalThis.fetch = async (url, init) => {
+    if (required(url)) return required(url);
     sent.push({ url, body: init.body && JSON.parse(init.body) });
     const data = url.includes('payment_methods') ? [{ type: 'pe_visa_i_card', category: 'card', status: 1 }] : { id: 'payment_' + 'b'.repeat(32), status: 'CLO', captured: true };
     return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
@@ -61,6 +67,7 @@ test('country-specific required card fields (e.g. Peru ID) reach Rapyd; unsafe e
 test('3DS on/off reaches Rapyd as payment_method_options.3d_required', async () => {
   const sent = [];
   globalThis.fetch = async (url, init) => {
+    if (required(url)) return required(url);
     sent.push({ url, body: init.body && JSON.parse(init.body) });
     const data = url.includes('payment_methods') ? [{ type: 'co_credit_visa_card', category: 'card', status: 1 }] : { id: 'payment_' + 'c'.repeat(32), status: 'ACT' };
     return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
@@ -77,6 +84,7 @@ test('complete payment (sandbox) derives param1/param2 from the payment category
   const sent = [];
   let payment;
   globalThis.fetch = async (url, init) => {
+    if (required(url)) return required(url);
     sent.push({ url, method: init.method, body: init.body && JSON.parse(init.body) });
     const data = init.method === 'GET' ? payment : { id, status: 'CLO' };
     return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
@@ -129,6 +137,7 @@ test('checkout sends capture only for card-only checkouts (Rapyd rejects APM pay
 test('authorize-only direct payments prefer a card type Rapyd lets you cancel (void)', async () => {
   const sent = [];
   globalThis.fetch = async (url, init) => {
+    if (required(url)) return required(url);
     if (url.includes('payment_methods')) return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: [
       { type: 'mx_credit_visa_card', category: 'card', status: 1, is_cancelable: false },
       { type: 'mx_visa_f_card', category: 'card', status: 1, is_cancelable: true }] }));
@@ -138,4 +147,23 @@ test('authorize-only direct payments prefer a card type Rapyd lets you cancel (v
   const card = { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' };
   await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'MX', capture: false, card }) });
   assert.equal(sent.at(-1).payment_method.type, 'mx_visa_f_card');
+});
+
+test('direct card body follows required_fields: only declared fields/options, missing required ones reported', async () => {
+  const { buildCardPayment, defaultCardType } = await import('./index.mjs');
+  const card = { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' };
+  const base = { type: 't', card, extra: {}, threeDs: false, capture: true, amount: 900, currency: 'ARS', urls: {} };
+  // AR-like: no name field, no 3DS option -> neither is sent.
+  const ar = buildCardPayment({ ...base, required: { fields: ['number', 'expiration_month', 'expiration_year', 'cvv'].map((name) => ({ name, is_required: true })), payment_method_options: [] } });
+  assert.deepEqual(Object.keys(ar.payment_method.fields).sort(), ['cvv', 'expiration_month', 'expiration_year', 'number']);
+  assert.equal(ar.payment_method_options, undefined);
+  // BR-like: installments option is filled; 3DS sent when declared.
+  const br = buildCardPayment({ ...base, required: { fields: [{ name: 'number', is_required: true }], payment_method_options: [{ name: 'installments' }, { name: '3d_required' }] } });
+  assert.deepEqual(br.payment_method_options, { '3d_required': false, installments: '1' });
+  // PE-like: a required extra that is absent is reported, not sent to Rapyd.
+  const pe = buildCardPayment({ ...base, required: { fields: [{ name: 'number', is_required: true }, { name: 'customer_identification_number', is_required: true }] } });
+  assert.deepEqual(pe.missing, ['customer_identification_number']);
+  // Visa cancelable credit first.
+  assert.equal(defaultCardType([{ type: 'x_debit_visa_card' }, { type: 'x_credit_visa_card' }, { type: 'x_mastercard_card', is_cancelable: true }]), 'x_credit_visa_card');
+  assert.equal(defaultCardType([{ type: 'x_credit_visa_card' }, { type: 'x_visa_card', is_cancelable: true }]), 'x_visa_card');
 });

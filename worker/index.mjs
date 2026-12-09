@@ -57,6 +57,43 @@ async function methodsFor(env, country) {
   return r.ok ? methodsCache.get(country) : { list: [], trace: r.trace, error: true };
 }
 
+const requiredCache = new Map();
+async function requiredFieldsFor(env, type) {
+  if (requiredCache.has(type)) return requiredCache.get(type);
+  const r = await rapyd(env, 'get', `/v1/payment_methods/${type}/required_fields`);
+  if (r.ok) requiredCache.set(type, r);
+  return r;
+}
+
+// Same rule as scripts/generate-config.mjs, so the page form and the payment use one type:
+// Visa first, cancelable (voidable) before not, credit before others.
+export function defaultCardType(cards) {
+  const visa = cards.filter((x) => /visa/.test(x.type));
+  return (visa.length ? visa : cards).slice().sort((a, b) => (!!b.is_cancelable - !!a.is_cancelable) || (/credit/.test(b.type) - /credit/.test(a.type)))[0]?.type;
+}
+
+export const CARD_BASE = ['number', 'expiration_month', 'expiration_year', 'cvv', 'name'];
+// Builds POST /v1/payments from GET required_fields: only fields and options the type declares; missing required ones are reported.
+export function buildCardPayment({ type, required, card, extra, threeDs, capture, amount, currency, customer, urls }) {
+  const allowed = new Map((required.fields || []).map((f) => [f.name, f]));
+  const values = { ...Object.fromEntries(CARD_BASE.map((k) => [k, card[k]])), ...extra };
+  const fields = Object.fromEntries(Object.entries(values).filter(([k, v]) => allowed.has(k) && v));
+  const missing = [...allowed.values()].filter((f) => f.is_required && !fields[f.name] && !['token', 'merchant_custom_token'].includes(f.name)).map((f) => f.name);
+  if (missing.length) return { missing };
+  const opts = new Set((required.payment_method_options || []).map((o) => o.name));
+  const payment_method_options = {
+    ...(opts.has('3d_required') ? { '3d_required': threeDs } : {}),
+    ...(opts.has('installments') ? { installments: '1' } : {}),
+  };
+  return {
+    amount, currency, capture, merchant_reference_id: `store-${Date.now()}`,
+    payment_method: { type, fields },
+    ...(Object.keys(payment_method_options).length ? { payment_method_options } : {}),
+    ...(customer ? { customer } : {}),
+    ...urls,
+  };
+}
+
 function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
 }
@@ -89,6 +126,15 @@ export default {
 
     // Checkout page: hosted link or Toolkit, optionally filtered to one category. capture only on card-only checkouts:
     // Rapyd rejects any non-card payment whose checkout carries capture (ERROR_CREATE_PAYMENT_CAPTURE_FOR_CARD_METHODS_ONLY).
+    // The card type the direct payment charges and its live required_fields, so the form asks exactly those.
+    if (url.pathname === '/required' && req.method === 'GET') {
+      const r = await methodsFor(env, country);
+      if (r.error) return json({ trace: r.trace, error: 'rapyd' }, 502, origin);
+      const type = defaultCardType(r.list.filter((x) => x.category === 'card'));
+      if (!type) return json({ error: 'no_card_method' }, 404, origin);
+      const rf = await requiredFieldsFor(env, type);
+      return json({ type, required: rf.data, trace: rf.trace, error: rf.ok ? undefined : 'rapyd' }, rf.ok ? 200 : 502, origin);
+    }
     if (url.pathname === '/checkout' && req.method === 'POST') {
       const category = q.category && CATEGORIES.includes(q.category) ? q.category : null;
       const r = await rapyd(env, 'post', '/v1/checkout', {
@@ -101,31 +147,31 @@ export default {
       return json({ id: r.data?.id, redirect_url: r.data?.redirect_url, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }
 
-    // Direct card payment (merchant handles card data, PCI DSS Level 1).
+    // Direct card payment (merchant handles card data, PCI DSS Level 1). Uses exactly the card type the page shows
+    // and builds the request from that type's required_fields, because each type accepts a different set.
     if (url.pathname === '/payments' && req.method === 'POST') {
       const card = q.card || {};
       if (!/^\d{12,19}$/.test(card.number || '') || !/^\d{2}$/.test(card.expiration_month || '') || !/^\d{2}$/.test(card.expiration_year || '') || !/^\d{3,4}$/.test(card.cvv || '')) return json({ error: 'bad_card' }, 400, origin);
-      // Extra fields some countries require for cards (e.g. Peru: customer_identification_*), from required_fields.
       const extra = q.extra && typeof q.extra === 'object' ? q.extra : {};
-      const BASE = ['number', 'expiration_month', 'expiration_year', 'cvv', 'name'];
       const keys = Object.keys(extra);
-      if (keys.length > 5 || keys.some((k) => BASE.includes(k) || !/^[a-z_]{1,40}$/.test(k) || typeof extra[k] !== 'string' || extra[k].length > 64)) return json({ error: 'bad_fields' }, 400, origin);
+      if (keys.length > 5 || keys.some((k) => CARD_BASE.includes(k) || !/^[a-z_]{1,40}$/.test(k) || typeof extra[k] !== 'string' || extra[k].length > 64)) return json({ error: 'bad_fields' }, 400, origin);
       const r = await methodsFor(env, country);
-      // Authorize-only payments use a type Rapyd can cancel (void); otherwise credit Visa first.
-      const visa = r.list.filter((x) => x.category === 'card' && /visa/.test(x.type))
-        .sort((a, b) => (!capture && !!b.is_cancelable - !!a.is_cancelable) || /credit/.test(b.type) - /credit/.test(a.type)).map((x) => x.type);
-      let last;
-      for (const type of visa) {
-        last = await rapyd(env, 'post', '/v1/payments', {
-          amount: C.total, currency: C.currency, capture, merchant_reference_id: `store-${Date.now()}`,
-          payment_method: { type, fields: { number: card.number, expiration_month: card.expiration_month, expiration_year: card.expiration_year, cvv: card.cvv, ...(card.name ? { name: String(card.name).slice(0, 64) } : {}), ...extra } },
-          payment_method_options: { '3d_required': q.three_ds === true },
-          complete_payment_url: back('exito'), error_payment_url: back('error'),
-        });
-        if (last.ok) break;
+      const cards = r.list.filter((x) => x.category === 'card');
+      const type = cards.some((x) => x.type === q.type) ? q.type : defaultCardType(cards);
+      if (!type) return json({ error: 'no_card_method' }, 502, origin);
+      const rf = await requiredFieldsFor(env, type);
+      if (!rf.ok) return json({ trace: rf.trace, error: 'rapyd' }, 502, origin);
+      let customer;
+      if (rf.data.payment_options?.some((o) => o.name === 'customer' && o.is_required)) {
+        const cu = await rapyd(env, 'post', '/v1/customers', { name: card.name || 'John Doe', email: 'john.doe@example.com', phone_number: '+14155550100' });
+        if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
+        customer = cu.data.id;
       }
-      if (!last) return json({ error: 'no_card_method' }, 502, origin);
-      return json({ payment: last.data, trace: last.trace, error: last.ok ? undefined : 'rapyd' }, last.ok ? 200 : 502, origin);
+      const body = buildCardPayment({ type, required: rf.data, card, extra, threeDs: q.three_ds === true, capture,
+        amount: C.total, currency: C.currency, customer, urls: { complete_payment_url: back('exito'), error_payment_url: back('error') } });
+      if (body.missing) return json({ error: 'missing_fields', missing: body.missing }, 400, origin);
+      const p = await rapyd(env, 'post', '/v1/payments', body);
+      return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
     }
 
     // Sandbox only: simulate the third party completing a pending APM payment. Params depend on the category

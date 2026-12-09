@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LATAM SE Store · Pago</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='black'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800'>A</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='black' rx='16'/><text x='16' y='21.5' font-size='14' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800'>SE</text></svg>">
 <meta name="api-base" content="https://rapyd-checkout-demo-api.store-demo-se.workers.dev">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,7 +24,7 @@
   button { font: inherit; cursor: pointer; color: inherit; }
   .wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
   .condensed { font-weight: 800; letter-spacing: -.02em; }
-  .logo-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--black); color: var(--white); font-size: 1rem; margin-right: 10px; vertical-align: middle; letter-spacing: 0; }
+  .logo-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--black); color: var(--white); font-size: .8rem; margin-right: 10px; vertical-align: middle; letter-spacing: 0; }
 
   /* Announcement + header */
   .announce { background: var(--black); color: var(--white); text-align: center; font-size: .85rem; font-weight: 700; padding: 7px 16px; }
@@ -231,7 +231,7 @@
     <button class="menu-btn" type="button" data-i18n-label="menu">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </button>
-    <a class="logo condensed" href="#"><span class="logo-mark" aria-hidden="true">L</span>LATAM SE Store</a>
+    <a class="logo condensed" href="#"><span class="logo-mark" aria-hidden="true">SE</span>LATAM SE Store</a>
     <nav class="cats" data-i18n-label="categories">
       <a href="#" data-i18n="navProducts"></a><a href="#" data-i18n="navNew"></a><a href="#" data-i18n="navGifts"></a><a href="#" data-i18n="navCollections"></a><a href="#" data-i18n="navSale"></a>
     </nav>
@@ -570,7 +570,7 @@
   // if none matches, a Rapyd icon that GitHub Actions verified loads, else the method's name.
   const LOGO = (f) => `logos/${f}.png`;
   const CARD_LOGOS = { visa: 'visa', mastercard: 'master', amex: 'amex', diners: 'diners', elo: 'elo', hipercard: 'hipercard',
-    naranja: 'naranja', cabal: 'cabal', argencard: 'argencard', codensa: 'codensa', tarjetashopping: 'shopping', cencosud: 'cencosud' };
+    discover: 'discover', naranja: 'naranja', cabal: 'cabal', argencard: 'argencard', codensa: 'codensa', tarjetashopping: 'shopping', cencosud: 'cencosud' };
   const APM_LOGOS = [[/\bpse\b/i, 'pse_logo'], [/nequi/i, 'nequi'], [/efecty/i, 'efecty'], [/bre-?b/i, 'bre-b'], [/\bpix\b/i, 'pix'],
     [/oxxo/i, 'oxxo'], [/7-?eleven/i, '7eleven'], [/spei/i, 'spei'], [/yape/i, 'yape'], [/pago ?efectivo/i, 'pago-efectivo'],
     [/khipu/i, 'khipu'], [/rapi ?pago/i, 'rapi-pago'], [/pago ?f[aá]cil/i, 'pago-facil'], [/boleto/i, 'boleto-bancario'],
@@ -968,7 +968,17 @@
   }
 
   // Re-runs everything that depends on country, language or capture.
+  // Live: the card type the Worker charges and its required_fields (config.json is only the fallback).
+  async function loadRequired() {
+    const cc = state.country;
+    if (!API || cardInfo()?.live) return;
+    const r = await api(`/required?country=${cc}`).catch(() => ({ ok: false }));
+    if (!r.ok) return;
+    cfg = cfg || {}; cfg.cards = cfg.cards || {};
+    cfg.cards[cc] = { ...cfg.cards[cc], live: true, required: { type: r.data.type, fields: r.data.required.fields, payment_method_options: r.data.required.payment_method_options.map((o) => o.name), trace: r.data.trace } };
+  }
   async function refresh() {
+    await loadRequired();
     renderStatic();
     renderDev();
     await renderMethods(); // the per-method Toolkit mounts under a button, so the buttons must exist first
@@ -1012,7 +1022,7 @@
     if (!API) { show('err', 'noApi', () => ' ' + t('noApiBody')); return; }
     const btn = $('#direct-btn'); btn.setAttribute('aria-disabled', 'true');
     show('info', 'loading');
-    const r = await api('/payments', { country: state.country, capture: state.capture, three_ds: state.threeDs, card, extra }).catch(() => ({ ok: false, data: {} }));
+    const r = await api('/payments', { country: state.country, type: cardInfo()?.required?.type, capture: state.capture, three_ds: state.threeDs, card, extra }).catch(() => ({ ok: false, data: {} }));
     btn.removeAttribute('aria-disabled');
     state.directTrace = { trace: r.data.trace, payment: r.data.payment };
     renderDev();
