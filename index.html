@@ -224,7 +224,7 @@
   .dev h3 { margin: 0 0 4px; font-size: .9rem; color: #fff; display: flex; gap: 10px; align-items: baseline; }
   .dev h3 .n { background: #fff; color: #000; font-weight: 800; padding: 0 7px; }
   .dev .note { margin: 0 0 10px; color: #9A9A9A; }
-  .dev pre { margin: 0; background: #1A1A1A; border: 1px solid #2A2A2A; padding: 12px; overflow: auto; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; max-height: 420px; }
+  .dev pre { margin: 0; background: #1A1A1A; border: 1px solid #2A2A2A; padding: 12px; overflow: auto; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; max-height: 420px; }
   .dev .verb { color: #000; background: #8EE3A6; font-weight: 800; padding: 0 6px; margin-right: 8px; }
   .dev .verb.get { background: #8EC5FF; }
   .dev .url { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
@@ -632,7 +632,7 @@
   const state = {
     lang: T[params.get('lang')] ? params.get('lang') : (T[read('lang')] ? read('lang') : 'es'),
     country: COUNTRIES[params.get('country')] ? params.get('country') : (COUNTRIES[read('country')] ? read('country') : 'CO'),
-    capture: true, threeDs: true, mode: 'link', methodKey: null, payment: null, action: null, busy: false,
+    capture: true, threeDs: true, mode: 'link', methodKey: null, payment: null, actions: [], busy: false,
   };
   if (!API) state.country = 'CO';
   let cfg = null;
@@ -783,9 +783,12 @@
       ? section(3, t('devBrowser'), t('devBrowserLink'), `<pre>${hlCode(`<a href="${c.url}">${t('linkBtn')}</a>`)}</pre>`)
       : section(3, t('devBrowser'), t('devBrowserTk'), `<pre>${hlCode(toolkitCode(c.id, state.mode === 'wallets'))}</pre>`)));
   }
+  // Every operation on the current payment, newest first: the browser's call to your server, then Rapyd's request and response.
   function renderAction() {
-    const a = state.action;
-    $('#dev-action').innerHTML = a ? traceHtml(a.trace, 1, `${t('devAction')}: ${a.label}`) : '';
+    $('#dev-action').innerHTML = state.actions.map((a) =>
+      section(0, `${t('devAction')}: ${a.label}`, t('devDirectBrowser'),
+        `<pre>${hlCode(a.op ? `await fetch("/api/pagos/${a.id}/${a.op}", { method: "POST" });` : `await fetch("/api/pagos/${a.id}");`)}</pre>`)
+      + traceHtml(a.trace, 1)).join('');
   }
   function logEvent(name, detail, isErr) {
     events.unshift({ at: new Date().toLocaleTimeString(T[state.lang].html), name, detail, isErr });
@@ -833,7 +836,7 @@
     state.opsNote = t('working'); renderOps();
     const r = await api(`/payments/${state.payment.id}/${op}`, {}).catch(() => ({ ok: false, data: {} }));
     state.busy = false;
-    state.action = { label: `${label} (${op === 'cancel' ? 'DELETE /v1/payments/{id}' : op === 'refund' ? 'POST /v1/refunds' : op === 'complete' ? 'POST /v1/payments/completePayment' : 'POST /v1/payments/{id}/capture'})`, trace: r.data.trace };
+    state.actions.unshift({ op, id: state.payment.id, label: `${label} (${op === 'cancel' ? 'DELETE /v1/payments/{id}' : op === 'refund' ? 'POST /v1/refunds' : op === 'complete' ? 'POST /v1/payments/completePayment' : 'POST /v1/payments/{id}/capture'})`, trace: r.data.trace });
     renderAction();
     $('#dev').querySelector('.dev-scroll').scrollTop = 0;
     logEvent(`${op}`, r.data.result ? { id: r.data.result.id, status: r.data.result.status } : { error: r.data.error }, !r.ok);
@@ -847,6 +850,7 @@
     show(op === 'cancel' || op === 'refund' ? 'info' : 'ok', key, () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
   }
   function setPayment(p) {
+    if (p?.id !== state.payment?.id) { state.actions = []; renderAction(); }
     state.payment = p; state.opsNote = ''; renderOps();
     if (p && !document.body.classList.contains('dev-on') && window.matchMedia('(max-width: 900px)').matches) setDev(true);
   }
@@ -978,7 +982,7 @@
     // Argentina (Bapro: ERROR_CREATE_PAYMENT) and Panama (Pay Pros: asks an undeclared field): nothing works by API yet.
   };
   const cleanName = (n) => n.replace(/^(online bank payment|bank transfer payment|Cash Payments through|Cash Payments)\s+/i, '')
-    .replace(/\s*\/\s*Cash Payments\s*$/i, '').replace(/\s+(Payments\s+)?(Recurrent in|Colombia|in Brazil|Peru|Mexico)$/i, '').trim();
+    .replace(/\s*\/\s*Cash Payments\s*$/i, '').replace(/\s+(Payments\s+)?(Recurrent in|Colombia|in Brazil|Peru|Mexico)$/i, '').trim().replace(/^./, (c) => c.toUpperCase());
   const nameKey = (n) => cleanName(n).toLowerCase().replace(/villas?\b/, 'villa').replace(/[^a-z]/g, '');
   const apm = { key: null, required: new Map() };
   async function apmCategories() {
@@ -1085,7 +1089,11 @@
     // visual_codes may be an image (data: or https URL) or plain text such as Mexico's SPEI CLABE.
     const visual = Object.entries(p.visual_codes || {}).filter(([, v]) => typeof v === 'string' && v);
     const images = visual.filter(([, v]) => /^(data:image\/|https:\/\/)/.test(v));
-    const codes = [...Object.entries(p.textual_codes || {}), ...visual.filter((x) => !images.includes(x))].filter(([, v]) => v);
+    const all = [...Object.entries(p.textual_codes || {}), ...visual.filter((x) => !images.includes(x))].filter(([, v]) => v);
+    // A code that is a URL (Banamex, PagoEfectivo's cipUrl) is where the shopper pays: a button, not text.
+    const links = all.filter(([, v]) => /^https:\/\//.test(v)).map(([, v]) => v);
+    const codes = all.filter(([, v]) => !/^https?:\/\//.test(v));
+    if (!p.redirect_url && links.length) parts.push(`<p><a class="btn" id="apm-go" target="_blank" rel="noopener">${esc(t('apmGo'))}</a></p>`);
     if (codes.length === 1) parts.push(`<p>${esc(t('apmCode'))}: <span class="code">${esc(codes[0][1])}</span></p>`);
     else if (codes.length) parts.push(`<p>${esc(t('apmCode'))}:</p><ul>${codes.map(([k, v]) => `<li>${esc(k)}: <span class="code">${esc(v)}</span></li>`).join('')}</ul>`);
     if (images.length) parts.push('<p data-qr></p>');
@@ -1093,7 +1101,8 @@
     if (steps.length) parts.push(`<ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`);
     parts.push(`<p class="small-note" style="margin:10px 0 0">${esc(t('apmCompleteHint'))}</p>`);
     box.innerHTML = parts.join('');
-    if (p.redirect_url && /^https:\/\//.test(p.redirect_url)) box.querySelector('#apm-go').href = p.redirect_url;
+    const go = /^https:\/\//.test(p.redirect_url || '') ? p.redirect_url : links[0];
+    if (go && box.querySelector('#apm-go')) box.querySelector('#apm-go').href = go;
     if (images.length) { const img = document.createElement('img'); img.src = images[0][1]; img.alt = 'QR'; img.width = 180; box.querySelector('[data-qr]').append(img); }
     box.hidden = false;
   }
@@ -1248,7 +1257,7 @@
   function changeCountry(k) {
     apm.key = null; state.apmTrace = null; $('#apm-result').hidden = true;
     state.country = k; save('country', k);
-    state.methodKey = null; state.directTrace = null; state.action = null; setPayment(null); hideMsg();
+    state.methodKey = null; state.directTrace = null; setPayment(null); hideMsg();
     refresh();
   }
 
@@ -1304,7 +1313,7 @@
   $('#card-form').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
   $('#dev-toggle').addEventListener('click', () => setDev(true));
   $('#dev-close').addEventListener('click', () => setDev(false));
-  $('#dev-clear').addEventListener('click', () => { events.length = 0; renderEvents(); });
+  $('#dev-clear').addEventListener('click', () => { events.length = 0; state.actions = []; renderEvents(); renderAction(); });
 
   // Mobile summary reuses the desktop summary markup.
   $('[data-summary-slot]').append($('[data-summary]').cloneNode(true));
@@ -1315,7 +1324,7 @@
   let pending3ds = null;
   try { pending3ds = sessionStorage.getItem('pending3ds'); sessionStorage.removeItem('pending3ds'); } catch {}
   if (API && estado && /^payment_[0-9a-f]{32}$/.test(pending3ds || '')) {
-    api(`/payments/${pending3ds}`).then((r) => { if (r.ok && r.data.payment) { state.action = { label: 'GET /v1/payments/{id}', trace: r.data.trace }; renderAction(); setPayment(r.data.payment); } }).catch(() => {});
+    api(`/payments/${pending3ds}`).then((r) => { if (r.ok && r.data.payment) { setPayment(r.data.payment); state.actions = [{ id: r.data.payment.id, label: 'GET /v1/payments/{id}', trace: r.data.trace }]; renderAction(); } }).catch(() => {});
   }
   if (estado === 'exito') show('ok', 'retOk', () => ' ' + t('retOkBody'));
   else if (estado === 'error') show('err', 'retErr', () => ' ' + t('retErrBody'));
