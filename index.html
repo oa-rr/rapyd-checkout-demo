@@ -911,7 +911,7 @@
     const ok = saveOk();
     document.querySelectorAll('[data-save]').forEach((b) => { b.disabled = !API || (!ok && b.dataset.save !== ''); b.setAttribute('aria-pressed', String(saveType() === b.dataset.save)); });
     $('#save-desc').innerHTML = ['', 'recurring', 'unscheduled'].map((k) => `<li class="${k === saveType() ? 'on' : ''}">${esc(S.desc[k])}</li>`).join('')
-      + `<li>${esc(ok ? S.scope : S.unsupported(t('countries')[state.country]))}</li>`;
+      + `<li>${esc(ok || !cardInfo()?.live ? S.scope : S.unsupported(t('countries')[state.country]))}</li>`; // no verdict until /required loaded
   }
   function renderStored() {
     const box = $('#stored'), p = state.payment, S = SV();
