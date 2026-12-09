@@ -52,7 +52,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+      # deploy-pages sometimes cannot see the artifact right after upload ("No artifacts named github-pages"); retry once.
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy-retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
       - name: Fail visibly if Rapyd failed
         if: steps.gen.outcome == 'failure'
