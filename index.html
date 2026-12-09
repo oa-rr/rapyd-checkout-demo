@@ -932,7 +932,7 @@
       logos.append(...x.logos.map(logoEl));
       const txt = document.createElement('span');
       const l1 = document.createElement('span'); l1.className = 'm-label'; l1.textContent = x.label;
-      const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = [...x.names].sort((a, b) => a.localeCompare(b, state.lang)).join(', ');
+      const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = [...new Set(x.names.map(cleanName))].sort((a, b) => a.localeCompare(b, state.lang)).join(', ');
       txt.append(l1, l2);
       b.append(logos, txt);
       b.addEventListener('click', () => {
