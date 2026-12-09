@@ -505,7 +505,16 @@
     .forEach((n) => window.addEventListener(n, (e) => logEvent(n, e.detail, /Failure|Expired/.test(n))));
 
   // ---- Toolkit: one instance at a time; the host div is replaced so the previous iframe is removed.
+  // Every toolkit instance listens to all window messages, so the previous one must be closed (closeCheckout
+  // removes its listener and iframe) or it answers the new iframe's messages and can remove it.
+  let tk = null;
+  function closeTk() {
+    if (!tk) return;
+    try { tk.closeCheckout(); } catch { /* already closed itself (close_on_complete) */ }
+    tk = null;
+  }
   function freshHost() {
+    closeTk();
     const host = document.createElement('div');
     host.id = 'rapyd-checkout'; host.className = 'toolkit-host';
     $('#rapyd-checkout').replaceWith(host);
@@ -523,7 +532,8 @@
     (slot || document.querySelector(`.option-body[data-for="${key === 'all' ? 'one' : 'per'}"]`)).append(wrap);
     wrap.hidden = false;
     hideMsg();
-    new RapydCheckoutToolkit({ id, pay_button_text: t('payBtn'), pay_button_color: '#000000', close_on_complete: true }).displayCheckout();
+    tk = new RapydCheckoutToolkit({ id, pay_button_text: t('payBtn'), pay_button_color: '#000000', close_on_complete: true });
+    tk.displayCheckout();
     logEvent('displayCheckout()', { id });
   }
   function unmountToolkit() {
