@@ -3,3 +3,5 @@ _site/
 node_modules/
 PENDIENTES-ALEJO.md
 worker/.wrangler/
+.playwright-mcp/
+__pycache__/

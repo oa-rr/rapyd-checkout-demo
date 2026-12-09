@@ -1,12 +1,15 @@
 # rapyd-checkout-demo
 
-Demo de checkout **sandbox** de Rapyd ("LATAM SE Store") para el equipo de sales engineering, publicada en GitHub Pages. Países: AR, BR, CL, CO, MX, PA, PE.
+**Live site: https://oa-rr.github.io/rapyd-checkout-demo/**
 
-- `index.html`: tienda "LATAM SE Store" en el paso de pago (link alojado, Toolkit con todos los medios, Toolkit de billeteras digitales, Toolkit por medio, tarjeta directa por API con capture y 3DS, y capturar/anular/reembolsar/completar pago), en ES/EN/PT, con una vista técnica a la derecha (petición firmada, respuesta de Rapyd, código del Toolkit y eventos en vivo). Lee `config.json`.
-- `scripts/generate-config.mjs`: crea los checkouts de Colombia con `POST /v1/checkout` y guarda, por país, las tarjetas activas hoy y sus campos requeridos; escribe `config.json`.
-- `worker/`: Cloudflare Worker (sandbox) que firma las llamadas en vivo: checkouts por país, pago directo, capture, void, refund y complete payment.
-- `.github/workflows/pages.yml`: corre diario, a mano y en cada push; publica en Pages. Si Rapyd falla, mantiene el último `config.json` y el job queda en rojo.
+Rapyd **sandbox** checkout demo ("LATAM SE Store") for the LATAM sales engineering team, published on GitHub Pages. Countries: AR, BR, CL, CO, MX, PA, PE. The UI is in Spanish, English and Portuguese.
 
-Única configuración: los secretos `RAPYD_ACCESS_KEY` y `RAPYD_SECRET_KEY` (llaves del sandbox). No hay llaves en el repo ni en la página.
+- `index.html`: the store at the payment step: hosted payment link, reusable Payment Link, Toolkit with every method, Toolkit digital wallets, Toolkit one button per method, and direct card by API (capture on/off, 3DS on/off), plus capture / void / refund / complete payment. A technical view on the right shows the signed request, Rapyd's response, the Toolkit code and live events. Reads `config.json`.
+- `worker/`: Cloudflare Worker (sandbox) that signs every live call: payment methods and required fields per country, checkouts, direct payments, capture, void, refund and complete payment. Deployed by hand with `npx wrangler deploy`.
+- `scripts/generate-config.mjs`: creates the Colombia checkouts with `POST /v1/checkout` and stores, per country, the card brands active today and their required fields; writes `config.json`.
+- `.github/workflows/pages.yml`: runs daily, by hand and on every push; publishes to Pages. If Rapyd fails it keeps the last `config.json` and the job ends red.
+- `logos/`: one 80×40 logo set for card brands and payment methods.
 
-Arquitectura (diagramas de contexto, despliegue, componentes, datos, flujos y CI/CD): [docs/architecture.md](docs/architecture.md).
+Configuration: the sandbox keys as GitHub repository secrets and Worker secrets (`RAPYD_ACCESS_KEY`, `RAPYD_SECRET_KEY`). There are no keys in the repo or in the page.
+
+Architecture diagrams: [docs/architecture.md](docs/architecture.md).

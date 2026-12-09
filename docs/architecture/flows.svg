@@ -1,0 +1,283 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1895" viewBox="0 0 1800 1895" role="img" aria-label="LATAM SE Store: payment flows">
+<title>LATAM SE Store: payment flows</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+<rect x="0" y="0" width="1800" height="1895" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="30" y="44" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="28" font-weight="bold" fill="#111" text-anchor="start">LATAM SE Store: payment flows</text>
+<text x="30" y="72" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#444" text-anchor="start">What each option does, step by step, and where it can fail. Every Rapyd call goes through the Worker; nothing retries by itself.</text>
+<rect x="30" y="110" width="1740" height="330" rx="16" fill="#fbfbfb" stroke="#c3c8d0" stroke-width="2"/>
+<text x="46" y="136" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#333" text-anchor="start">1. DIRECT CARD (API)</text>
+<text x="46" y="155" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#555" text-anchor="start" font-style="italic">merchant handles card data (PCI DSS Level 1)</text>
+<rect x="50" y="180" width="260" height="120" rx="10" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2.5"/>
+<text x="180.0" y="205" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">GET /required</text>
+<text x="180.0" y="225" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">page asks the Worker for</text>
+<text x="180.0" y="241" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">the card type it will charge</text>
+<text x="180.0" y="257" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">and that type&#x27;s fields</text>
+<polyline points="310,240 340,240" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="325.0" cy="222" r="12" fill="#111"/>
+<text x="325.0" y="227" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">1</text>
+<rect x="340" y="180" width="260" height="120" rx="10" fill="#fff4dc" stroke="#e08a00" stroke-width="2.5"/>
+<text x="470.0" y="205" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Type + required_fields</text>
+<text x="470.0" y="225" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">Visa, not restricted, voidable</text>
+<text x="470.0" y="241" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">first; cached per isolate</text>
+<polyline points="600,240 630,240" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="615.0" cy="222" r="12" fill="#111"/>
+<text x="615.0" y="227" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">2</text>
+<rect x="630" y="180" width="260" height="120" rx="10" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2.5"/>
+<text x="760.0" y="205" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Card form</text>
+<text x="760.0" y="225" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">only fields Rapyd marks</text>
+<text x="760.0" y="241" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">required (MX hides name,</text>
+<text x="760.0" y="257" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">PE asks document)</text>
+<polyline points="890,240 920,240" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="905.0" cy="222" r="12" fill="#111"/>
+<text x="905.0" y="227" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">3</text>
+<rect x="920" y="180" width="260" height="120" rx="10" fill="#fff4dc" stroke="#e08a00" stroke-width="2.5"/>
+<text x="1050.0" y="205" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">POST /payments</text>
+<text x="1050.0" y="225" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">amount fixed per country;</text>
+<text x="1050.0" y="241" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">customer created if required;</text>
+<text x="1050.0" y="257" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">3d_required, installments</text>
+<polyline points="1180,240 1210,240" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="1195.0" cy="222" r="12" fill="#111"/>
+<text x="1195.0" y="227" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">4</text>
+<rect x="1210" y="180" width="260" height="120" rx="10" fill="#fdeaea" stroke="#c0392b" stroke-width="2.5"/>
+<text x="1340.0" y="205" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">POST /v1/payments</text>
+<text x="1340.0" y="225" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">CLO paid, or ACT when</text>
+<text x="1340.0" y="241" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">capture=false, or ACT +</text>
+<text x="1340.0" y="257" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">redirect_url for 3DS</text>
+<polyline points="1470,240 1500,240" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="1485.0" cy="222" r="12" fill="#111"/>
+<text x="1485.0" y="227" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">5</text>
+<rect x="1500" y="180" width="260" height="120" rx="10" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2.5"/>
+<text x="1630.0" y="205" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Result on the page</text>
+<text x="1630.0" y="225" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">3DS: id kept in sessionStorage,</text>
+<text x="1630.0" y="241" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">redirect, return, then</text>
+<text x="1630.0" y="257" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">GET /payments/:id</text>
+<rect x="630" y="340" width="260" height="80" rx="10" fill="#ffffff" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="760.0" y="365" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">400 from the Worker</text>
+<text x="760.0" y="385" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">bad_card, bad_fields or</text>
+<text x="760.0" y="401" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">missing_fields: no Rapyd call</text>
+<polyline points="760.0,300 760.0,340" fill="none" stroke="#c0392b" stroke-width="2.4" stroke-dasharray="9 7" marker-end="url(#a)"/>
+<rect x="1210" y="340" width="260" height="80" rx="10" fill="#ffffff" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="1340.0" y="365" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Rapyd declines</text>
+<text x="1340.0" y="385" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">502 with the trace; the page</text>
+<text x="1340.0" y="401" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">shows Rapyd&#x27;s message</text>
+<polyline points="1340.0,300 1340.0,340" fill="none" stroke="#c0392b" stroke-width="2.4" stroke-dasharray="9 7" marker-end="url(#a)"/>
+<rect x="30" y="460" width="1740" height="330" rx="16" fill="#fbfbfb" stroke="#c3c8d0" stroke-width="2"/>
+<text x="46" y="486" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#333" text-anchor="start">2. TOOLKIT OR HOSTED PAGE, ANY METHOD</text>
+<text x="46" y="505" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#555" text-anchor="start" font-style="italic">Rapyd&#x27;s UI collects the payment details</text>
+<rect x="50" y="530" width="260" height="120" rx="10" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2.5"/>
+<text x="180.0" y="555" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Choose an option</text>
+<text x="180.0" y="575" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">one Toolkit, digital wallets,</text>
+<text x="180.0" y="591" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">one button per method,</text>
+<text x="180.0" y="607" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">or the hosted page link</text>
+<polyline points="310,590 340,590" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="325.0" cy="572" r="12" fill="#111"/>
+<text x="325.0" y="577" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">6</text>
+<rect x="340" y="530" width="260" height="120" rx="10" fill="#fff4dc" stroke="#e08a00" stroke-width="2.5"/>
+<text x="470.0" y="555" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">POST /checkout</text>
+<text x="470.0" y="575" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">category filter per button;</text>
+<text x="470.0" y="591" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">capture only on card-only</text>
+<text x="470.0" y="607" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">checkouts</text>
+<polyline points="600,590 630,590" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="615.0" cy="572" r="12" fill="#111"/>
+<text x="615.0" y="577" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">7</text>
+<rect x="630" y="530" width="260" height="120" rx="10" fill="#fdeaea" stroke="#c0392b" stroke-width="2.5"/>
+<text x="760.0" y="555" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">POST /v1/checkout</text>
+<text x="760.0" y="575" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">returns the checkout id</text>
+<text x="760.0" y="591" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">and redirect_url</text>
+<polyline points="890,590 920,590" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="905.0" cy="572" r="12" fill="#111"/>
+<text x="905.0" y="577" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">8</text>
+<rect x="920" y="530" width="260" height="120" rx="10" fill="#eef1f6" stroke="#5b6b85" stroke-width="2.5"/>
+<text x="1050.0" y="555" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Toolkit iframe</text>
+<text x="1050.0" y="575" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">mounted right under the</text>
+<text x="1050.0" y="591" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">chosen button; one instance</text>
+<text x="1050.0" y="607" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">at a time</text>
+<polyline points="1180,590 1210,590" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="1195.0" cy="572" r="12" fill="#111"/>
+<text x="1195.0" y="577" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">9</text>
+<rect x="1210" y="530" width="260" height="120" rx="10" fill="#eef1f6" stroke="#5b6b85" stroke-width="2.5"/>
+<text x="1340.0" y="555" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Toolkit event</text>
+<text x="1340.0" y="575" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">success, failure or pending</text>
+<text x="1340.0" y="591" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">(APM: status ACT)</text>
+<polyline points="1470,590 1500,590" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="1485.0" cy="572" r="12" fill="#111"/>
+<text x="1485.0" y="577" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">10</text>
+<rect x="1500" y="530" width="260" height="120" rx="10" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2.5"/>
+<text x="1630.0" y="555" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Result on the page</text>
+<text x="1630.0" y="575" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">pending APM shows</text>
+<text x="1630.0" y="591" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">Complete payment</text>
+<rect x="630" y="690" width="260" height="80" rx="10" fill="#ffffff" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="760.0" y="715" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Rapyd rejects the checkout</text>
+<text x="760.0" y="735" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">502 with the trace, e.g. capture</text>
+<text x="760.0" y="751" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">on a non-card checkout</text>
+<polyline points="760.0,650 760.0,690" fill="none" stroke="#c0392b" stroke-width="2.4" stroke-dasharray="9 7" marker-end="url(#a)"/>
+<rect x="1210" y="690" width="260" height="80" rx="10" fill="#ffffff" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="1340.0" y="715" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Payment failure event</text>
+<text x="1340.0" y="735" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">the page shows the error</text>
+<text x="1340.0" y="751" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">from the Toolkit</text>
+<polyline points="1340.0,650 1340.0,690" fill="none" stroke="#c0392b" stroke-width="2.4" stroke-dasharray="9 7" marker-end="url(#a)"/>
+<rect x="30" y="810" width="1740" height="330" rx="16" fill="#fbfbfb" stroke="#c3c8d0" stroke-width="2"/>
+<text x="46" y="836" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#333" text-anchor="start">3. COMPLETE A PENDING APM (SANDBOX)</text>
+<text x="46" y="855" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#555" text-anchor="start" font-style="italic">simulates the shopper paying at the bank, wallet or cash point</text>
+<rect x="50" y="880" width="260" height="120" rx="10" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2.5"/>
+<text x="180.0" y="905" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Complete payment</text>
+<text x="180.0" y="925" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">button in the operations</text>
+<text x="180.0" y="941" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">panel for APM status ACT</text>
+<polyline points="310,940 340,940" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="325.0" cy="922" r="12" fill="#111"/>
+<text x="325.0" y="927" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">11</text>
+<rect x="340" y="880" width="260" height="120" rx="10" fill="#fff4dc" stroke="#e08a00" stroke-width="2.5"/>
+<text x="470.0" y="905" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">POST /payments/:id/complete</text>
+<text x="470.0" y="925" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">Worker reads the payment</text>
+<text x="470.0" y="941" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">to learn its category</text>
+<polyline points="600,940 630,940" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="615.0" cy="922" r="12" fill="#111"/>
+<text x="615.0" y="927" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">12</text>
+<rect x="630" y="880" width="260" height="120" rx="10" fill="#fdeaea" stroke="#c0392b" stroke-width="2.5"/>
+<text x="760.0" y="905" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">GET /v1/payments/:id</text>
+<text x="760.0" y="925" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">payment_method_type_</text>
+<text x="760.0" y="941" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">category, codes, amount</text>
+<polyline points="890,940 920,940" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="905.0" cy="922" r="12" fill="#111"/>
+<text x="905.0" y="927" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">13</text>
+<rect x="920" y="880" width="260" height="120" rx="10" fill="#fff4dc" stroke="#e08a00" stroke-width="2.5"/>
+<text x="1050.0" y="905" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Params by category</text>
+<text x="1050.0" y="925" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">bank_redirect: rapyd/success</text>
+<text x="1050.0" y="941" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">bank_transfer: code, amount</text>
+<text x="1050.0" y="957" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">cash, ewallet: none</text>
+<polyline points="1180,940 1210,940" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="1195.0" cy="922" r="12" fill="#111"/>
+<text x="1195.0" y="927" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">14</text>
+<rect x="1210" y="880" width="260" height="120" rx="10" fill="#fdeaea" stroke="#c0392b" stroke-width="2.5"/>
+<text x="1340.0" y="905" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">completePayment</text>
+<text x="1340.0" y="925" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">POST /v1/payments/</text>
+<text x="1340.0" y="941" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">completePayment</text>
+<polyline points="1470,940 1500,940" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="1485.0" cy="922" r="12" fill="#111"/>
+<text x="1485.0" y="927" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">15</text>
+<rect x="1500" y="880" width="260" height="120" rx="10" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2.5"/>
+<text x="1630.0" y="905" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Checkout updated</text>
+<text x="1630.0" y="925" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">status CLO in the checkout</text>
+<text x="1630.0" y="941" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">message and the panel</text>
+<rect x="340" y="1040" width="260" height="80" rx="10" fill="#ffffff" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="470.0" y="1065" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">400 not_apm</text>
+<text x="470.0" y="1085" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">cards cannot be completed</text>
+<polyline points="470.0,1000 470.0,1040" fill="none" stroke="#c0392b" stroke-width="2.4" stroke-dasharray="9 7" marker-end="url(#a)"/>
+<rect x="1210" y="1040" width="260" height="80" rx="10" fill="#ffffff" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="1340.0" y="1065" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Rapyd refuses</text>
+<text x="1340.0" y="1085" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">502 with the trace; the</text>
+<text x="1340.0" y="1101" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">panel shows the message</text>
+<polyline points="1340.0,1000 1340.0,1040" fill="none" stroke="#c0392b" stroke-width="2.4" stroke-dasharray="9 7" marker-end="url(#a)"/>
+<rect x="30" y="1160" width="1740" height="330" rx="16" fill="#fbfbfb" stroke="#c3c8d0" stroke-width="2"/>
+<text x="46" y="1186" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#333" text-anchor="start">4. CAPTURE, VOID, REFUND</text>
+<text x="46" y="1205" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#555" text-anchor="start" font-style="italic">on the payment the page just made</text>
+<rect x="50" y="1230" width="260" height="120" rx="10" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2.5"/>
+<text x="180.0" y="1255" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Operations panel</text>
+<text x="180.0" y="1275" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">buttons by state: capture</text>
+<text x="180.0" y="1291" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">and void when authorized,</text>
+<text x="180.0" y="1307" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">refund when paid</text>
+<polyline points="310,1290 340,1290" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="325.0" cy="1272" r="12" fill="#111"/>
+<text x="325.0" y="1277" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">16</text>
+<rect x="340" y="1230" width="260" height="120" rx="10" fill="#fff4dc" stroke="#e08a00" stroke-width="2.5"/>
+<text x="470.0" y="1255" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">POST /payments/:id/op</text>
+<text x="470.0" y="1275" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">capture | cancel | refund;</text>
+<text x="470.0" y="1291" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">id must match payment_</text>
+<text x="470.0" y="1307" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">plus 32 hex</text>
+<polyline points="600,1290 630,1290" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="615.0" cy="1272" r="12" fill="#111"/>
+<text x="615.0" y="1277" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">17</text>
+<rect x="630" y="1230" width="260" height="120" rx="10" fill="#fdeaea" stroke="#c0392b" stroke-width="2.5"/>
+<text x="760.0" y="1255" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Rapyd call</text>
+<text x="760.0" y="1275" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">capture: POST .../capture (body &#x27;&#x27;)</text>
+<text x="760.0" y="1291" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">void: DELETE /v1/payments/:id</text>
+<text x="760.0" y="1307" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">(is_cancelable types only)</text>
+<text x="760.0" y="1323" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">refund: POST /v1/refunds (full)</text>
+<polyline points="890,1290 920,1290" fill="none" stroke="#111" stroke-width="2.4" marker-end="url(#a)"/>
+<circle cx="905.0" cy="1272" r="12" fill="#111"/>
+<text x="905.0" y="1277" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">18</text>
+<rect x="920" y="1230" width="260" height="120" rx="10" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2.5"/>
+<text x="1050.0" y="1255" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Checkout updated</text>
+<text x="1050.0" y="1275" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">new status in the checkout</text>
+<text x="1050.0" y="1291" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">message and the panel</text>
+<rect x="340" y="1390" width="260" height="80" rx="10" fill="#ffffff" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="470.0" y="1415" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">404 bad id</text>
+<text x="470.0" y="1435" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">malformed payment id:</text>
+<text x="470.0" y="1451" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">no Rapyd call</text>
+<polyline points="470.0,1350 470.0,1390" fill="none" stroke="#c0392b" stroke-width="2.4" stroke-dasharray="9 7" marker-end="url(#a)"/>
+<rect x="630" y="1390" width="260" height="80" rx="10" fill="#ffffff" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="760.0" y="1415" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Rapyd refuses</text>
+<text x="760.0" y="1435" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">502 with the trace; the</text>
+<text x="760.0" y="1451" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" fill="#333" text-anchor="middle">panel shows the message</text>
+<polyline points="760.0,1350 760.0,1390" fill="none" stroke="#c0392b" stroke-width="2.4" stroke-dasharray="9 7" marker-end="url(#a)"/>
+<rect x="30" y="1510" width="1740" height="355" rx="14" fill="#ffffff" stroke="#c3c8d0" stroke-width="2"/>
+<text x="50" y="1540" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#111" text-anchor="start">HOW TO READ THIS</text>
+<rect x="50" y="1555" width="26" height="18" rx="4" fill="#e8f6ec" stroke="#2e8b57" stroke-width="2"/>
+<text x="84" y="1569" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#222" text-anchor="start">Browser (store page)</text>
+<rect x="256.0" y="1555" width="26" height="18" rx="4" fill="#fff4dc" stroke="#e08a00" stroke-width="2"/>
+<text x="290.0" y="1569" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#222" text-anchor="start">Worker</text>
+<rect x="366.8" y="1555" width="26" height="18" rx="4" fill="#fdeaea" stroke="#c0392b" stroke-width="2"/>
+<text x="400.8" y="1569" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#222" text-anchor="start">Rapyd sandbox</text>
+<rect x="525.2" y="1555" width="26" height="18" rx="4" fill="#eef1f6" stroke="#5b6b85" stroke-width="2"/>
+<text x="559.2" y="1569" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#222" text-anchor="start">Rapyd UI in the browser</text>
+<rect x="751.6" y="1555" width="26" height="18" rx="4" fill="#ffffff" stroke="#c0392b" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="785.6" y="1569" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#222" text-anchor="start">Failure path</text>
+<circle cx="62" cy="1606" r="12" fill="#111"/>
+<text x="62" y="1611" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">1</text>
+<text x="82" y="1610" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The page asks the Worker which card type it will charge.</text>
+<circle cx="62" cy="1632" r="12" fill="#111"/>
+<text x="62" y="1637" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">2</text>
+<text x="82" y="1636" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The Worker picks it (Visa, not restricted, voidable first) and returns that type&#x27;s required_fields.</text>
+<circle cx="62" cy="1658" r="12" fill="#111"/>
+<text x="62" y="1663" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">3</text>
+<text x="82" y="1662" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The shopper fills only the required fields; the browser sends them to the Worker (sandbox only).</text>
+<circle cx="62" cy="1684" r="12" fill="#111"/>
+<text x="62" y="1689" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">4</text>
+<text x="82" y="1688" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The Worker builds POST /v1/payments from required_fields, with the amount fixed per country.</text>
+<circle cx="62" cy="1710" r="12" fill="#111"/>
+<text x="62" y="1715" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">5</text>
+<text x="82" y="1714" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">Rapyd answers paid, authorized or 3DS; the page shows it and opens the operations panel.</text>
+<circle cx="62" cy="1736" r="12" fill="#111"/>
+<text x="62" y="1741" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">6</text>
+<text x="82" y="1740" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">Picking an option asks the Worker for a checkout (filtered to one category per button).</text>
+<circle cx="62" cy="1762" r="12" fill="#111"/>
+<text x="62" y="1767" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">7</text>
+<text x="82" y="1766" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The Worker creates it at Rapyd.</text>
+<circle cx="62" cy="1788" r="12" fill="#111"/>
+<text x="62" y="1793" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">8</text>
+<text x="82" y="1792" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The page mounts Rapyd&#x27;s Toolkit with the checkout id (or opens the hosted page).</text>
+<circle cx="62" cy="1814" r="12" fill="#111"/>
+<text x="62" y="1819" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">9</text>
+<text x="82" y="1818" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The shopper pays inside Rapyd&#x27;s iframe; the Toolkit fires an event in the page.</text>
+<circle cx="62" cy="1840" r="12" fill="#111"/>
+<text x="62" y="1845" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">10</text>
+<text x="82" y="1844" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The page shows the result; a pending APM gets the Complete payment button.</text>
+<circle cx="932" cy="1606" r="12" fill="#111"/>
+<text x="932" y="1611" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">11</text>
+<text x="952" y="1610" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">Complete payment calls the Worker with the payment id.</text>
+<circle cx="932" cy="1632" r="12" fill="#111"/>
+<text x="932" y="1637" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">12</text>
+<text x="952" y="1636" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The Worker reads the payment to learn its category.</text>
+<circle cx="932" cy="1658" r="12" fill="#111"/>
+<text x="932" y="1663" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">13</text>
+<text x="952" y="1662" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">It picks param1/param2 for that category.</text>
+<circle cx="932" cy="1684" r="12" fill="#111"/>
+<text x="932" y="1689" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">14</text>
+<text x="952" y="1688" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">It calls completePayment.</text>
+<circle cx="932" cy="1710" r="12" fill="#111"/>
+<text x="932" y="1715" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">15</text>
+<text x="952" y="1714" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The checkout and the panel show the new status (CLO).</text>
+<circle cx="932" cy="1736" r="12" fill="#111"/>
+<text x="932" y="1741" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">16</text>
+<text x="952" y="1740" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">Capture, void or refund calls the Worker with the payment id.</text>
+<circle cx="932" cy="1762" r="12" fill="#111"/>
+<text x="932" y="1767" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">17</text>
+<text x="952" y="1766" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The Worker makes the matching Rapyd call.</text>
+<circle cx="932" cy="1788" r="12" fill="#111"/>
+<text x="932" y="1793" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">18</text>
+<text x="952" y="1792" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">The checkout and the panel show the new status.</text>
+<circle cx="932" cy="1814" r="12" fill="#111"/>
+<text x="932" y="1819" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">19</text>
+<text x="952" y="1818" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">Known gaps: a double click creates two payments (new idempotency key per call); the Worker does not check that</text>
+<text x="952" y="1832" font-family="DejaVu Sans, Verdana, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" fill="#222" text-anchor="start">an id came from this demo; refunds are always full.</text>
+</svg>

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 10 * * *' # daily, 05:17 Bogotá
+    - cron: '17 10 * * *' # daily, 05:17 Bogota
   workflow_dispatch:
 
 permissions:
@@ -45,8 +45,8 @@ jobs:
         if: steps.gen.outcome == 'failure'
         run: |
           curl -fsS "${{ steps.pages.outputs.base_url }}/config.json" -o _site/config.json \
-            && echo "::warning::Se mantiene el último config.json publicado." \
-            || echo "::warning::No hay config.json publicado aún; la página mostrará el aviso de configuración."
+            && echo "::warning::Keeping the last published config.json." \
+            || echo "::warning::No config.json published yet; the page will show the setup notice."
       - name: Build site
         run: cp -r index.html logos _site/
       - uses: actions/upload-pages-artifact@v5
@@ -64,5 +64,5 @@ jobs:
       - name: Fail visibly if Rapyd failed
         if: steps.gen.outcome == 'failure'
         run: |
-          echo "::error::La API de Rapyd falló: se publicó el último config.json bueno. Revisa el paso 'Create sandbox checkouts'."
+          echo "::error::The Rapyd API failed: the last good config.json was published. Check the 'Create sandbox checkouts' step."
           exit 1
