@@ -924,7 +924,7 @@
     if (m.error) { box.replaceChildren(); return; }
     const wrap = $('#toolkit-wrap');
     if (box.contains(wrap)) box.after(wrap); // keep the Toolkit host alive while the buttons are rebuilt
-    box.replaceChildren(...m.list.map((x) => {
+    box.replaceChildren(...[...m.list].sort((a, b) => a.label.localeCompare(b.label, state.lang)).map((x) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.setAttribute('aria-pressed', String(state.methodKey === x.key));
@@ -932,7 +932,7 @@
       logos.append(...x.logos.map(logoEl));
       const txt = document.createElement('span');
       const l1 = document.createElement('span'); l1.className = 'm-label'; l1.textContent = x.label;
-      const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = x.names.join(', ');
+      const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = [...x.names].sort((a, b) => a.localeCompare(b, state.lang)).join(', ');
       txt.append(l1, l2);
       b.append(logos, txt);
       b.addEventListener('click', () => {
@@ -1005,7 +1005,7 @@
       const own = x.types.filter((y) => v.own?.includes(y.type));
       const rest = { ...x, types: x.types.filter((y) => !own.includes(y)) };
       return [...own.map((y) => ({ key: y.type, types: [y], label: `${y.name} (${t('apmOnce')})`, logos: apmLogos([y.name]) })), ...(rest.types.length ? [rest] : [])];
-    }).map((x) => /_rec_/.test(x.types[0].type) && x.types.length === 1 ? { ...x, label: `${x.types[0].name} (${t('apmRec')})` } : x);
+    }).map((x) => /_rec_/.test(x.types[0].type) && x.types.length === 1 ? { ...x, label: `${x.types[0].name} (${t('apmRec')})` } : x).sort((a, b) => a.label.localeCompare(b.label, state.lang));
   }
   async function renderApm() {
     const cats = await apmCategories();
@@ -1094,7 +1094,7 @@
   function renderApmResult(p) {
     const box = $('#apm-result');
     const parts = [];
-    if (p.redirect_url) parts.push(`<p><a class="btn" id="apm-go" target="_blank" rel="noopener">${esc(t('apmGo'))}</a></p>`);
+    if (p.redirect_url) parts.push(`<p><a class="btn" id="apm-go">${esc(t('apmGo'))}</a></p>`);
     // visual_codes may be an image (data: or https URL) or plain text such as Mexico's SPEI CLABE.
     const visual = Object.entries(p.visual_codes || {}).filter(([, v]) => typeof v === 'string' && v);
     const images = visual.filter(([, v]) => /^(data:image\/|https:\/\/)/.test(v));
@@ -1102,7 +1102,7 @@
     // A code that is a URL (Banamex, PagoEfectivo's cipUrl) is where the shopper pays: a button, not text.
     const links = all.filter(([, v]) => /^https:\/\//.test(v)).map(([, v]) => v);
     const codes = all.filter(([, v]) => !/^https?:\/\//.test(v));
-    if (!p.redirect_url && links.length) parts.push(`<p><a class="btn" id="apm-go" target="_blank" rel="noopener">${esc(t('apmGo'))}</a></p>`);
+    if (!p.redirect_url && links.length) parts.push(`<p><a class="btn" id="apm-go">${esc(t('apmGo'))}</a></p>`);
     if (codes.length === 1) parts.push(`<p>${esc(t('apmCode'))}: <span class="code">${esc(codes[0][1])}</span></p>`);
     else if (codes.length) parts.push(`<p>${esc(t('apmCode'))}:</p><ul>${codes.map(([k, v]) => `<li>${esc(k)}: <span class="code">${esc(v)}</span></li>`).join('')}</ul>`);
     if (images.length) parts.push('<p data-qr></p>');
@@ -1111,7 +1111,10 @@
     parts.push(`<p class="small-note" style="margin:10px 0 0">${esc(t('apmCompleteHint'))}</p>`);
     box.innerHTML = parts.join('');
     const go = /^https:\/\//.test(p.redirect_url || '') ? p.redirect_url : links[0];
-    if (go && box.querySelector('#apm-go')) box.querySelector('#apm-go').href = go;
+    if (go && box.querySelector('#apm-go')) {
+      box.querySelector('#apm-go').href = go;
+      box.querySelector('#apm-go').addEventListener('click', () => { try { sessionStorage.setItem('pending3ds', p.id); } catch {} });
+    }
     if (images.length) { const img = document.createElement('img'); img.src = images[0][1]; img.alt = 'QR'; img.width = 180; box.querySelector('[data-qr]').append(img); }
     box.hidden = false;
   }
@@ -1333,12 +1336,21 @@
   const estado = params.get('estado');
   let pending3ds = null;
   try { pending3ds = sessionStorage.getItem('pending3ds'); sessionStorage.removeItem('pending3ds'); } catch {}
-  if (API && estado && /^payment_[0-9a-f]{32}$/.test(pending3ds || '')) {
-    api(`/payments/${pending3ds}`).then((r) => { if (r.ok && r.data.payment) { setPayment(r.data.payment); state.actions = [{ id: r.data.payment.id, label: 'GET /v1/payments/{id}', trace: r.data.trace }]; renderAction(); } }).catch(() => {});
+  const back = API && estado && /^payment_[0-9a-f]{32}$/.test(pending3ds || '');
+  if (back) {
+    // The return URL only says the shopper came back; the payment's status says whether it is paid.
+    api(`/payments/${pending3ds}`).then((r) => { if (r.ok && r.data.payment) { const p = r.data.payment;
+      if (p.status === 'ACT') show('info', 'apmPending', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
+      else if (p.status === 'CLO') show('ok', 'stCompleted', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
+      else showReturn();
+      setPayment(p); state.actions = [{ id: r.data.payment.id, label: 'GET /v1/payments/{id}', trace: r.data.trace }]; renderAction(); } else showReturn(); }).catch(showReturn);
   }
+  function showReturn() {
   if (estado === 'exito') show('ok', 'retOk', () => ' ' + t('retOkBody'));
   else if (estado === 'error') show('err', 'retErr', () => ' ' + t('retErrBody'));
   else if (estado === 'cancelado') show('info', 'retCancel', () => ' ' + t('retCancelBody'));
+  }
+  if (!back) showReturn();
 
   const ready = fetch('config.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((c) => { if (c?.langs) cfg = c; }).catch(() => {});
   renderStatic();
