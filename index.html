@@ -245,6 +245,69 @@
     body.dev-on .dev { position: fixed; inset: 0; height: auto; z-index: 10; border-left: 0; }
     .dev .ops { flex-basis: 28%; }
   }
+
+  /* ---- iOS-style glass: a soft colour field behind, frosted translucent panels on top ---- */
+  :root {
+    --glass: rgba(255,255,255,.56); --glass-strong: rgba(255,255,255,.74); --glass-edge: rgba(255,255,255,.72);
+    --glass-blur: blur(22px) saturate(180%);
+    --glass-shadow: 0 1px 0 rgba(255,255,255,.85) inset, 0 10px 30px -12px rgba(40,44,80,.18), 0 2px 6px -2px rgba(40,44,80,.08);
+    background: #F3F4F8;
+  }
+  body::before {
+    content: ""; position: fixed; inset: -10vmax; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(38vmax 30vmax at 12% 18%, #D9D2FF 0%, transparent 62%),
+      radial-gradient(34vmax 28vmax at 88% 12%, #CFE6FF 0%, transparent 60%),
+      radial-gradient(40vmax 32vmax at 78% 78%, #D2F3E4 0%, transparent 62%),
+      radial-gradient(30vmax 26vmax at 18% 88%, #FFE1D3 0%, transparent 60%),
+      #F3F4F8;
+    filter: saturate(115%);
+  }
+  .glass, header.site, aside.summary, details.mobile-summary, .option, .methods button:not(.btn), .apm-result, .next, .test-cards,
+  details.country ul, .seg, .lang, details.country > summary, #tk-go {
+    background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow);
+  }
+  header.site { position: sticky; top: 0; z-index: 15; border-width: 0 0 1px; border-bottom-color: rgba(255,255,255,.6); box-shadow: 0 1px 0 rgba(0,0,0,.05); }
+  aside.summary { background: var(--glass-strong); border-radius: 24px; padding: 28px; }
+  .line, .perks { border-color: rgba(0,0,0,.08); }
+  .thumb { background: rgba(255,255,255,.7); box-shadow: 0 1px 0 #fff inset, 0 6px 16px -8px rgba(40,44,80,.25); border-radius: 16px; }
+  .option { border-radius: 18px; transition: background .2s, box-shadow .2s, transform .2s; }
+  .option:hover { background: var(--glass-strong); }
+  .option:has(input:checked) { background: var(--glass-strong); border-color: rgba(0,0,0,.85); box-shadow: inset 0 0 0 1px rgba(0,0,0,.85), 0 14px 34px -16px rgba(40,44,80,.35); }
+  .methods button:not(.btn) { border-radius: 14px; transition: background .2s, box-shadow .2s; }
+  .methods button:not(.btn):hover { background: var(--glass-strong); border-color: rgba(0,0,0,.4); }
+  .methods button[aria-pressed="true"] { background: rgba(255,255,255,.9); border-color: #000; box-shadow: inset 0 0 0 1px #000, 0 10px 26px -14px rgba(40,44,80,.4); }
+  .logos img, .logos .chip { background: rgba(255,255,255,.92); border-color: rgba(0,0,0,.08); }
+  .option-tag { background: rgba(255,255,255,.7); border: 1px solid rgba(0,0,0,.06); }
+  .apm-result, .next, .test-cards, #tk-go { border-radius: 16px; }
+  .card-form input, .card-form select { background: rgba(255,255,255,.65); border-color: rgba(0,0,0,.1); border-radius: 12px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .card-form input:focus, .card-form select:focus { background: rgba(255,255,255,.9); }
+  .msg { border-radius: 14px; border: 1px solid var(--glass-edge); border-left-width: 4px; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
+  .msg.ok { background: rgba(230,244,236,.72); border-left-color: var(--ok); }
+  .msg.err { background: rgba(251,233,236,.75); border-left-color: var(--err); }
+  .msg.info { background: rgba(255,255,255,.6); border-left-color: #000; }
+  .seg, .lang, details.country > summary { border-color: rgba(0,0,0,.12); }
+  .seg button { background: transparent; }
+  .seg button[aria-pressed="true"], .lang button[aria-pressed="true"] { background: #000; color: #fff; border-radius: 999px; }
+  details.country ul { border-radius: 16px; background: var(--glass-strong); }
+  .dot { background: rgba(255,255,255,.8); }
+  .impl-note { background: rgba(255,255,255,.55); border-radius: 0 12px 12px 0; }
+  details.mobile-summary { border-radius: 18px; }
+  .dev { background: rgba(12,12,16,.86); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
+  .dev-head { background: rgba(12,12,16,.7); }
+  .dev .ops { background: rgba(24,24,30,.82); }
+  .dev pre { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.08); border-radius: 10px; }
+  .dev-toggle { border-radius: 999px; background: rgba(0,0,0,.78); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); outline: 0; border: 1px solid rgba(255,255,255,.35); box-shadow: 0 10px 24px -10px rgba(0,0,0,.5); }
+  /* No frosted glass where it cannot render or the user asked for less transparency: solid panels instead. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    header.site, aside.summary, .option, .methods button:not(.btn), .apm-result, .next, .test-cards, details.country ul, #tk-go { background: #fff; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    body::before { display: none; }
+    header.site, aside.summary, details.mobile-summary, .option, .methods button:not(.btn), .apm-result, .next, .test-cards, details.country ul, .msg, #tk-go { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .option, .methods button { transition: none; } }
 </style>
 <script src="https://sandboxcheckouttoolkit.rapyd.net"></script>
 </head>
