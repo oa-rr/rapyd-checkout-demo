@@ -1349,6 +1349,7 @@
     api(`/payments/${pending3ds}`).then((r) => { if (r.ok && r.data.payment) { const p = r.data.payment;
       if (p.status === 'ACT') show('info', 'apmPending', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
       else if (p.status === 'CLO') show('ok', 'stCompleted', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
+      else if (/^(ERR|CAN|EXP)$/.test(p.status)) show('err', 'failTitle', () => ` ${p.failure_message || t('failDefault')} ID: ${p.id} · ${t('status')}: ${p.status}`);
       else showReturn();
       setPayment(p); state.actions = [{ id: r.data.payment.id, label: 'GET /v1/payments/{id}', trace: r.data.trace }]; renderAction(); $('#msg').scrollIntoView({ block: 'center' }); } else showReturn(); }).catch(showReturn);
   }
