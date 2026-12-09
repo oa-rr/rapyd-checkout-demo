@@ -957,6 +957,11 @@
       bank_transfer: ['br_pix_qi_bank'],
       cash: ['br_lotericas_cash', 'br_bradescobr_cash'], // CPF (person) variants; the CNPJ ones are for companies
     },
+    // Chile (tested 9 Dec 2026): banks below their minimum for this amount, Pay Pros (asks an undeclared field) and Khipu's demo bank are left out.
+    CL: {
+      bank_redirect: ['cl_bancodechile_bank', 'cl_transbank_webpay_bank', 'cl_bancoestado_kh_bank', 'cl_bancodechileedwardsciti_kh_bank', 'cl_bancofalabella_kh_bank', 'cl_bancobci_kh_bank', 'cl_scotiabank_kh_bank', 'cl_bancoitau_kh_bank', 'cl_bancoripley_kh_bank', 'cl_bancobice_kh_bank', 'cl_bancosecurity_kh_bank', 'cl_prepagolosheroes_kh_bank', 'cl_bancobiceempresas_kh_bank', 'cl_bancoconsorcioempresas_kh_bank', 'cl_bancodechileempresas_kh_bank', 'cl_bancoestadoempresas_kh_bank', 'cl_bancointernacionalempresas_kh_bank', 'cl_bancosecurityempresas_kh_bank', 'cl_bciempresarios_kh_bank', 'cl_itauempresas_kh_bank', 'cl_scotiabankempresas_kh_bank', 'cl_bancobcionestep_bank', 'cl_khipubank_bank', 'cl_bancoestadoonestep_bank', 'cl_itaubank_bank'],
+      cash: ['cl_serviestado_cash', 'cl_cajavecina_cash'],
+    },
   };
   const cleanName = (n) => n.replace(/^(online bank payment|Cash Payments through)\s+/i, '').replace(/\s+(Recurrent in|Colombia|in Brazil)$/i, '').trim();
   const nameKey = (n) => cleanName(n).toLowerCase().replace(/villas?\b/, 'villa').replace(/[^a-z]/g, '');
@@ -986,7 +991,7 @@
       const logos = document.createElement('span'); logos.className = 'logos'; logos.append(...x.logos.map(logoEl));
       const txt = document.createElement('span');
       const l1 = document.createElement('span'); l1.className = 'm-label'; l1.textContent = x.label;
-      const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = x.types.length > 3 ? `${x.types.length} ${t('apmPick').toLowerCase()}: ${x.types.slice(0, 3).map((y) => y.name).join(', ')}…` : x.types.map((y) => y.name).join(', ');
+      const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = x.types.slice(0, 3).map((y) => y.name).join(', ') + (x.types.length > 3 ? ` +${x.types.length - 3}` : '');
       txt.append(l1, l2); b.append(logos, txt);
       b.addEventListener('click', () => { apm.key = x.key; box.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); openApm(x); });
       return b;
