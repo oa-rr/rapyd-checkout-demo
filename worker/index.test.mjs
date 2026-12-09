@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { COUNTRIES, sign, maskBody, cardFirst } from './index.mjs';
+import worker, { COUNTRIES, sign, maskBody, cardFirst, fxFields, fxExpiration } from './index.mjs';
 import { sign as nodeSign } from '../scripts/rapyd.mjs';
 
 test('Web Crypto sign() matches the Node signer (and so the docs vector)', async () => {
@@ -199,4 +199,19 @@ test('cardFirst puts card first and keeps only the country\'s categories', () =>
   const list = [{ category: 'cash' }, { category: 'bank_redirect' }, { category: 'card' }, { category: 'cash' }];
   assert.deepEqual(cardFirst(list), ['card', 'bank_redirect', 'cash']);
   assert.deepEqual(cardFirst([{ category: 'cash' }]), ['cash']);
+});
+
+test('fxFields: off, buy (merchant price in USD) and sell (buyer price in local currency)', () => {
+  const C = { currency: 'COP', total: 900 };
+  assert.deepEqual(fxFields(undefined, C), { amount: 900, currency: 'COP' });
+  assert.deepEqual(fxFields('buy', C), { amount: 20, currency: 'USD', requested_currency: 'COP', fixed_side: 'buy' });
+  assert.deepEqual(fxFields('sell', C), { amount: 900, currency: 'COP', requested_currency: 'USD', fixed_side: 'sell' });
+  assert.deepEqual(fxFields('buy', { currency: 'USD', total: 50 }), { amount: 50, currency: 'USD' }, 'no FX when the buyer already pays in USD');
+  assert.deepEqual(fxFields('bogus', C), { amount: 900, currency: 'COP' });
+});
+
+test('fxExpiration: one day, clamped to the method limits', () => {
+  assert.equal(fxExpiration({}, 0), 86400);
+  assert.equal(fxExpiration({ maximum_expiration_seconds: 3600 }, 0), 3600);
+  assert.equal(fxExpiration({ minimum_expiration_seconds: 172800, maximum_expiration_seconds: 604800 }, 0), 172800);
 });

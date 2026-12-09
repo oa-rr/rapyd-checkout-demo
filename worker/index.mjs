@@ -15,6 +15,20 @@ export const COUNTRIES = {
 const LANGS = ['es', 'en', 'pt'];
 const CATEGORIES = ['card', 'bank_redirect', 'bank_transfer', 'ewallet', 'cash'];
 // The one-button checkout lists categories in the order sent (Rapyd docs): card first, then the country's others.
+// Optional FX (docs: creating-a-payment-with-fx). The merchant settles in USD.
+// buy: the price is in USD and the buyer pays its equivalent in local currency; sell: the price is local and the merchant gets USD.
+export const FX_USD_PRICE = 20;
+export function fxFields(fx, C) {
+  if (C.currency === 'USD' || !['buy', 'sell'].includes(fx)) return { amount: C.total, currency: C.currency };
+  return fx === 'buy'
+    ? { amount: FX_USD_PRICE, currency: 'USD', requested_currency: C.currency, fixed_side: 'buy' }
+    : { amount: C.total, currency: C.currency, requested_currency: 'USD', fixed_side: 'sell' };
+}
+// FX on an expirable method needs an expiration (ERROR_PAYMENT_FX_INVALID_EXPIRATION): one day, within the method's limits.
+export function fxExpiration(required, now = Date.now()) {
+  const secs = Math.min(Math.max(86400, required?.minimum_expiration_seconds || 0), required?.maximum_expiration_seconds || 86400);
+  return Math.floor(now / 1000) + secs;
+}
 export const cardFirst = (list) => CATEGORIES.filter((c) => list.some((x) => x.category === c));
 const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
   'language', 'merchant_reference_id', 'payment_method_type', 'payment_method_type_categories', 'captured', 'paid', 'refunded',
@@ -158,7 +172,7 @@ export default {
       const all = category ? null : await methodsFor(env, country);
       const categories = category ? [category] : all.error ? null : cardFirst(all.list);
       const r = await rapyd(env, 'post', '/v1/checkout', {
-        amount: C.total, country, currency: C.currency, language: lang, ...(category === 'card' ? { capture } : {}),
+        ...fxFields(q.fx, C), country, language: lang, ...(category === 'card' ? { capture } : {}),
         merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',
         page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
         complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
@@ -185,8 +199,10 @@ export default {
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
         customer = cu.data.id;
       }
-      const body = buildApmPayment({ type: m.type, required: rf.data, fields, amount: C.total, currency: C.currency, customer,
-        urls: { complete_payment_url: back('exito'), error_payment_url: back('error') } });
+      const { amount, currency, ...fx } = fxFields(q.fx, C);
+      const body = { ...buildApmPayment({ type: m.type, required: rf.data, fields, amount, currency, customer,
+        urls: { complete_payment_url: back('exito'), error_payment_url: back('error') } }), ...fx,
+        ...(fx.fixed_side ? { expiration: fxExpiration(rf.data) } : {}) };
       const p = await rapyd(env, 'post', '/v1/payments', body);
       return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
     }
@@ -211,8 +227,10 @@ export default {
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
         customer = cu.data.id;
       }
-      const body = buildCardPayment({ type, required: rf.data, card, extra, threeDs: q.three_ds === true, capture,
-        amount: C.total, currency: C.currency, customer, urls: { complete_payment_url: back('exito'), error_payment_url: back('error') } });
+      const { amount, currency, ...fx } = fxFields(q.fx, C);
+      const built = buildCardPayment({ type, required: rf.data, card, extra, threeDs: q.three_ds === true, capture,
+        amount, currency, customer, urls: { complete_payment_url: back('exito'), error_payment_url: back('error') } });
+      const body = built.missing ? built : { ...built, ...fx };
       if (body.missing) return json({ error: 'missing_fields', missing: body.missing }, 400, origin);
       const p = await rapyd(env, 'post', '/v1/payments', body);
       return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);

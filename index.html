@@ -304,6 +304,14 @@
                 <button type="button" data-capture="false"><span data-i18n="capManual"></span> <code>capture: false</code></button>
               </div>
             </div>
+            <div class="capture" role="group" aria-labelledby="fx-label" id="fx-group">
+              <span id="fx-label" data-i18n="fxLabel"></span>
+              <div class="seg">
+                <button type="button" data-fx=""><span data-i18n="fxOff"></span></button>
+                <button type="button" data-fx="buy"><span data-fx-text="buy"></span> <code>fixed_side: buy</code></button>
+                <button type="button" data-fx="sell"><span data-fx-text="sell"></span> <code>fixed_side: sell</code></button>
+              </div>
+            </div>
             <fieldset class="options">
               <legend data-i18n="choose"></legend>
               <div class="option">
@@ -415,6 +423,7 @@
           <dt data-i18n="shipping"></dt><dd class="num" data-shipping></dd>
           <dt class="grand" data-i18n="total"></dt><dd class="num grand" data-total></dd>
         </dl>
+        <p class="small-note" data-fx-note hidden></p>
         <a class="back-cart" href="#" data-i18n="editCart"></a>
         <ul class="perks">
           <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span data-i18n="perkShip"></span></li>
@@ -486,6 +495,8 @@
       crumbCart: 'Carrito', checkout: 'Pago', title: 'Finaliza tu pedido', showSummary: 'Ver resumen del pedido',
       s1: 'Tus datos', s2: 'Entrega', s3: 'Pago', completed: 'Completado', edit: 'Editar', stepOf: 'Paso 3 de 3: Pago',
       deliveryVal: 'Envío estándar: 2 a 3 días hábiles', choose: 'Elige cómo pagar',
+      fxLabel: 'Moneda (FX, opcional)', fxOff: 'Sin FX', fxBuy: (a) => `Recibes ${a}`, fxSell: (a) => `El comprador paga ${a}`,
+      fxBuyNote: (a, c) => `Precio fijo: recibes ${a}; el comprador paga el equivalente en ${c} (fixed_side: buy).`, fxSellNote: (a) => `Precio fijo: el comprador paga ${a}; recibes el equivalente en USD (fixed_side: sell).`,
       captureLabel: 'Pagos con tarjeta', capAuto: 'Cobrar de inmediato', capManual: 'Solo autorizar',
       optLink: 'Link de pago', optLinkDesc: 'Paga en la página segura de Rapyd y vuelve a la tienda al terminar.', tagHosted: 'Página de Rapyd',
       optOne: 'Toolkit – un botón', optOneDesc: 'Un solo checkout embebido. El Toolkit de Rapyd muestra la primera categoría (tarjeta) y no trae selector de categorías.', tagEmbedded: 'Embebido',
@@ -528,6 +539,8 @@
       crumbCart: 'Cart', checkout: 'Checkout', title: 'Complete your order', showSummary: 'Show order summary',
       s1: 'Your details', s2: 'Delivery', s3: 'Payment', completed: 'Completed', edit: 'Edit', stepOf: 'Step 3 of 3: Payment',
       deliveryVal: 'Standard shipping: 2 to 3 business days', choose: 'Choose how to pay',
+      fxLabel: 'Currency (FX, optional)', fxOff: 'No FX', fxBuy: (a) => `You get ${a}`, fxSell: (a) => `The buyer pays ${a}`,
+      fxBuyNote: (a, c) => `Fixed price: you get ${a}; the buyer pays the equivalent in ${c} (fixed_side: buy).`, fxSellNote: (a) => `Fixed price: the buyer pays ${a}; you get the equivalent in USD (fixed_side: sell).`,
       captureLabel: 'Card payments', capAuto: 'Charge now', capManual: 'Authorize only',
       optLink: 'Payment link', optLinkDesc: 'Pay on the secure Rapyd page and come back to the store when done.', tagHosted: 'Rapyd page',
       optOne: 'Toolkit – one button', optOneDesc: 'A single embedded checkout. Rapyd\'s Toolkit shows the first category (card) and has no category selector.', tagEmbedded: 'Embedded',
@@ -570,6 +583,8 @@
       crumbCart: 'Carrinho', checkout: 'Pagamento', title: 'Finalize seu pedido', showSummary: 'Ver resumo do pedido',
       s1: 'Seus dados', s2: 'Entrega', s3: 'Pagamento', completed: 'Concluído', edit: 'Editar', stepOf: 'Etapa 3 de 3: Pagamento',
       deliveryVal: 'Frete padrão: 2 a 3 dias úteis', choose: 'Escolha como pagar',
+      fxLabel: 'Moeda (FX, opcional)', fxOff: 'Sem FX', fxBuy: (a) => `Você recebe ${a}`, fxSell: (a) => `O comprador paga ${a}`,
+      fxBuyNote: (a, c) => `Preço fixo: você recebe ${a}; o comprador paga o equivalente em ${c} (fixed_side: buy).`, fxSellNote: (a) => `Preço fixo: o comprador paga ${a}; você recebe o equivalente em USD (fixed_side: sell).`,
       captureLabel: 'Pagamentos com cartão', capAuto: 'Cobrar agora', capManual: 'Só autorizar',
       optLink: 'Link de pagamento', optLinkDesc: 'Pague na página segura da Rapyd e volte à loja ao terminar.', tagHosted: 'Página da Rapyd',
       optOne: 'Toolkit – um botão', optOneDesc: 'Um único checkout incorporado. O Toolkit da Rapyd mostra a primeira categoria (cartão) e não tem seletor de categorias.', tagEmbedded: 'Incorporado',
@@ -636,7 +651,7 @@
   const state = {
     lang: T[params.get('lang')] ? params.get('lang') : (T[read('lang')] ? read('lang') : 'es'),
     country: COUNTRIES[params.get('country')] ? params.get('country') : (COUNTRIES[read('country')] ? read('country') : 'CO'),
-    capture: true, threeDs: true, mode: 'link', methodKey: null, payment: null, actions: [], busy: false,
+    capture: true, fx: null, threeDs: true, mode: 'link', methodKey: null, payment: null, actions: [], busy: false,
   };
   if (!API) state.country = 'CO';
   let cfg = null;
@@ -645,7 +660,11 @@
   let lastMsg = null;
   const t = (k) => T[state.lang][k];
   const C = () => COUNTRIES[state.country];
-  const money = (n) => new Intl.NumberFormat(C().locale, { style: 'currency', currency: C().currency, maximumFractionDigits: NO_DECIMALS.includes(C().currency) ? 0 : 2 }).format(n);
+  // The currency code is always shown (COP 900, USD 20.00): several countries use the same "$" symbol.
+  const money = (n, cur = C().currency) => new Intl.NumberFormat(C().locale, { style: 'currency', currency: cur, currencyDisplay: 'code', maximumFractionDigits: NO_DECIMALS.includes(cur) ? 0 : 2 }).format(n);
+  const FX_USD_PRICE = 20; // same as the Worker's FX_USD_PRICE: with fixed_side buy the price is in USD
+  const fxOn = () => API && C().currency !== 'USD' && ['buy', 'sell'].includes(state.fx);
+  const priced = () => fxOn() && state.fx === 'buy' ? { total: FX_USD_PRICE, currency: 'USD', tax: C().tax } : { total: C().total, currency: C().currency, tax: C().tax };
   const round = (n) => NO_DECIMALS.includes(C().currency) ? Math.round(n) : Math.round(n * 100) / 100;
 
   // ---- Messages
@@ -695,11 +714,11 @@
 
   // kind: 'link' | 'all' | a category
   async function getCheckout(kind) {
-    const key = `co|${state.country}|${state.lang}|${state.capture}|${kind}`;
+    const key = `co|${state.country}|${state.lang}|${state.capture}|${fxOn() ? state.fx : ''}|${kind}`;
     if (cache.has(key)) return cache.get(key);
     let out;
     if (API) {
-      const r = await api('/checkout', { country: state.country, lang: state.lang, capture: state.capture, category: kind === 'link' || kind === 'all' ? null : kind });
+      const r = await api('/checkout', { country: state.country, lang: state.lang, capture: state.capture, fx: fxOn() ? state.fx : undefined, category: kind === 'link' || kind === 'all' ? null : kind });
       out = r.ok ? { id: r.data.id, url: r.data.redirect_url, trace: r.data.trace } : { error: true, trace: r.data.trace };
     } else if (cfgLang()) {
       const L = cfgLang();
@@ -754,7 +773,7 @@
 
   async function renderDev() {
     const box = $('#dev-body');
-    const view = `${state.mode}|${state.methodKey}|${state.country}|${state.lang}|${state.capture}`;
+    const view = `${state.mode}|${state.methodKey}|${state.country}|${state.lang}|${state.capture}|${state.fx}`;
     box.dataset.view = view;
     const set = (html) => { if (box.dataset.view === view) box.innerHTML = html; };
     if (state.mode === 'plink') {
@@ -1102,7 +1121,7 @@
     const btn = $('#apm-btn'); btn.setAttribute('aria-disabled', 'true');
     show('info', 'loading');
     const type = $('#apm-type').value;
-    const r = await api('/apm-payments', { country: state.country, lang: state.lang, type, fields: Object.fromEntries(inputs.map((i) => [i.name, i.value.trim()])) }).catch(() => ({ ok: false, data: {} }));
+    const r = await api('/apm-payments', { country: state.country, lang: state.lang, fx: fxOn() ? state.fx : undefined, type, fields: Object.fromEntries(inputs.map((i) => [i.name, i.value.trim()])) }).catch(() => ({ ok: false, data: {} }));
     btn.removeAttribute('aria-disabled');
     state.apmTrace = { ...state.apmTrace, trace: r.data.trace };
     renderDev();
@@ -1242,12 +1261,19 @@
     }));
     document.querySelectorAll('[data-phone]').forEach((e) => e.textContent = c.phone);
     document.querySelectorAll('[data-address]').forEach((e) => e.textContent = `${c.address}, ${t('countries')[state.country]}`);
-    const ship = round(c.total * 0.1), product = round(c.total - ship);
-    const net = c.tax ? round(product / (1 + c.tax[1] / 100)) : product;
-    const set = (sel, v) => document.querySelectorAll(sel).forEach((e) => e.textContent = money(v));
-    set('[data-price]', product); set('[data-subtotal]', net); set('[data-shipping]', ship); set('[data-total]', c.total);
+    const pr = priced(), r2 = (n) => pr.currency === c.currency ? round(n) : Math.round(n * 100) / 100;
+    const ship = r2(pr.total * 0.1), product = r2(pr.total - ship);
+    const net = c.tax ? r2(product / (1 + c.tax[1] / 100)) : product;
+    const set = (sel, v) => document.querySelectorAll(sel).forEach((e) => e.textContent = money(v, pr.currency));
+    set('[data-price]', product); set('[data-subtotal]', net); set('[data-shipping]', ship); set('[data-total]', pr.total);
     document.querySelectorAll('[data-tax-label]').forEach((e) => e.textContent = c.tax ? `${c.tax[0]} ${c.tax[1]} %` : t('taxIncluded'));
-    document.querySelectorAll('[data-tax]').forEach((e) => e.textContent = c.tax ? money(round(product - net)) : '—');
+    document.querySelectorAll('[data-tax]').forEach((e) => e.textContent = c.tax ? money(r2(product - net), pr.currency) : '—');
+    // FX (optional): shown only where the buyer's currency is not USD.
+    $('#fx-group').hidden = !API || c.currency === 'USD';
+    document.querySelectorAll('[data-fx]').forEach((b) => b.setAttribute('aria-pressed', String((fxOn() ? state.fx : '') === b.dataset.fx)));
+    document.querySelector('[data-fx-text="buy"]').textContent = t('fxBuy')(money(FX_USD_PRICE, 'USD'));
+    document.querySelector('[data-fx-text="sell"]').textContent = t('fxSell')(money(c.total));
+    document.querySelectorAll('[data-fx-note]').forEach((e) => { e.hidden = !fxOn(); e.textContent = !fxOn() ? '' : state.fx === 'buy' ? t('fxBuyNote')(money(FX_USD_PRICE, 'USD'), c.currency) : t('fxSellNote')(money(c.total)); });
     if (lastMsg) show(lastMsg.kind, lastMsg.titleKey, lastMsg.body);
     // Digital wallets only where Rapyd lists providers on the country's active cards (config.json, fetched today).
     const wallets = [...new Set((cardInfo()?.brands || []).flatMap((b) => b.wallets || []))];
@@ -1299,6 +1325,7 @@
 
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { state.lang = b.dataset.lang; save('lang', state.lang); refresh(); }));
   document.querySelectorAll('[data-capture]').forEach((b) => b.addEventListener('click', () => { state.capture = b.dataset.capture === 'true'; refresh(); }));
+  document.querySelectorAll('[data-fx]').forEach((b) => b.addEventListener('click', () => { state.fx = b.dataset.fx || null; refresh(); }));
   document.addEventListener('click', (e) => { const d = $('#country'); if (d.open && !d.contains(e.target)) d.open = false; });
 
   document.querySelectorAll('input[name="pay"]').forEach((r) => r.addEventListener('change', () => {
@@ -1328,7 +1355,7 @@
     resetTrail();
     const btn = $('#direct-btn'); btn.setAttribute('aria-disabled', 'true');
     show('info', 'loading');
-    const r = await api('/payments', { country: state.country, type: cardInfo()?.required?.type, capture: state.capture, three_ds: state.threeDs, card, extra }).catch(() => ({ ok: false, data: {} }));
+    const r = await api('/payments', { country: state.country, type: cardInfo()?.required?.type, capture: state.capture, fx: fxOn() ? state.fx : undefined, three_ds: state.threeDs, card, extra }).catch(() => ({ ok: false, data: {} }));
     btn.removeAttribute('aria-disabled');
     state.directTrace = { trace: r.data.trace, payment: r.data.payment };
     renderDev();
