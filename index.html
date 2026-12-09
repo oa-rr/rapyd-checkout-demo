@@ -136,10 +136,26 @@
 
   .msg { padding: 12px 14px; margin-top: 14px; font-size: .95rem; border-left: 4px solid; border-radius: 0 8px 8px 0; }
   .msg[hidden] { display: none; }
-  .docs { margin: -6px 18px 14px 54px; font-size: .8rem; color: var(--grey-3); }
-  .docs a { color: #1a1a1a; text-decoration: underline; text-decoration-color: rgba(0,0,0,.25); text-underline-offset: 2px; }
-  .docs a:hover { text-decoration-color: currentColor; }
+  /* Hint buttons: a small pill that opens a floating glass panel (reference docs, test data). */
+  .hint { position: relative; display: inline-block; font-size: .82rem; }
+  .hint > summary { list-style: none; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; padding: 4px 12px 4px 5px; border-radius: 999px;
+    background: rgba(255,255,255,.7); border: 1px solid rgba(0,0,0,.1); font-weight: 700; user-select: none; transition: background .15s; }
+  .hint > summary::-webkit-details-marker { display: none; }
+  .hint > summary::before { content: "?"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #000; color: #fff; font-size: .7rem; font-weight: 800; }
+  .hint > summary:hover, .hint[open] > summary { background: #fff; border-color: rgba(0,0,0,.3); }
+  .hint-panel { position: absolute; z-index: 12; top: calc(100% + 8px); left: 0; min-width: 260px; max-width: min(380px, 80vw); padding: 12px 14px;
+    background: rgba(255,255,255,.95); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(0,0,0,.08); border-radius: 14px; box-shadow: 0 18px 40px -14px rgba(40,44,80,.35); }
+  .hint-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .hint-panel a { color: #000; text-decoration: underline; text-decoration-color: rgba(0,0,0,.25); text-underline-offset: 2px; }
+  .hint-panel a:hover { text-decoration-color: currentColor; }
+  .docs { margin: -8px 18px 14px 54px; }
+  .option { overflow: visible; } /* the hint panels float outside the card */
   @container (max-width: 980px) { .docs { margin: -4px 14px 12px; } }
+  .test-cards.hint { border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; max-width: none; margin: 0 0 12px; }
+  .test-cards.hint > summary { padding: 4px 12px 4px 5px; }
+  .test-cards.hint ul { padding: 0 0 8px; }
+  .test-cards.hint p { padding: 0; }
   .result { display: grid; gap: 4px; }
   .result .msg { margin-top: 0; font-size: 1.05rem; padding: 18px 20px; }
   .result .next { margin-top: 8px; padding: 16px 20px; }
@@ -870,11 +886,19 @@
       const r = await api(`/methods?country=${state.country}`);
       if (!r.ok) return { error: true, trace: r.data.trace };
       out = { trace: r.data.trace, list: r.data.categories.map((c) => ({ key: c.category, names: c.names, types: c.types || [] })) };
+      // Colombia: PSE apart from the other bank buttons (Addi, Bancolombia…), each its own Toolkit (payment_method_types_include).
+      const br = out.list.find((m) => m.key === 'bank_redirect');
+      const isPse = (x) => /_pse_/.test(x.type);
+      if (state.country === 'CO' && br && br.types.some(isPse) && br.types.some((x) => !isPse(x))) {
+        const part = (key, types) => ({ key, types, names: [...new Set(types.map((x) => x.name))] });
+        out.list.splice(out.list.indexOf(br), 1, part('bank_redirect:pse', br.types.filter(isPse)), part('bank_redirect:other', br.types.filter((x) => !isPse(x))));
+      }
     } else if (cfgLang()) {
       out = { trace: cfg.methods_trace, list: cfgLang().methods.map((m) => ({ key: m.key, names: m.names || (m.examples || '').split(', '), logos: [] })) };
     } else return { error: true, noApi: true };
     out.list.forEach((m) => {
-      m.label = (state.country === 'CO' && CO_LABELS[state.lang][m.key]) || t('cat')[m.key] || m.key;
+      m.label = m.key === 'bank_redirect:pse' ? 'PSE' : m.key === 'bank_redirect:other' ? ({ es: 'Bancos', en: 'Banks', pt: 'Bancos' }[state.lang])
+        : (state.country === 'CO' && CO_LABELS[state.lang][m.key]) || t('cat')[m.key] || m.key;
       // Daviplata is named only where Rapyd actually lists it for Colombia today.
       const davi = m.names.find((n) => /daviplata/i.test(n));
       if (state.country === 'CO' && davi) m.label += ' · Daviplata';
@@ -1376,7 +1400,7 @@
   // Rapyd's documented sandbox cards (docs.rapyd.net "Card Numbers for Testing"), with a copy button each.
   function renderTestCards() {
     document.querySelectorAll('[data-test-cards]').forEach((slot) => {
-      const d = document.createElement('details'); d.className = 'test-cards';
+      const d = document.createElement('details'); d.className = 'test-cards hint';
       d.open = slot.querySelector('details')?.open || false;
       const sm = document.createElement('summary'); sm.textContent = t('testData');
       const ul = document.createElement('ul');
@@ -1390,7 +1414,8 @@
         li.append(txt, b); return li;
       }));
       const note = document.createElement('p'); note.textContent = t('testCardsNote');
-      d.append(sm, ul, note);
+      const panel = document.createElement('div'); panel.className = 'hint-panel'; panel.append(ul, note);
+      d.append(sm, panel);
       slot.replaceChildren(d);
     });
   }
@@ -1456,11 +1481,15 @@
     document.querySelectorAll('input[name="pay"]').forEach((r) => {
       const opt = r.closest('.option'), list = DOCS[r.value];
       if (!list) return;
-      let p = opt.querySelector(':scope > .docs');
-      if (!p) { p = document.createElement('p'); p.className = 'docs'; opt.querySelector(':scope > label').after(p); }
-      p.innerHTML = `${esc(DOCS_LABEL[state.lang] || DOCS_LABEL.es)}: ` + list.map(([n, u]) => `<a href="${D}${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ');
+      let d = opt.querySelector(':scope > .docs');
+      if (!d) { d = document.createElement('details'); d.className = 'docs hint'; opt.querySelector(':scope > label').after(d); }
+      d.innerHTML = `<summary>${esc(DOCS_LABEL[state.lang] || DOCS_LABEL.es)}</summary>
+        <div class="hint-panel"><ul>${list.map(([n, u]) => `<li><a href="${D}${u}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul></div>`;
     });
   }
+  // One hint open at a time; a click elsewhere or Escape closes it.
+  document.addEventListener('click', (e) => document.querySelectorAll('details.hint[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('details.hint[open]').forEach((d) => { d.open = false; }); });
   function renderStatic() {
     renderDocs();
     document.documentElement.lang = T[state.lang].html;

@@ -29,6 +29,7 @@ export function fxExpiration(required, now = Date.now()) {
   const secs = Math.min(Math.max(86400, required?.minimum_expiration_seconds || 0), required?.maximum_expiration_seconds || 86400);
   return Math.floor(now / 1000) + secs;
 }
+export const splitPse = (list, sub) => list.filter((x) => x.category === 'bank_redirect' && !x.is_restricted && /_pse_/.test(x.type) === (sub === 'pse')).map((x) => x.type);
 export const cardFirst = (list) => CATEGORIES.filter((c) => list.some((x) => x.category === c));
 const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
   'language', 'merchant_reference_id', 'payment_method_type', 'payment_method_type_categories', 'captured', 'paid', 'refunded',
@@ -175,15 +176,19 @@ export default {
     // Checkout page: hosted link or Toolkit, optionally filtered to one category. capture only on card-only checkouts:
     // Rapyd rejects any non-card payment whose checkout carries capture (ERROR_CREATE_PAYMENT_CAPTURE_FOR_CARD_METHODS_ONLY).
     if (url.pathname === '/checkout' && req.method === 'POST') {
-      const category = q.category && CATEGORIES.includes(q.category) ? q.category : null;
-      const all = category ? null : await methodsFor(env, country);
+      // 'bank_redirect:pse' / 'bank_redirect:other': Colombia's PSE apart from the other bank buttons (Addi, Bancolombia…),
+      // sent as payment_method_types_include (Rapyd takes it alone, without categories).
+      const [catRaw, sub] = String(q.category || '').split(':');
+      const category = CATEGORIES.includes(catRaw) ? catRaw : null;
+      const all = category && !sub ? null : await methodsFor(env, country);
+      const include = category === 'bank_redirect' && ['pse', 'other'].includes(sub) && !all.error ? splitPse(all.list, sub) : null;
       const categories = category ? [category] : all.error ? null : cardFirst(all.list);
       const r = await rapyd(env, 'post', '/v1/checkout', {
         ...fxFields(q.fx, C), country, language: lang, ...(category === 'card' ? { capture } : {}),
         merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',
         page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
         complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
-        ...(categories?.length ? { payment_method_type_categories: categories } : {}),
+        ...(include?.length ? { payment_method_types_include: include } : categories?.length ? { payment_method_type_categories: categories } : {}),
       });
       return json({ id: r.data?.id, redirect_url: r.data?.redirect_url, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }

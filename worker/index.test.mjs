@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { COUNTRIES, sign, maskBody, cardFirst, fxFields, fxExpiration } from './index.mjs';
+import worker, { COUNTRIES, sign, maskBody, cardFirst, fxFields, fxExpiration, splitPse } from './index.mjs';
 import { sign as nodeSign } from '../scripts/rapyd.mjs';
 
 test('Web Crypto sign() matches the Node signer (and so the docs vector)', async () => {
@@ -214,4 +214,11 @@ test('fxExpiration: one day, clamped to the method limits', () => {
   assert.equal(fxExpiration({}, 0), 86400);
   assert.equal(fxExpiration({ maximum_expiration_seconds: 3600 }, 0), 3600);
   assert.equal(fxExpiration({ minimum_expiration_seconds: 172800, maximum_expiration_seconds: 604800 }, 0), 172800);
+});
+
+test('splitPse separates PSE banks from the other bank buttons', () => {
+  const list = [{ type: 'co_pse_nequi_bank', category: 'bank_redirect' }, { type: 'co_addi_bank', category: 'bank_redirect' },
+    { type: 'co_pse_x_bank', category: 'bank_redirect', is_restricted: true }, { type: 'co_efecty_cash', category: 'cash' }];
+  assert.deepEqual(splitPse(list, 'pse'), ['co_pse_nequi_bank']);
+  assert.deepEqual(splitPse(list, 'other'), ['co_addi_bank']);
 });
