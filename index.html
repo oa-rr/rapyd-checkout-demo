@@ -950,7 +950,7 @@
     $('#toolkit-wrap').hidden = true; // the Toolkit closed itself on completion; no empty frame above the button
     box.scrollIntoView({ block: 'center' });
     // The Toolkit event can arrive without the payment codes (Efecty: textual_codes {}); the payment itself has them.
-    const hasCodes = (x) => Object.values({ ...x.textual_codes, ...x.visual_codes }).some(Boolean);
+    const hasCodes = (x) => Object.values({ ...x.textual_codes, ...x.visual_codes }).some(Boolean) || !!x.payment_method_data?.image;
     if (!hasCodes(p) && /^payment_[0-9a-f]{32}$/.test(p.id || '')) api(`/payments/${p.id}`).then((r) => {
       const full = r.ok && r.data.payment;
       if (full && hasCodes(full) && box.isConnected) fillPaymentResult(box, { ...p, ...full }, state.mode, 'tk-go-btn');
@@ -1158,6 +1158,10 @@
     // visual_codes may be an image (data: or https URL) or plain text such as Mexico's SPEI CLABE.
     const visual = Object.entries(p.visual_codes || {}).filter(([, v]) => typeof v === 'string' && v);
     const images = visual.filter(([, v]) => /^(data:image\/|https:\/\/)/.test(v));
+    // payment_method_data.image: the payment code as an image (Efecty QR in the Toolkit event), sometimes bare base64.
+    const pmImg = String(p.payment_method_data?.image || '');
+    if (/^data:image\//.test(pmImg)) images.push(['image', pmImg]);
+    else if (/^[A-Za-z0-9+/=\s]{100,}$/.test(pmImg)) images.push(['image', `data:image/${pmImg.startsWith('/9j/') ? 'jpeg' : 'png'};base64,${pmImg.replace(/\s/g, '')}`]);
     const all = [...Object.entries(p.textual_codes || {}), ...visual.filter((x) => !images.includes(x))].filter(([, v]) => v);
     // A code that is a URL (Banamex, PagoEfectivo's cipUrl) is where the shopper pays: a button, not text.
     const links = all.filter(([, v]) => /^https:\/\//.test(v)).map(([, v]) => v);
