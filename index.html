@@ -575,7 +575,8 @@
     [/oxxo/i, 'oxxo'], [/7-?eleven/i, '7eleven'], [/spei/i, 'spei'], [/yape/i, 'yape'], [/pago ?efectivo/i, 'pago-efectivo'],
     [/khipu/i, 'khipu'], [/rapi ?pago/i, 'rapi-pago'], [/pago ?f[aá]cil/i, 'pago-facil'], [/boleto/i, 'boleto-bancario'],
     [/red ?compra/i, 'red-compra'], [/cobro ?express/i, 'cobro-express'], [/bancolombia/i, 'bancolombia'], [/davivienda/i, 'davivienda'],
-    [/banco de bogot/i, 'banco-de-bogota'], [/bbva/i, 'bbva'], [/ita[uú]/i, 'itau'], [/benavides/i, 'farmaciabenavides'], [/ahorro/i, 'farmaciasahorro']];
+    [/banco de bogot/i, 'banco-de-bogota'], [/santander/i, 'santander'], [/\bbci\b/i, 'bci'], [/banco ?estado/i, 'bancoestado'], [/serviestado/i, 'serviestado'],
+    [/caja ?vecina/i, 'caja-vecina'], [/lot[eé]ricas/i, 'lotericas'], [/caja arequipa/i, 'caja-arequipa'], [/scotia/i, 'scotiabank'], [/bbva/i, 'bbva'], [/ita[uú]/i, 'itau'], [/benavides/i, 'farmaciabenavides'], [/ahorro/i, 'farmaciasahorro']];
   const brandLogo = (b) => CARD_LOGOS[b.brand] ? LOGO(CARD_LOGOS[b.brand]) : { text: b.name };
   const apmLogos = (names) => APM_LOGOS.filter(([re]) => names.some((n) => re.test(n))).map(([, f]) => LOGO(f)).slice(0, 3);
   const cardInfo = () => cfg?.cards?.[state.country];
