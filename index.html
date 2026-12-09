@@ -884,6 +884,7 @@
     addEventListener('scroll', onScroll, { passive: true });
   }
   async function mountToolkit(kind, wallets = false) {
+    $('#tk-go')?.remove();
     const seq = ++mountSeq;
     freshHost();
     const wrap = $('#toolkit-wrap');
@@ -903,16 +904,28 @@
     tk.displayCheckout();
     logEvent('displayCheckout()', { id: c.id });
   }
-  function unmountToolkit() { mountSeq++; freshHost(); $('#toolkit-wrap').hidden = true; }
+  function unmountToolkit() { mountSeq++; freshHost(); $('#tk-go')?.remove(); $('#toolkit-wrap').hidden = true; }
 
   window.addEventListener('onCheckoutPaymentSuccess', (e) => {
     const p = e.detail || {};
     const kind = p.status === 'CLO' ? 'okTitle' : (p.status === 'ACT' && p.captured === false && /_card$/.test(p.payment_method_type || p.payment_method_data?.type || '')) ? 'authTitle' : 'pendTitle';
     show(kind === 'pendTitle' ? 'info' : 'ok', kind, () => ` ${t('status')}: ${p.status || '?'} · ID: ${p.id || '?'}` + (p.textual_codes?.code ? ` · ${t('code')}: ${p.textual_codes.code}` : ''));
     if (p.id) setPayment(p);
+    offerRedirect(p);
   });
+  // Bank redirects and 3DS inside the Toolkit return a pending payment with redirect_url: the shopper must go there to pay.
+  function offerRedirect(p) {
+    $('#tk-go')?.remove();
+    if (p?.status !== 'ACT' || !/^https:\/\//.test(p.redirect_url || '')) return;
+    const box = document.createElement('div'); box.id = 'tk-go'; box.className = 'apm-result';
+    box.innerHTML = `<p><a class="btn">${esc(t('apmGo'))}</a></p><p class="small-note" style="margin:10px 0 0">${esc(t(/complete-bank-payment/.test(p.redirect_url) ? 'apmRedirectHint' : 'direct3dsBody'))}</p>`;
+    const a = box.querySelector('a'); a.href = p.redirect_url;
+    a.addEventListener('click', () => { try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', state.mode); } catch {} });
+    $('#toolkit-wrap').after(box);
+    box.scrollIntoView({ block: 'center' });
+  }
   window.addEventListener('onCheckoutPaymentFailure', (e) => show('err', 'failTitle', () => ' ' + (e.detail?.error || t('failDefault'))));
-  window.addEventListener('onCheckoutPaymentPending', (e) => show('info', 'pendingTitle', () => ` ${t('pendingBody')} ID: ${e.detail?.id || '?'}`));
+  window.addEventListener('onCheckoutPaymentPending', (e) => { show('info', 'pendingTitle', () => ` ${t('pendingBody')} ID: ${e.detail?.id || '?'}`); if (e.detail?.id) setPayment(e.detail); offerRedirect(e.detail); });
   window.addEventListener('onCheckoutPaymentExpired', () => show('err', 'expTitle', () => ' ' + t('expBody')));
   ['onCheckoutPaymentSuccess', 'onCheckoutPaymentFailure', 'onCheckoutPaymentPending', 'onCheckoutPaymentExpired', 'onLoading']
     .forEach((n) => window.addEventListener(n, (e) => logEvent(n, e.detail, /Failure|Expired/.test(n))));
@@ -1348,7 +1361,7 @@
   let pendingMode = null;
   try { pending3ds = sessionStorage.getItem('pending3ds'); pendingMode = sessionStorage.getItem('pendingMode'); sessionStorage.removeItem('pending3ds'); sessionStorage.removeItem('pendingMode'); } catch {}
   const back = API && estado && /^payment_[0-9a-f]{32}$/.test(pending3ds || '');
-  if (back && /^(apm|direct)$/.test(pendingMode || '')) {
+  if (back && /^(apm|direct|one|per)$/.test(pendingMode || '')) {
     // Reopen the option that paid before the first render, so the page and the technical view show this payment only.
     const radio = document.querySelector(`input[name="pay"][value="${pendingMode}"]`);
     radio.checked = true; radio.dispatchEvent(new Event('change'));
