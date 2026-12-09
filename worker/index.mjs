@@ -92,7 +92,7 @@ export default {
       const category = q.category && CATEGORIES.includes(q.category) ? q.category : null;
       const r = await rapyd(env, 'post', '/v1/checkout', {
         amount: C.total, country, currency: C.currency, language: lang, capture,
-        merchant_reference_id: `store-${Date.now()}`, description: 'Store',
+        merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',
         page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
         complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
         ...(category ? { payment_method_type_categories: [category] } : {}),
