@@ -72,6 +72,7 @@ export function activeCards(methods) {
     const b = out.get(brand);
     b.types.push(m.type);
     for (const w of m.supported_digital_wallet_providers || []) if (!b.wallets.includes(w)) b.wallets.push(w);
+    for (const r of m.amount_range_per_currency || []) b.ranges = [...(b.ranges || []), { type: m.type, ...r }];
   }
   return [...out.values()];
 }
