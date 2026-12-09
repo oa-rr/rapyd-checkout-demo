@@ -213,13 +213,16 @@ export default {
         if (!type || !canSaveCard((await requiredFieldsFor(env, type)).data)) save = null;
       }
       let customer;
-      if (save) {
+      // A customer with a phone of the country on one-method non-card pages, so Rapyd's phone field opens on that country
+      // (without it Peru's Yape showed CO +57). Not on pages that take cards: there a customer adds the "save card" box.
+      const phoneCustomer = !save && category && category !== 'card';
+      if (save || phoneCustomer) {
         const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
         customer = cu.data.id;
       }
       const r = await rapyd(env, 'post', '/v1/checkout', {
-        ...fxFields(q.fx, C), ...(customer ? { customer, recurrence_type: save, ...(save === 'recurring' ? { save_payment_method: true } : {}) } : {}), country, language: lang, ...(category === 'card' ? { capture } : {}),
+        ...fxFields(q.fx, C), ...(customer && !save ? { customer } : {}), ...(customer && save ? { customer, recurrence_type: save, ...(save === 'recurring' ? { save_payment_method: true } : {}) } : {}), country, language: lang, ...(category === 'card' ? { capture } : {}),
         // Like capture, 3d_required only on card-only checkouts: with it, Rapyd fails the cash/bank payments of a mixed page (tested 9 Dec).
         ...(category === 'card' && !sub && TDS_CHECKOUT.includes(country) && typeof q.three_ds === 'boolean' ? { payment_method_options: { '3d_required': q.three_ds } } : {}),
         merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',
