@@ -868,6 +868,7 @@
       scope: 'Aplica a tarjetas en la API directa, el link de pago, el Toolkit de un botón y Toolkit → Tarjeta.',
       title: 'Replicar escenario de tarjeta almacenada',
       intro: (card, cus) => `Rapyd guardó la tarjeta ${card} en el cliente ${cus}. Cada botón crea un pago nuevo (POST /v1/payments) con esa tarjeta, sin volver a pedir sus datos.`,
+      needCapture: 'Captura primero este pago (botón Capturar). Mientras siga autorizado sin capturar, Rapyd rechaza los cobros con la tarjeta guardada (ERROR_CARD_VALIDATION_CAPTURE_TRUE).',
       none: 'Rapyd no guardó la tarjeta en este pago (por ejemplo, no se marcó "Usar la tarjeta para pagos futuros"), así que no hay escenario que replicar.',
       cit: ['Compra con cliente presente', 'El comprador vuelve y paga con la tarjeta guardada: él inicia el pago (CIT). En producción el emisor puede pedir CVV o 3DS.'],
       recurringMit: ['Cobrar la suscripción sin el cliente', 'El comercio cobra la cuota periódica por su cuenta, sin el cliente y sin CVV (transacción iniciada por el comercio, MIT).'],
@@ -881,6 +882,7 @@
       scope: 'Applies to cards in the direct API, the payment link, the one-button Toolkit and Toolkit → Card.',
       title: 'Replay the stored-card scenario',
       intro: (card, cus) => `Rapyd saved card ${card} on customer ${cus}. Each button creates a new payment (POST /v1/payments) with that card, without asking for its details again.`,
+      needCapture: 'Capture this payment first (Capture button). While it is only authorized, Rapyd refuses charges with the saved card (ERROR_CARD_VALIDATION_CAPTURE_TRUE).',
       none: 'Rapyd did not save the card on this payment (for example, the "use the card for future payments" box was not ticked), so there is no scenario to replay.',
       cit: ['Purchase with the customer present', 'The buyer comes back and pays with the saved card: they start the payment (CIT). In production the issuer may ask for CVV or 3DS.'],
       recurringMit: ['Charge the subscription without the customer', 'The merchant charges the periodic fee on its own, without the customer and without CVV (merchant-initiated transaction, MIT).'],
@@ -894,6 +896,7 @@
       scope: 'Vale para cartões na API direta, no link de pagamento, no Toolkit de um botão e em Toolkit → Cartão.',
       title: 'Repetir o cenário de cartão salvo',
       intro: (card, cus) => `A Rapyd salvou o cartão ${card} no cliente ${cus}. Cada botão cria um novo pagamento (POST /v1/payments) com esse cartão, sem pedir os dados de novo.`,
+      needCapture: 'Capture este pagamento primeiro (botão Capturar). Enquanto estiver só autorizado, a Rapyd recusa cobranças com o cartão salvo (ERROR_CARD_VALIDATION_CAPTURE_TRUE).',
       none: 'A Rapyd não salvou o cartão neste pagamento (por exemplo, a caixa "usar o cartão para pagamentos futuros" não foi marcada), então não há cenário para repetir.',
       cit: ['Compra com o cliente presente', 'O comprador volta e paga com o cartão salvo: ele inicia o pagamento (CIT). Em produção o emissor pode pedir CVV ou 3DS.'],
       recurringMit: ['Cobrar a assinatura sem o cliente', 'O lojista cobra a parcela periódica por conta própria, sem o cliente e sem CVV (transação iniciada pelo lojista, MIT).'],
@@ -915,8 +918,11 @@
   }
   function renderStored() {
     const box = $('#stored'), p = state.payment, S = SV();
-    const paid = p?.id && (p.status === 'CLO' || (p.status === 'ACT' && !p.redirect_url));
-    if (!API || !saveType() || !paid || $('#next').hidden) { box.hidden = true; return; }
+    const paid = p?.id && (p.status === 'CLO' || state.capturedHere) && !p.refunded; // a capture here keeps the payment object as it was
+    const authorized = !paid && p?.id && p.status === 'ACT' && p.captured === false && !p.redirect_url;
+    if (!API || !saveType() || !(paid || authorized) || $('#next').hidden) { box.hidden = true; return; }
+    // The sandbox refuses to charge a card saved by a payment not yet captured (ERROR_CARD_VALIDATION_CAPTURE_TRUE, tested 9 Dec).
+    if (authorized) { box.innerHTML = `<h4>${esc(S.title)}</h4><p>${esc(S.needCapture)}</p>`; box.hidden = false; return; }
     const st = state.stored;
     if (!st || st.for !== p.id) { box.hidden = true; checkStored(p.id); return; }
     if (st.none) { box.innerHTML = `<h4>${esc(S.title)}</h4><p>${esc(S.none)}</p>`; box.hidden = false; return; }
