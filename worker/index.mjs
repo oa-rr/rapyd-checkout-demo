@@ -29,8 +29,8 @@ export function fxExpiration(required, now = Date.now()) {
   const secs = Math.min(Math.max(86400, required?.minimum_expiration_seconds || 0), required?.maximum_expiration_seconds || 86400);
   return Math.floor(now / 1000) + secs;
 }
-// Countries whose sandbox card checkout accepts 3d_required (tested 9 Dec; MX declares it but fails with ERROR_CREATE_HOSTED_PAGE_PAYMENT).
-export const TDS_CHECKOUT = ['CO'];
+// Countries whose sandbox card checkout accepts 3d_required (tested 9 Dec: CL, CR, GT, HN, MX, PA, SV fail with "Algo salió mal"; PE not confirmed).
+export const TDS_CHECKOUT = ['AR', 'BR', 'CO'];
 export const splitPse = (list, sub) => list.filter((x) => x.category === 'bank_redirect' && !x.is_restricted && /_pse_/.test(x.type) === (sub === 'pse')).map((x) => x.type);
 export const cardFirst = (list) => CATEGORIES.filter((c) => list.some((x) => x.category === c));
 const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
