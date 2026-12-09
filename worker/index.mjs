@@ -91,7 +91,7 @@ export default {
       if (r.error) return json({ error: 'rapyd', trace: r.trace }, 502, origin);
       const cats = await Promise.all(CATEGORIES.filter((c) => r.list.some((x) => x.category === c)).map(async (c) => {
         const types = r.list.filter((x) => x.category === c);
-        return { category: c, names: [...new Set(types.map((x) => x.name))].slice(0, 3), logos: await workingLogos(types) };
+        return { category: c, names: [...new Set(types.map((x) => x.name))], logos: await workingLogos(types) };
       }));
       return json({ country, currency: C.currency, total: C.total, categories: cats, trace: r.trace }, 200, origin);
     }
@@ -101,7 +101,7 @@ export default {
       const category = q.category && CATEGORIES.includes(q.category) ? q.category : null;
       const r = await rapyd(env, 'post', '/v1/checkout', {
         amount: C.total, country, currency: C.currency, language: lang, capture,
-        merchant_reference_id: `alejos-store-${Date.now()}`, description: 'Alejo\'s Store',
+        merchant_reference_id: `store-${Date.now()}`, description: 'Store',
         page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
         complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
         ...(category ? { payment_method_type_categories: [category] } : {}),
@@ -124,15 +124,30 @@ export default {
       let last;
       for (const type of visa) {
         last = await rapyd(env, 'post', '/v1/payments', {
-          amount: C.total, currency: C.currency, capture, merchant_reference_id: `alejos-store-${Date.now()}`,
+          amount: C.total, currency: C.currency, capture, merchant_reference_id: `store-${Date.now()}`,
           payment_method: { type, fields: { number: card.number, expiration_month: card.expiration_month, expiration_year: card.expiration_year, cvv: card.cvv, name: String(card.name || 'John Doe').slice(0, 64), ...extra } },
-          payment_method_options: { '3d_required': false },
+          payment_method_options: { '3d_required': q.three_ds === true },
           complete_payment_url: back('exito'), error_payment_url: back('error'),
         });
         if (last.ok) break;
       }
       if (!last) return json({ error: 'no_card_method' }, 502, origin);
       return json({ payment: last.data, trace: last.trace, error: last.ok ? undefined : 'rapyd' }, last.ok ? 200 : 502, origin);
+    }
+
+    // Sandbox only: simulate the third party completing a pending APM payment. Params depend on the category
+    // (docs: complete-payment-363014); they are derived from Rapyd's own payment record, never from the browser.
+    if ((m = url.pathname.match(/^\/payments\/(payment_[0-9a-f]{32})\/complete$/)) && req.method === 'POST') {
+      const id = m[1];
+      const p = await rapyd(env, 'get', `/v1/payments/${id}`);
+      if (!p.ok) return json({ result: p.data, trace: p.trace, error: 'rapyd' }, 502, origin);
+      const cat = p.data.payment_method_type_category;
+      if (!['bank_redirect', 'bank_transfer', 'cash', 'ewallet'].includes(cat)) return json({ error: 'not_apm' }, 400, origin);
+      const params = cat === 'bank_redirect' ? { param1: 'rapyd', param2: 'success' }
+        : cat === 'bank_transfer' ? { ...(p.data.textual_codes?.code ? { param1: p.data.textual_codes.code } : {}), param2: String(p.data.original_amount ?? p.data.amount) }
+        : {};
+      const r = await rapyd(env, 'post', '/v1/payments/completePayment', { token: id, ...params });
+      return json({ result: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }
 
     // Capture, void, refund and status of a payment.

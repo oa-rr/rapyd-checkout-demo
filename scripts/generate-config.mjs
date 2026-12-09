@@ -28,7 +28,7 @@ async function checkout(ref, lang, filter = {}) {
     currency: CURRENCY,
     language: lang,
     description: `${ORDER.product} x${ORDER.qty} + envío`,
-    merchant_reference_id: `alejos-store-${day}-${lang}-${ref}`,
+    merchant_reference_id: `store-${day}-${lang}-${ref}`,
     page_expiration: PAGE_EXPIRATION,
     complete_payment_url: `${SITE_URL}?estado=exito&lang=${lang}`,
     error_payment_url: `${SITE_URL}?estado=error&lang=${lang}`,
@@ -60,8 +60,8 @@ try {
   ALL_CATEGORIES = categories;
   const groups = categories.map((cat) => {
     const ms = methods.filter((m) => m.category === cat);
-    const examples = [...new Set(ms.map((m) => m.name))].slice(0, 3).join(', ');
-    return { key: cat, category: cat, image: ms[0].image, examples, filter: { payment_method_type_categories: [cat] } };
+    const names = [...new Set(ms.map((m) => m.name))];
+    return { key: cat, category: cat, image: ms[0].image, examples: names.slice(0, 3).join(', '), names, filter: { payment_method_type_categories: [cat] } };
   });
 
   const langs = {};
@@ -72,7 +72,7 @@ try {
     for (const g of groups) {
       try {
         const c = await checkout(g.key, lang, g.filter);
-        methods.push({ key: g.key, label: CATEGORY_LABEL[lang][g.key] || g.key, examples: g.examples, image: g.image, id: c.id, trace: c.trace });
+        methods.push({ key: g.key, label: CATEGORY_LABEL[lang][g.key] || g.key, examples: g.examples, names: g.names, image: g.image, id: c.id, trace: c.trace });
       } catch (e) {
         console.log(`::warning::Se omite ${lang}/${g.key}: ${e.message}`);
       }
@@ -91,7 +91,7 @@ try {
     try {
       const pay = await rapyd('post', '/v1/payments', {
         amount: AMOUNT, currency: CURRENCY, capture: true,
-        merchant_reference_id: `alejos-store-${day}-direct`,
+        merchant_reference_id: `store-${day}-direct`,
         description: `${ORDER.product} x${ORDER.qty} + envío`,
         payment_method: { type, fields: { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' } },
         payment_method_options: { '3d_required': true },

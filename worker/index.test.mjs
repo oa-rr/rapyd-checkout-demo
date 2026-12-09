@@ -57,3 +57,42 @@ test('country-specific required card fields (e.g. Peru ID) reach Rapyd; unsafe e
     assert.equal(res.status, 400, JSON.stringify(extra));
   }
 });
+
+test('3DS on/off reaches Rapyd as payment_method_options.3d_required', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, body: init.body && JSON.parse(init.body) });
+    const data = url.includes('payment_methods') ? [{ type: 'co_credit_visa_card', category: 'card', status: 1 }] : { id: 'payment_' + 'c'.repeat(32), status: 'ACT' };
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
+  };
+  const card = { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' };
+  for (const three_ds of [true, false]) {
+    await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'CO', card, three_ds }) });
+    assert.equal(sent.at(-1).body.payment_method_options['3d_required'], three_ds);
+  }
+});
+
+test('complete payment (sandbox) derives param1/param2 from the payment category; cards are refused', async () => {
+  const id = 'payment_' + 'd'.repeat(32);
+  const sent = [];
+  let payment;
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, method: init.method, body: init.body && JSON.parse(init.body) });
+    const data = init.method === 'GET' ? payment : { id, status: 'CLO' };
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
+  };
+  const cases = [
+    [{ payment_method_type_category: 'bank_transfer', textual_codes: { code: 'REF123' }, original_amount: 100000 }, { param1: 'REF123', param2: '100000' }],
+    [{ payment_method_type_category: 'bank_redirect' }, { param1: 'rapyd', param2: 'success' }],
+    [{ payment_method_type_category: 'cash' }, {}],
+  ];
+  for (const [p, params] of cases) {
+    payment = { id, status: 'ACT', ...p };
+    const res = await call(`/payments/${id}/complete`, { method: 'POST', body: '{}' });
+    assert.equal(res.status, 200);
+    assert.ok(sent.at(-1).url.endsWith('/v1/payments/completePayment'));
+    assert.deepEqual(sent.at(-1).body, { token: id, ...params });
+  }
+  payment = { id, status: 'ACT', payment_method_type_category: 'card' };
+  assert.equal((await call(`/payments/${id}/complete`, { method: 'POST', body: '{}' })).status, 400);
+});
