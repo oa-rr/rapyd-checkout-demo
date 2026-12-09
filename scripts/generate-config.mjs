@@ -7,7 +7,8 @@ const SITE_URL = process.env.SITE_URL; // e.g. https://oa-rr.github.io/rapyd-che
 const OUT = process.argv[2] || 'config.json';
 
 const COUNTRY = 'CO', CURRENCY = 'COP';
-const ORDER = { product: 'Tenis de running Aero 3', qty: 1, price: 389900, shipping: 12000 }; // must match index.html ORDER
+// Total 100.000 COP: product 90.000 (IVA 19 % included) + shipping 10.000. Must match index.html ORDER.
+const ORDER = { product: 'Tenis de running Aero 3', qty: 1, price: 90000, shipping: 10000 };
 const AMOUNT = ORDER.qty * ORDER.price + ORDER.shipping;
 // Page lives 30 days (Rapyd's max); the workflow recreates everything daily.
 const PAGE_EXPIRATION = Math.floor(Date.now() / 1000) + 30 * 24 * 3600 - 3600;
@@ -38,6 +39,7 @@ async function checkout(ref, lang, filter = {}) {
 }
 
 const LANGS = ['es', 'en', 'pt'];
+let ALL_CATEGORIES = [];
 const CATEGORY_LABEL = {
   es: { card: 'Tarjeta', bank_redirect: 'PSE y bancos', ewallet: 'Billetera (Nequi)', cash: 'Efectivo', bank_transfer: 'Transferencia' },
   en: { card: 'Card', bank_redirect: 'PSE and banks', ewallet: 'Wallet (Nequi)', cash: 'Cash', bank_transfer: 'Bank transfer' },
@@ -52,7 +54,9 @@ try {
   console.log(`Medios ${COUNTRY}: ${methods.map((m) => `${m.type}(${m.category})`).join(', ')}`);
 
   // One checkout per category: Colombia's sandbox lists ~100 types (each PSE bank is its own type).
-  const categories = [...new Set(methods.map((m) => m.category))];
+  const ORDERED = ['card', 'bank_redirect', 'ewallet', 'cash', 'bank_transfer'];
+  const categories = [...new Set(methods.map((m) => m.category))].sort((a, b) => (ORDERED.indexOf(a) + 1 || 99) - (ORDERED.indexOf(b) + 1 || 99));
+  ALL_CATEGORIES = categories;
   const groups = categories.map((cat) => {
     const ms = methods.filter((m) => m.category === cat);
     const examples = [...new Set(ms.map((m) => m.name))].slice(0, 3).join(', ');
@@ -62,7 +66,7 @@ try {
   const langs = {};
   for (const lang of LANGS) {
     const hosted = await checkout('link', lang);
-    const all = await checkout('all', lang);
+    const all = await checkout('all', lang, { payment_method_type_categories: ALL_CATEGORIES });
     const methods = [];
     for (const g of groups) {
       try {
@@ -76,11 +80,35 @@ try {
     langs[lang] = { hosted: { id: hosted.id, url: hosted.redirect_url, trace: hosted.trace }, all: { id: all.id, trace: all.trace }, methods };
   }
 
+  // Direct card (merchant handles card data, PCI DSS Level 1): one real sandbox payment with Rapyd's test card.
+  let direct = null;
+  const cardTypes = methods.filter((m) => m.category === 'card' && /visa/.test(m.type)).map((m) => m.type);
+  for (const type of cardTypes) {
+    let trace;
+    try {
+      const pay = await rapyd('post', '/v1/payments', {
+        amount: AMOUNT, currency: CURRENCY, capture: true,
+        merchant_reference_id: `alejos-store-${day}-direct`,
+        description: `${ORDER.product} x${ORDER.qty} + envío`,
+        payment_method: { type, fields: { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' } },
+        payment_method_options: { '3d_required': true },
+        complete_payment_url: `${SITE_URL}?estado=exito`,
+        error_payment_url: `${SITE_URL}?estado=error`,
+      }, { ...keys, onTrace: (tr) => { trace = tr; } });
+      direct = { id: pay.id, status: pay.status, redirect_url: pay.redirect_url || null, type, trace };
+      break;
+    } catch (e) {
+      console.log(`::warning::Pago directo con ${type} falló: ${e.message}`);
+    }
+  }
+  if (!direct) console.log('::warning::No se pudo crear el pago directo con tarjeta; la opción se mostrará como no disponible.');
+
   const config = {
     generated_at: new Date().toISOString(),
     page_expiration: new Date(PAGE_EXPIRATION * 1000).toISOString(),
     country: COUNTRY, currency: CURRENCY, amount: AMOUNT, order: ORDER,
     methods_trace: methodsTrace,
+    direct,
     langs,
   };
   await writeFile(OUT, JSON.stringify(config, null, 2));

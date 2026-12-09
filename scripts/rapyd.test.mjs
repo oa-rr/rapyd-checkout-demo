@@ -23,3 +23,14 @@ test('traceOf() never exposes the access key or the signature', () => {
   assert.equal(tr.request.headers.access_key, 'rak_••••');
   assert.deepEqual(tr.response.body.data, { id: 'checkout_1', redirect_url: 'u' });
 });
+
+test('traceOf() masks card number and CVV', () => {
+  const tr = traceOf({
+    method: 'post', path: '/v1/payments', status: 200, headers: { access_key: 'rak_x' },
+    payload: { payment_method: { type: 'co_visa_card', fields: { number: '4111111111111111', cvv: '123', name: 'John Doe' } } },
+    json: { status: { status: 'SUCCESS' }, data: { id: 'payment_1' } },
+  });
+  assert.equal(tr.request.body.payment_method.fields.number, '4111 •••• •••• 1111');
+  assert.equal(tr.request.body.payment_method.fields.cvv, '•••');
+  assert.ok(!JSON.stringify(tr).includes('4111111111111111'));
+});

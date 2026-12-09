@@ -12,7 +12,15 @@ export function sign({ method, path, salt, timestamp, accessKey, secretKey, body
 
 // Fields of a response worth showing in the demo's technical panel.
 const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'currency', 'country', 'language',
-  'merchant_reference_id', 'payment_method_type_categories', 'payment_method_types_include', 'complete_payment_url', 'error_payment_url'];
+  'merchant_reference_id', 'payment_method_type_categories', 'payment_method_types_include', 'complete_payment_url', 'error_payment_url',
+  'original_amount', 'currency_code', 'payment_method_type', 'captured', 'paid', 'failure_code', 'failure_message'];
+
+// Card data is masked in traces even for public test cards: the panel shows how a PCI merchant should log.
+function maskCard(payload) {
+  const f = payload?.payment_method?.fields;
+  if (!f?.number) return payload;
+  return { ...payload, payment_method: { ...payload.payment_method, fields: { ...f, number: f.number.slice(0, 4) + ' •••• •••• ' + f.number.slice(-4), cvv: '•••' } } };
+}
 
 // Masks credentials for display: only the first 4 chars of the access key; the signature is never shown.
 export function traceOf({ method, path, headers, payload, status, json }) {
@@ -21,7 +29,7 @@ export function traceOf({ method, path, headers, payload, status, json }) {
     request: {
       method: method.toUpperCase(), url: BASE_URL + path,
       headers: { ...headers, access_key: headers.access_key.slice(0, 4) + '••••', signature: '•••• (HMAC-SHA256)' },
-      body: payload || null,
+      body: maskCard(payload) || null,
     },
     response: {
       status,
