@@ -164,9 +164,25 @@ test('one-button checkout (no category) gets a customer with the country phone a
   assert.equal(sent.at(-1).body.customer, 'cus_x');
   assert.deepEqual(sent.at(-1).body.custom_elements, { hide_save_card: true });
   sent.length = 0;
+  await call('/checkout', { method: 'POST', body: JSON.stringify({ country: 'PE', category: 'card' }) }); // card-only page (modal, per category)
+  assert.equal(sent.at(-1).body.customer, 'cus_x');
+  assert.deepEqual(sent.at(-1).body.custom_elements, { hide_save_card: true });
+  sent.length = 0;
   await call('/checkout', { method: 'POST', body: JSON.stringify({ country: 'CO' }) });
   assert.equal(sent.length, 1);
   assert.equal(sent[0].body.customer, undefined);
+});
+
+test('every checkout and payment creation carries the demo metadata (a string, a number and a boolean)', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    if (init.body) sent.push({ url: String(url), body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: /customers/.test(url) ? 'cus_x' : 'checkout_x', redirect_url: 'https://x' } }));
+  };
+  await call('/checkout', { method: 'POST', body: JSON.stringify({ country: 'CO', category: 'card' }) });
+  const co = sent.find((x) => x.url.endsWith('/v1/checkout'));
+  assert.deepEqual(co.body.metadata, { demo_string: 'LATAM SE Store', demo_number: 42, demo_boolean: true });
+  assert.equal(sent.find((x) => /customers/.test(x.url))?.body.metadata, undefined); // only checkouts and payments
 });
 
 test('checkout page language: Hebrew goes to Rapyd as he and in the return URL; an unknown one falls back to es', async () => {

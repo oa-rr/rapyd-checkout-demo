@@ -60,7 +60,7 @@ export const canSaveCard = (required) => (required?.payment_options || []).some(
 export const cardFirst = (list) => CATEGORIES.filter((c) => list.some((x) => x.category === c));
 const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
   'language', 'merchant_reference_id', 'payment_method_type', 'payment_method_type_categories', 'captured', 'paid', 'refunded',
-  'refunded_amount', 'payment', 'failure_code', 'failure_message', 'auth_code', 'complete_payment_url', 'error_payment_url'];
+  'refunded_amount', 'payment', 'metadata', 'failure_code', 'failure_message', 'auth_code', 'complete_payment_url', 'error_payment_url'];
 
 export async function sign({ method, path, salt, timestamp, accessKey, secretKey, body }) {
   const enc = new TextEncoder();
@@ -76,7 +76,10 @@ export function maskBody(b) {
   return { ...b, payment_method: { ...b.payment_method, fields: { ...f, number: f.number.slice(0, 4) + ' •••• •••• ' + f.number.slice(-4), ...(f.cvv ? { cvv: '•••' } : {}) } } };
 }
 
+// Sample metadata on every checkout and payment the demo creates (docs: metadata): one string, one number, one boolean.
+export const DEMO_METADATA = { demo_string: 'LATAM SE Store', demo_number: 42, demo_boolean: true };
 async function rapyd(env, method, path, payload) {
+  if (method === 'post' && ['/v1/checkout', '/v1/payments'].includes(path)) payload = { ...payload, metadata: DEMO_METADATA };
   const body = payload && Object.keys(payload).length ? JSON.stringify(payload) : '';
   const salt = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -227,10 +230,11 @@ export default {
         if (!type || !canSaveCard((await requiredFieldsFor(env, type)).data)) save = null;
       }
       let customer;
-      // E-wallet and one-button pages get a customer with a phone of the country, so Rapyd's phone field opens on it (without
-      // one Peru showed CO +57). custom_elements.hide_save_card (in the create-checkout-page response samples) keeps the
-      // customer from adding the "save card" box. Not Colombia's one-button page: with a customer its PSE fails ("Algo salió mal").
-      const phoneCustomer = !save && (category === 'ewallet' || (!category && country !== 'CO'));
+      // Card, e-wallet and all-methods pages get a customer with a phone of the country, so Rapyd's phone field opens on it
+      // (without one Peru showed CO +57 or AL +355). custom_elements.hide_save_card (in the create-checkout-page response
+      // samples) keeps the customer from adding the "save card" box. Not Colombia's all-methods page: with a customer its PSE
+      // fails ("Algo salió mal").
+      const phoneCustomer = !save && (category === 'ewallet' || category === 'card' || (!category && country !== 'CO'));
       if (save || phoneCustomer) {
         const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
