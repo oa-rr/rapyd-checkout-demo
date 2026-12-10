@@ -157,6 +157,8 @@
   .hint > summary::before { content: "?"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #000; color: #fff; font-size: .7rem; font-weight: 800; }
   .hint > summary:hover, .hint[open] > summary { background: #fff; border-color: rgba(0,0,0,.3); }
   /* Sequence diagram button: same pill as the hints, with a flow glyph. */
+  .link-btn { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: #323fff; text-decoration: underline; cursor: pointer; }
+  .link-btn:disabled { color: inherit; opacity: .5; cursor: default; text-decoration: none; }
   .seq-btn { display: inline-flex; align-items: center; gap: 7px; margin-inline-start: 6px; padding: 4px 12px 4px 5px; border-radius: 999px; font: inherit; font-size: .82rem; font-weight: 700;
     background: rgba(255,255,255,.7); border: 1px solid rgba(0,0,0,.1); cursor: pointer; color: inherit; transition: background .15s; }
   .seq-btn::before { content: "⇄"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #323fff; color: #fff; font-size: .72rem; font-weight: 800; }
@@ -481,6 +483,7 @@
                 <button type="button" data-save="unscheduled"><span data-save-text="unscheduled"></span> <code>unscheduled</code></button>
               </div>
               <details class="more"><summary data-i18n="more"></summary><ul class="save-desc" id="save-desc"></ul></details>
+              <p class="setting-note nrid-hint"><span id="nrid-hint"></span> <button type="button" class="link-btn" id="nrid-go"></button></p>
             </div>
             <div class="capture" role="group" aria-labelledby="fx-label" id="fx-group">
               <span id="fx-label" data-i18n="fxLabel"></span>
@@ -1078,7 +1081,11 @@
     const k = saveType(), item = ([title, body], on) => `<li class="${on ? 'on' : ''}"><strong>${esc(title)}.</strong> ${esc(body)}</li>`;
     $('#save-desc').innerHTML = (k ? [item(S.desc[k], true), item(S.noCvv.token)] : [...['', 'recurring', 'unscheduled'].map((x) => item(S.desc[x], x === '')), item(S.noCvv.token), item(S.noCvv.nrid)]).join('')
       + `<li>${esc(ok || !cardInfo()?.live ? S.scope : S.unsupported(t('countries')[state.country]))}</li>`; // no verdict until /required loaded
+    const N = NRID[state.lang] || NRID.es;
+    $('#nrid-hint').textContent = N.hint; $('#nrid-go').textContent = N.go; $('#nrid-go').disabled = !API;
   }
+  // PAN + network_reference_id replays: sandbox card types declare network_reference_id only in these countries (tested 9 Dec).
+  const NRID_COUNTRIES = ['AR', 'BR', 'MX'];
   // Options for the replayed charges (own capture, 3DS and FX) and the label of what each replay sent.
   const REPLAY = {
     es: { token: 'replicado con token de Rapyd', pan: 'replicado con PAN',
@@ -1156,25 +1163,29 @@
   // ---- PCI merchant: later charges of the raw PAN without CVV, with the first payment's network_reference_id
   // (docs: creating-a-card-payment-with-a-network-reference-id). The card stays in this page's memory only.
   const NRID = {
-    es: { title: 'Comercio PCI: cobrar el PAN sin CVV',
+    es: { title: 'Replicar con PAN, sin token de Rapyd (comercio PCI)',
+      hint: '¿Cobrar sin CVV y sin token de Rapyd? Elige «No guardar» y 3DS «No solicitar», paga con «Create Payment API – tarjeta» en Argentina, Brasil o México y, debajo del resultado, aparecen los cobros con PAN + network_reference_id.', go: 'Llevarme ahí',
       intro: (n) => `El primer pago se hizo con el número completo de la tarjeta (PAN) y el CVV, y Rapyd devolvió network_reference_id ${n}. Un comercio con certificación PCI guarda el PAN (nunca el CVV) y en los cobros siguientes manda el PAN con ese network_reference_id en lugar del CVV. Sin token de Rapyd y sin cliente. Siempre se usa el network_reference_id del primer pago.`,
       unsupported: (c) => `En el sandbox, el tipo de tarjeta de ${c} no incluye el campo network_reference_id, así que este cobro no se puede enviar. Funciona en el sandbox de Argentina, Brasil y México; para producción en ${c}, confírmalo con Rapyd.`,
       unscheduled: ['Cobro no programado sin CVV', 'El comercio cobra un monto suelto que el cliente autorizó antes (MIT).'],
       recurring: ['Cuota de suscripción sin CVV', 'El comercio cobra la cuota periódica, sin el cliente (MIT).'],
       customer_present: ['Compra del cliente sin CVV', 'El cliente vuelve y paga; el comercio manda el PAN guardado sin pedirle el CVV (CIT).'] },
-    en: { title: 'PCI merchant: charge the PAN without CVV',
+    en: { title: 'Replay with the PAN, no Rapyd token (PCI merchant)',
+      hint: 'Charge without CVV and without a Rapyd token? Pick "Don\'t save" and 3DS "Do not request", pay with "Create Payment API – card" in Argentina, Brazil or Mexico, and the PAN + network_reference_id charges appear under the result.', go: 'Take me there',
       intro: (n) => `The first payment used the full card number (PAN) and the CVV, and Rapyd returned network_reference_id ${n}. A PCI-certified merchant stores the PAN (never the CVV) and sends it on later charges with that network_reference_id instead of the CVV. No Rapyd token and no customer. Always the first payment's network_reference_id.`,
       unsupported: (c) => `In the sandbox, the card type of ${c} does not include the network_reference_id field, so this charge can't be sent. It works in the sandbox of Argentina, Brazil and Mexico; for production in ${c}, confirm with Rapyd.`,
       unscheduled: ['Unscheduled charge without CVV', 'The merchant charges a one-off amount the customer authorized earlier (MIT).'],
       recurring: ['Subscription fee without CVV', 'The merchant charges the periodic fee, without the customer (MIT).'],
       customer_present: ['Customer purchase without CVV', 'The customer comes back and pays; the merchant sends the stored PAN without asking for the CVV (CIT).'] },
-    pt: { title: 'Lojista PCI: cobrar o PAN sem CVV',
+    pt: { title: 'Repetir com PAN, sem token da Rapyd (lojista PCI)',
+      hint: 'Cobrar sem CVV e sem token da Rapyd? Escolha «Não salvar» e 3DS «Não solicitar», pague com «Create Payment API – cartão» na Argentina, Brasil ou México e, abaixo do resultado, aparecem as cobranças com PAN + network_reference_id.', go: 'Levar-me lá',
       intro: (n) => `O primeiro pagamento usou o número completo do cartão (PAN) e o CVV, e a Rapyd devolveu network_reference_id ${n}. Um lojista com certificação PCI guarda o PAN (nunca o CVV) e nas cobranças seguintes envia o PAN com esse network_reference_id no lugar do CVV. Sem token da Rapyd e sem cliente. Sempre o network_reference_id do primeiro pagamento.`,
       unsupported: (c) => `No sandbox, o tipo de cartão de ${c} não inclui o campo network_reference_id, então esta cobrança não pode ser enviada. Funciona no sandbox da Argentina, Brasil e México; para produção em ${c}, confirme com a Rapyd.`,
       unscheduled: ['Cobrança não programada sem CVV', 'O lojista cobra um valor avulso que o cliente autorizou antes (MIT).'],
       recurring: ['Parcela da assinatura sem CVV', 'O lojista cobra a parcela periódica, sem o cliente (MIT).'],
       customer_present: ['Compra do cliente sem CVV', 'O cliente volta e paga; o lojista envia o PAN guardado sem pedir o CVV (CIT).'] },
-    he: { title: 'בית עסק PCI: חיוב ה-PAN ללא CVV',
+    he: { title: 'הפעלה חוזרת עם PAN, בלי טוקן של Rapyd (בית עסק PCI)',
+      hint: 'לחייב בלי CVV ובלי טוקן של Rapyd? בחרו «לא לשמור» ו-3DS «לא לבקש», שלמו עם «Create Payment API – כרטיס» בארגנטינה, ברזיל או מקסיקו, ומתחת לתוצאה יופיעו החיובים עם PAN + network_reference_id.', go: 'קחו אותי לשם',
       intro: (n) => `התשלום הראשון בוצע עם מספר הכרטיס המלא (PAN) ועם ה-CVV, ו-Rapyd החזירה network_reference_id ${n}. בית עסק עם הסמכת PCI שומר את ה-PAN (אף פעם לא את ה-CVV) ובחיובים הבאים שולח אותו עם ה-network_reference_id הזה במקום ה-CVV. בלי טוקן של Rapyd ובלי לקוח. תמיד עם ה-network_reference_id של התשלום הראשון.`,
       unsupported: (c) => `ב-sandbox, סוג הכרטיס של ${c} לא כולל את השדה network_reference_id, ולכן אי אפשר לשלוח את החיוב הזה. זה עובד ב-sandbox של ארגנטינה, ברזיל ומקסיקו; לייצור ב-${c}, אמתו מול Rapyd.`,
       unscheduled: ['חיוב לא מתוזמן ללא CVV', 'בית העסק גובה סכום חד-פעמי שהלקוח אישר מראש (MIT).'],
@@ -2330,7 +2341,7 @@
     apm.key = null; state.apmTrace = null; $('#apm-result').hidden = true;
     state.country = k; save('country', k);
     state.methodKey = null; state.directTrace = null; setPayment(null); hideMsg();
-    refresh();
+    return refresh();
   }
 
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { state.lang = b.dataset.lang; save('lang', state.lang); refresh(); }));
@@ -2391,6 +2402,14 @@
 
   document.querySelectorAll('[data-tds]').forEach((b) => b.addEventListener('click', () => { state.threeDs = b.dataset.tds === 'true'; refresh(); }));
   document.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', () => { state.saveType = b.dataset.save; refresh(); }));
+  $('#nrid-go').addEventListener('click', async () => {
+    // The first payment must be paid here: a 3DS round trip reloads the page, and the PAN is never kept in the browser.
+    state.saveType = ''; state.threeDs = false;
+    if (!NRID_COUNTRIES.includes(state.country)) await changeCountry('MX'); else await refresh();
+    const r = document.querySelector('input[name="pay"][value="direct"]');
+    if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change')); }
+    keepInView(r.closest('.option'));
+  });
   $('#card-form').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
   $('#dev-toggle').addEventListener('click', () => setDev(true));
   $('#dev-close').addEventListener('click', () => setDev(false));
