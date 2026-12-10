@@ -810,7 +810,7 @@
         pending: 'Pendiente: Rapyd espera que el cliente pague (en efectivo, en su banco o en su billetera). Puede tardar; en el sandbox usa Completar pago.',
         paid: 'Completado: el dinero quedó cobrado.', refunded: 'Reembolsado: el dinero vuelve al cliente.', canceled: 'Anulado: la autorización se liberó y no se cobró nada.',
         failed: 'Fallido o vencido: no se cobró nada. El motivo viene en failure_message.', none: 'La tienda no recibió el ID del pago en este paso; búscalo por webhook o en la lista de pagos.',
-        linkCapture: 'Esperado: este link de pago ofrece todos los medios, y Rapyd solo acepta capture: false en checkouts solo de tarjeta (con otros medios rechaza el pago). Por eso se cobró de una vez. Para autorizar sin cobrar usa "Toolkit – un botón por medio" con Tarjeta, o "Tarjeta directa (API)".' },
+        linkCapture: 'Esperado: esta página de pago ofrece todos los medios, y Rapyd solo acepta capture: false en checkouts solo de tarjeta (con otros medios rechaza el pago). Por eso se cobró de una vez. Para autorizar sin cobrar usa "Toolkit – un botón por medio" con Tarjeta, o "Tarjeta directa (API)".' },
       hook: (ev) => `Webhooks: si tienes webhooks configurados en Rapyd para tu tienda, también te llega una notificación, según los eventos que hayas habilitado. Para este caso: ${ev}.`,
       api: 'API: desde tu servidor (con tus llaves, nunca desde el navegador) puedes consultar:',
       getPayment: 'estado actual del pago', getCheckout: 'la página de pago y el pago que se hizo con ella', listPayments: 'lista de pagos, para encontrar uno del que no tienes el ID', getRefund: 'estado del reembolso',
@@ -821,7 +821,7 @@
         pending: 'Pending: Rapyd waits for the shopper to pay (cash, bank or wallet). It can take a while; in the sandbox use Complete payment.',
         paid: 'Completed: the money was charged.', refunded: 'Refunded: the money goes back to the shopper.', canceled: 'Voided: the authorization was released and nothing was charged.',
         failed: 'Failed or expired: nothing was charged. The reason is in failure_message.', none: 'The store did not get the payment ID at this step; find it by webhook or in the payments list.',
-        linkCapture: 'Expected: this payment link offers every method, and Rapyd accepts capture: false only on card-only checkouts (with other methods it rejects the payment). So it was charged at once. To authorize without charging use "Toolkit – one button per method" with Card, or "Direct card (API)".' },
+        linkCapture: 'Expected: this checkout page offers every method, and Rapyd accepts capture: false only on card-only checkouts (with other methods it rejects the payment). So it was charged at once. To authorize without charging use "Toolkit – one button per method" with Card, or "Direct card (API)".' },
       hook: (ev) => `Webhooks: if your store has webhooks set up in Rapyd, you also get a notification, depending on the events you enabled. For this case: ${ev}.`,
       api: 'API: from your server (with your keys, never from the browser) you can query:',
       getPayment: 'current payment status', getCheckout: 'the payment page and the payment made with it', listPayments: 'payments list, to find one whose ID you do not have', getRefund: 'refund status',
@@ -832,7 +832,7 @@
         pending: 'Pendente: a Rapyd espera o cliente pagar (dinheiro, banco ou carteira). Pode demorar; no sandbox use Concluir pagamento.',
         paid: 'Concluído: o dinheiro foi cobrado.', refunded: 'Reembolsado: o dinheiro volta ao cliente.', canceled: 'Anulado: a autorização foi liberada e nada foi cobrado.',
         failed: 'Falhou ou venceu: nada foi cobrado. O motivo vem em failure_message.', none: 'A loja não recebeu o ID do pagamento nesta etapa; procure por webhook ou na lista de pagamentos.',
-        linkCapture: 'Esperado: este link de pagamento oferece todos os meios, e a Rapyd só aceita capture: false em checkouts só de cartão (com outros meios recusa o pagamento). Por isso foi cobrado na hora. Para autorizar sem cobrar use "Toolkit – um botão por meio" com Cartão, ou "Cartão direto (API)".' },
+        linkCapture: 'Esperado: esta página de pagamento oferece todos os meios, e a Rapyd só aceita capture: false em checkouts só de cartão (com outros meios recusa o pagamento). Por isso foi cobrado na hora. Para autorizar sem cobrar use "Toolkit – um botão por meio" com Cartão, ou "Cartão direto (API)".' },
       hook: (ev) => `Webhooks: se sua loja tem webhooks configurados na Rapyd, você também recebe uma notificação, conforme os eventos que habilitou. Para este caso: ${ev}.`,
       api: 'API: do seu servidor (com suas chaves, nunca do navegador) você pode consultar:',
       getPayment: 'status atual do pagamento', getCheckout: 'a página de pagamento e o pagamento feito com ela', listPayments: 'lista de pagamentos, para achar um sem o ID', getRefund: 'status do reembolso',
@@ -844,7 +844,7 @@
     if (p.refunded) return { why: 'refunded', ev: ['REFUND_COMPLETED'] };
     if (p.status === 'CAN') return { why: 'canceled', ev: ['PAYMENT_CANCELED'] };
     if (/^(ERR|EXP)$/.test(p.status)) return { why: 'failed', ev: ['PAYMENT_FAILED', 'PAYMENT_EXPIRED'] };
-    if (p.status === 'CLO') return { why: state.mode === 'link' && !state.capture && isCard ? 'linkCapture' : 'paid', ev: isCard && p.captured && state.capturedHere ? ['PAYMENT_CAPTURED', 'PAYMENT_COMPLETED'] : ['PAYMENT_COMPLETED'] };
+    if (p.status === 'CLO') return { why: (state.mode === 'link' || state.mode === 'one') && !state.capture && isCard ? 'linkCapture' : 'paid', ev: isCard && p.captured && state.capturedHere ? ['PAYMENT_CAPTURED', 'PAYMENT_COMPLETED'] : ['PAYMENT_COMPLETED'] };
     if (p.status === 'ACT' && isCard && p.captured === false && !p.redirect_url) return { why: 'auth', ev: ['PAYMENT_CAPTURED', 'PAYMENT_COMPLETED', 'PAYMENT_CANCELED'] };
     return { why: p.redirect_url ? 'redirect' : 'pending', ev: ['PAYMENT_COMPLETED', 'PAYMENT_FAILED', 'PAYMENT_EXPIRED'] };
   }
