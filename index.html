@@ -1267,31 +1267,17 @@
     const host = document.createElement('div');
     host.id = 'rapyd-checkout'; host.className = 'toolkit-host';
     $('#rapyd-checkout').replaceWith(host);
+    // Rapyd's Toolkit calls iframe.scrollIntoView({ behavior: 'smooth' }) when its frame loads, which drags the page past
+    // the chosen button (seen 9 Dec in sandboxcheckouttoolkit.rapyd.net, frame.onload). The iframe is our element: mute it.
+    new MutationObserver((_, obs) => {
+      const f = host.querySelector('iframe');
+      if (f) { f.scrollIntoView = () => {}; obs.disconnect(); }
+    }).observe(host, { childList: true, subtree: true });
   }
   let mountSeq = 0;
-  // Rapyd's iframe focuses its first field once loaded and the browser scrolls to it, hiding the chosen button:
-  // put the button at the top now and pull it back if the page jumps past it in the next seconds. The guard stops at the
-  // shopper's first wheel, touch, key or click: from then on every scroll is theirs and must never be undone.
+  // Bring the chosen button to the top once; Rapyd's own scroll on load is muted in freshHost.
   const currentOption = () => document.querySelector('input[name="pay"]:checked')?.closest('.option');
-  const USER_INPUT = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
-  function keepInView(el) {
-    if (!el) return;
-    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    const until = Date.now() + 6000;
-    let t;
-    const stop = () => { clearTimeout(t); removeEventListener('scroll', onScroll); USER_INPUT.forEach((e) => removeEventListener(e, stop, true)); el.removeEventListener('pointerover', stop); };
-    // One correction only (the iframe's focus jump), then the guard is gone.
-    const fix = () => {
-      if (Date.now() > until || !el.isConnected) return stop();
-      // Our own smooth scroll rests the button at top 0; only a jump past that (the iframe's focus) is corrected.
-      if (el.getBoundingClientRect().top < -10) { el.scrollIntoView({ block: 'start' }); stop(); }
-    };
-    const onScroll = () => { clearTimeout(t); t = setTimeout(fix, 120); };
-    addEventListener('scroll', onScroll, { passive: true });
-    USER_INPUT.forEach((e) => addEventListener(e, stop, { capture: true, passive: true }));
-    // Wheel and touch inside Rapyd's iframe never reach this page; the pointer entering the Toolkit does.
-    el.addEventListener('pointerover', stop, { once: true, passive: true });
-  }
+  const keepInView = (el) => el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   const mountMethod = (key) => key === 'wallets' ? mountToolkit('card', true) : mountToolkit(key);
   async function mountToolkit(kind, wallets = false) {
     $('#tk-go')?.remove();
