@@ -39,12 +39,13 @@ async function checkout(ref, lang, filter = {}) {
   return { ...data, trace };
 }
 
-const LANGS = ['es', 'en', 'pt'];
+const LANGS = ['es', 'en', 'pt', 'he'];
 let ALL_CATEGORIES = [];
 const CATEGORY_LABEL = {
   es: { card: 'Tarjeta', bank_redirect: 'PSE y bancos', ewallet: 'Billetera (Nequi)', cash: 'Efectivo', bank_transfer: 'Transferencia' },
   en: { card: 'Card', bank_redirect: 'PSE and banks', ewallet: 'Wallet (Nequi)', cash: 'Cash', bank_transfer: 'Bank transfer' },
   pt: { card: 'Cartão', bank_redirect: 'PSE e bancos', ewallet: 'Carteira (Nequi)', cash: 'Dinheiro', bank_transfer: 'Transferência' },
+  he: { card: 'כרטיס אשראי', bank_redirect: 'PSE ובנקים', ewallet: 'ארנק דיגיטלי (Nequi)', cash: 'מזומן', bank_transfer: 'העברה בנקאית' },
 };
 
 try {

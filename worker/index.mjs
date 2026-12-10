@@ -16,7 +16,7 @@ export const COUNTRIES = {
 // so Rapyd's pages never prefill a foreign (+1) number.
 export const PHONES = { AR: '+5491123456789', BR: '+5511987654321', CL: '+56912345678', CO: '+573001234567', MX: '+525512345678',
   PA: '+50761234567', PE: '+51987654321', CR: '+50688123456', GT: '+50251234567', HN: '+50491234567', SV: '+50371234567' };
-const LANGS = ['es', 'en', 'pt'];
+const LANGS = ['es', 'en', 'pt', 'he'];
 const CATEGORIES = ['card', 'bank_redirect', 'bank_transfer', 'ewallet', 'cash'];
 // The one-button checkout lists categories in the order sent (Rapyd docs): card first, then the country's others.
 // Optional FX (docs: creating-a-payment-with-fx). The merchant settles in USD.
