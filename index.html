@@ -1077,12 +1077,14 @@
     document.querySelectorAll('[data-save-text]').forEach((el) => el.textContent = S[el.dataset.saveText]);
     const ok = saveOk();
     document.querySelectorAll('[data-save]').forEach((b) => { b.disabled = !API || (!ok && b.dataset.save !== ''); b.setAttribute('aria-pressed', String(saveType() === b.dataset.save)); });
-    // Every case while nothing is chosen; once Subscription or Future purchases is picked, only what applies to it.
+    // Only what applies to the choice: Don't save → the one-off payment and the no-token (PAN) replay; Subscription or
+    // Future purchases → that case, the Rapyd-token replay and where it works.
     const k = saveType(), item = ([title, body], on) => `<li class="${on ? 'on' : ''}"><strong>${esc(title)}.</strong> ${esc(body)}</li>`;
-    $('#save-desc').innerHTML = (k ? [item(S.desc[k], true), item(S.noCvv.token)] : [...['', 'recurring', 'unscheduled'].map((x) => item(S.desc[x], x === '')), item(S.noCvv.token), item(S.noCvv.nrid)]).join('')
-      + `<li>${esc(ok || !cardInfo()?.live ? S.scope : S.unsupported(t('countries')[state.country]))}</li>`; // no verdict until /required loaded
+    $('#save-desc').innerHTML = (k ? [item(S.desc[k], true), item(S.noCvv.token), `<li>${esc(ok || !cardInfo()?.live ? S.scope : S.unsupported(t('countries')[state.country]))}</li>`] // no verdict until /required loaded
+      : [item(S.desc[''], true), item(S.noCvv.nrid)]).join('');
     const N = NRID[state.lang] || NRID.es;
     $('#nrid-hint').textContent = N.hint; $('#nrid-go').textContent = N.go; $('#nrid-go').disabled = !API;
+    $('.nrid-hint').hidden = !!k;
   }
   // PAN + network_reference_id replays: sandbox card types declare network_reference_id only in these countries (tested 9 Dec).
   const NRID_COUNTRIES = ['AR', 'BR', 'MX'];

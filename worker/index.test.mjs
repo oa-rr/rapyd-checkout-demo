@@ -254,6 +254,8 @@ test('card payment with a network reference ID: PAN without CVV, only where the 
   assert.equal(mx.missing, undefined);
   assert.equal(mx.payment_method.fields.cvv, undefined);
   assert.equal(mx.payment_method.fields.network_reference_id, '664231');
+  assert.deepEqual(Object.keys(mx.payment_method.fields).sort(), ['expiration_month', 'expiration_year', 'name', 'network_reference_id', 'number']); // as in the docs
+  assert.equal(mx.payment_method_options?.is_processing_without_cvv, undefined);
   // A type that does not declare it still needs the CVV.
   assert.deepEqual(buildCardPayment({ ...base, required: { fields } }).missing, ['cvv']);
 });

@@ -140,6 +140,8 @@ export const CARD_BASE = ['number', 'expiration_month', 'expiration_year', 'cvv'
 // Builds POST /v1/payments from GET required_fields: only fields and options the type declares; missing required ones are reported.
 // networkReferenceId: a later charge of a raw PAN (PCI merchant) without CVV, using the first payment's
 // payment_method_data.network_reference_id (docs: creating-a-card-payment-with-a-network-reference-id), where the type declares it.
+// Docs: only network_reference_id instead of cvv. Not sent: recurrence_type (documented for saving a card) and
+// is_processing_without_cvv (undocumented; Rapyd rejects it, UNKNOWN_PAYMENT_METHOD_FIELD, MX/AR/BR 10 Dec).
 export function buildCardPayment({ type, required, card, extra, threeDs, capture, amount, currency, customer, urls, networkReferenceId }) {
   const allowed = new Map((required.fields || []).map((f) => [f.name, f]));
   const nrid = networkReferenceId && allowed.has('network_reference_id') ? networkReferenceId : null;
