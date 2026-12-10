@@ -12,6 +12,8 @@ test('maskBody hides card number and cvv', () => {
   const b = maskBody({ payment_method: { fields: { number: '4111111111111111', cvv: '123' } } });
   assert.equal(b.payment_method.fields.number, '4111 •••• •••• 1111');
   assert.equal(b.payment_method.fields.cvv, '•••');
+  // A charge without CVV (network reference ID) must not show one in the trace.
+  assert.equal('cvv' in maskBody({ payment_method: { fields: { number: '4111111111111111', network_reference_id: '1' } } }).payment_method.fields, false);
 });
 
 const env = { RAPYD_ACCESS_KEY: 'rak_test', RAPYD_SECRET_KEY: 'rsk_test' };
@@ -167,6 +169,19 @@ test('direct card body follows required_fields: only declared fields/options, mi
   assert.equal(defaultCardType([{ type: 'x_debit_visa_card' }, { type: 'x_credit_visa_card' }, { type: 'x_mastercard_card', is_cancelable: true }]), 'x_credit_visa_card');
   assert.equal(defaultCardType([{ type: 'x_credit_visa_card' }, { type: 'x_visa_card', is_cancelable: true }]), 'x_visa_card');
   assert.equal(defaultCardType([{ type: 'x_visa_be_card', is_cancelable: true, is_restricted: true }, { type: 'x_visa_f_card' }]), 'x_visa_f_card');
+});
+
+test('card payment with a network reference ID: PAN without CVV, only where the type declares it', async () => {
+  const { buildCardPayment } = await import('./index.mjs');
+  const card = { number: '4111111111111111', expiration_month: '12', expiration_year: '30', name: 'John Doe' };
+  const fields = ['number', 'expiration_month', 'expiration_year', 'cvv', 'name'].map((name) => ({ name, is_required: true }));
+  const base = { type: 't', card, extra: {}, threeDs: false, capture: true, amount: 500, currency: 'MXN', urls: {}, networkReferenceId: '664231' };
+  const mx = buildCardPayment({ ...base, required: { fields: [...fields, { name: 'network_reference_id', is_required: false }] } });
+  assert.equal(mx.missing, undefined);
+  assert.equal(mx.payment_method.fields.cvv, undefined);
+  assert.equal(mx.payment_method.fields.network_reference_id, '664231');
+  // A type that does not declare it still needs the CVV.
+  assert.deepEqual(buildCardPayment({ ...base, required: { fields } }).missing, ['cvv']);
 });
 
 test('APM body follows required_fields: declared fields only, regex checked, required ones reported', async () => {

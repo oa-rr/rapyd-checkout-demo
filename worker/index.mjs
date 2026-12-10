@@ -67,7 +67,7 @@ export async function sign({ method, path, salt, timestamp, accessKey, secretKey
 export function maskBody(b) {
   const f = b?.payment_method?.fields;
   if (!f?.number) return b;
-  return { ...b, payment_method: { ...b.payment_method, fields: { ...f, number: f.number.slice(0, 4) + ' •••• •••• ' + f.number.slice(-4), cvv: '•••' } } };
+  return { ...b, payment_method: { ...b.payment_method, fields: { ...f, number: f.number.slice(0, 4) + ' •••• •••• ' + f.number.slice(-4), ...(f.cvv ? { cvv: '•••' } : {}) } } };
 }
 
 async function rapyd(env, method, path, payload) {
@@ -121,11 +121,14 @@ export function defaultCardType(cards) {
 
 export const CARD_BASE = ['number', 'expiration_month', 'expiration_year', 'cvv', 'name'];
 // Builds POST /v1/payments from GET required_fields: only fields and options the type declares; missing required ones are reported.
-export function buildCardPayment({ type, required, card, extra, threeDs, capture, amount, currency, customer, urls }) {
+// networkReferenceId: a later charge of a raw PAN (PCI merchant) without CVV, using the first payment's
+// payment_method_data.network_reference_id (docs: creating-a-card-payment-with-a-network-reference-id), where the type declares it.
+export function buildCardPayment({ type, required, card, extra, threeDs, capture, amount, currency, customer, urls, networkReferenceId }) {
   const allowed = new Map((required.fields || []).map((f) => [f.name, f]));
-  const values = { ...Object.fromEntries(CARD_BASE.map((k) => [k, card[k]])), ...extra };
+  const nrid = networkReferenceId && allowed.has('network_reference_id') ? networkReferenceId : null;
+  const values = { ...Object.fromEntries(CARD_BASE.map((k) => [k, card[k]])), ...extra, ...(nrid ? { cvv: undefined, network_reference_id: nrid } : {}) };
   const fields = Object.fromEntries(Object.entries(values).filter(([k, v]) => allowed.has(k) && v));
-  const missing = [...allowed.values()].filter((f) => f.is_required && !fields[f.name] && !['token', 'merchant_custom_token'].includes(f.name)).map((f) => f.name);
+  const missing = [...allowed.values()].filter((f) => f.is_required && !fields[f.name] && !['token', 'merchant_custom_token', ...(nrid ? ['cvv'] : [])].includes(f.name)).map((f) => f.name);
   if (missing.length) return { missing };
   const opts = new Set((required.payment_method_options || []).map((o) => o.name));
   const payment_method_options = {
@@ -264,7 +267,9 @@ export default {
     // and builds the request from that type's required_fields, because each type accepts a different set.
     if (url.pathname === '/payments' && req.method === 'POST') {
       const card = q.card || {};
-      if (!/^\d{12,19}$/.test(card.number || '') || !/^\d{2}$/.test(card.expiration_month || '') || !/^\d{2}$/.test(card.expiration_year || '') || !/^\d{3,4}$/.test(card.cvv || '')) return json({ error: 'bad_card' }, 400, origin);
+      // A later raw-PAN charge sends the first payment's network_reference_id instead of the CVV.
+      const nrid = typeof q.network_reference_id === 'string' && /^[A-Za-z0-9*]{1,64}$/.test(q.network_reference_id) ? q.network_reference_id : null;
+      if (!/^\d{12,19}$/.test(card.number || '') || !/^\d{2}$/.test(card.expiration_month || '') || !/^\d{2}$/.test(card.expiration_year || '') || !(nrid || /^\d{3,4}$/.test(card.cvv || ''))) return json({ error: 'bad_card' }, 400, origin);
       const extra = q.extra && typeof q.extra === 'object' ? q.extra : {};
       const keys = Object.keys(extra);
       if (keys.length > 5 || keys.some((k) => CARD_BASE.includes(k) || !/^[a-z_]{1,40}$/.test(k) || typeof extra[k] !== 'string' || extra[k].length > 64)) return json({ error: 'bad_fields' }, 400, origin);
@@ -283,8 +288,10 @@ export default {
       }
       const { amount, currency, ...fx } = fxFields(q.fx, C);
       const built = buildCardPayment({ type, required: rf.data, card, extra, threeDs: q.three_ds === true, capture,
-        amount, currency, customer, urls: { complete_payment_url: back('exito'), error_payment_url: back('error') } });
-      const body = built.missing ? built : { ...built, ...fx,
+        amount, currency, customer, urls: { complete_payment_url: back('exito'), error_payment_url: back('error') }, networkReferenceId: nrid });
+      if (nrid && !built.missing && !built.payment_method.fields.network_reference_id) return json({ error: 'no_network_reference' }, 400, origin);
+      const mit = nrid && INITIATIONS.includes(q.initiation_type) && (rf.data.payment_options || []).some((o) => o.name === 'initiation_type') ? { initiation_type: q.initiation_type } : {};
+      const body = built.missing ? built : { ...built, ...fx, ...mit,
         // initiation_type only where the type declares it (CR, GT, HN, PA, PE, SV fail with it: ERROR_SANDBOX_PAYMENT_METHOD_TYPE_NOT_FOUND).
         ...(save ? { save_payment_method: true,
           ...((rf.data.payment_options || []).some((o) => o.name === 'initiation_type') ? { initiation_type: 'customer_present' } : {}),

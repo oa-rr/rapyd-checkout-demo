@@ -518,6 +518,7 @@
             <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
             <div id="next" class="next" hidden></div>
             <div id="stored" class="next stored" hidden aria-live="polite"></div>
+            <div id="nrid" class="next stored" hidden aria-live="polite"></div>
             <p class="secure"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-i18n="secure"></span></p>
           </div>
         </li>
@@ -846,7 +847,7 @@
   }
   function renderNext() {
     const box = $('#next');
-    if (msgEl.hidden || !lastMsg || lastMsg.titleKey === 'loading') { box.hidden = true; renderStored(); syncFinished(); return; }
+    if (msgEl.hidden || !lastMsg || lastMsg.titleKey === 'loading') { box.hidden = true; renderStored(); renderNrid(); syncFinished(); return; }
     const N = NEXT[state.lang] || NEXT.es, p = state.payment, c = nextCase(p);
     const rows = [];
     if (p?.id) rows.push([`GET /v1/payments/${p.id}`, N.getPayment]);
@@ -857,6 +858,7 @@
       <p>${esc(N.api)}</p><ul>${rows.map(([e, d]) => `<li><code>${esc(e)}</code>: ${esc(d)}</li>`).join('')}</ul>`;
     box.hidden = false;
     renderStored();
+    renderNrid();
     syncFinished();
   }
   // ---- Card on file: after a payment that saved the card, charge it again as the customer (CIT) or the merchant (MIT).
@@ -959,6 +961,57 @@
     state.stored.runs.push({ it, id: np?.id, status: np?.status, err: r.ok ? null : (r.data.trace?.response?.body?.status?.error_code || r.data.error || 'error') });
     renderStored();
   }
+  // ---- PCI merchant: later charges of the raw PAN without CVV, with the first payment's network_reference_id
+  // (docs: creating-a-card-payment-with-a-network-reference-id). The card stays in this page's memory only.
+  const NRID = {
+    es: { title: 'Comercio PCI: cobrar el PAN sin CVV',
+      intro: (n) => `El primer pago se hizo con el número completo de la tarjeta (PAN) y el CVV, y Rapyd devolvió network_reference_id ${n}. Un comercio con certificación PCI guarda el PAN (nunca el CVV) y en los cobros siguientes manda el PAN con ese network_reference_id en lugar del CVV. Sin token de Rapyd y sin cliente. Siempre se usa el network_reference_id del primer pago.`,
+      unsupported: (c) => `El tipo de tarjeta de ${c} no declara network_reference_id, así que no se puede cobrar el PAN sin CVV. Funciona en Argentina, Brasil y México.`,
+      unscheduled: ['Cobro no programado sin CVV', 'El comercio cobra un monto suelto que el cliente autorizó antes (MIT).'],
+      recurring: ['Cuota de suscripción sin CVV', 'El comercio cobra la cuota periódica, sin el cliente (MIT).'],
+      customer_present: ['Compra del cliente sin CVV', 'El cliente vuelve y paga; el comercio manda el PAN guardado sin pedirle el CVV (CIT).'] },
+    en: { title: 'PCI merchant: charge the PAN without CVV',
+      intro: (n) => `The first payment used the full card number (PAN) and the CVV, and Rapyd returned network_reference_id ${n}. A PCI-certified merchant stores the PAN (never the CVV) and sends it on later charges with that network_reference_id instead of the CVV. No Rapyd token and no customer. Always the first payment's network_reference_id.`,
+      unsupported: (c) => `The ${c} card type doesn't declare network_reference_id, so the PAN can't be charged without CVV. It works in Argentina, Brazil and Mexico.`,
+      unscheduled: ['Unscheduled charge without CVV', 'The merchant charges a one-off amount the customer authorized earlier (MIT).'],
+      recurring: ['Subscription fee without CVV', 'The merchant charges the periodic fee, without the customer (MIT).'],
+      customer_present: ['Customer purchase without CVV', 'The customer comes back and pays; the merchant sends the stored PAN without asking for the CVV (CIT).'] },
+    pt: { title: 'Lojista PCI: cobrar o PAN sem CVV',
+      intro: (n) => `O primeiro pagamento usou o número completo do cartão (PAN) e o CVV, e a Rapyd devolveu network_reference_id ${n}. Um lojista com certificação PCI guarda o PAN (nunca o CVV) e nas cobranças seguintes envia o PAN com esse network_reference_id no lugar do CVV. Sem token da Rapyd e sem cliente. Sempre o network_reference_id do primeiro pagamento.`,
+      unsupported: (c) => `O tipo de cartão de ${c} não declara network_reference_id, então não é possível cobrar o PAN sem CVV. Funciona na Argentina, Brasil e México.`,
+      unscheduled: ['Cobrança não programada sem CVV', 'O lojista cobra um valor avulso que o cliente autorizou antes (MIT).'],
+      recurring: ['Parcela da assinatura sem CVV', 'O lojista cobra a parcela periódica, sem o cliente (MIT).'],
+      customer_present: ['Compra do cliente sem CVV', 'O cliente volta e paga; o lojista envia o PAN guardado sem pedir o CVV (CIT).'] },
+  };
+  function renderNrid() {
+    const box = $('#nrid'), p = state.payment, N = NRID[state.lang] || NRID.es, S = SV();
+    const raw = state.rawCard;
+    const paid = p?.id && (p.status === 'CLO' || state.capturedHere) && !p.refunded;
+    if (!API || state.mode !== 'direct' || !raw || raw.for !== p?.id || !paid || $('#next').hidden) { box.hidden = true; return; }
+    const declared = (cardInfo()?.required?.fields || []).some((f) => f.name === 'network_reference_id');
+    if (!declared || !raw.nrid) { box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.unsupported(t('countries')[state.country]))}</p>`; box.hidden = false; return; }
+    box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.intro(raw.nrid))}</p>
+      <div class="stored-actions">${['unscheduled', 'recurring', 'customer_present'].map((it) => `<div>
+        <button type="button" class="btn" data-nrid="${it}" ${state.busy ? 'disabled' : ''}>${esc(N[it][0])} <code>initiation_type: ${it}</code></button>
+        <p>${esc(N[it][1])}</p>
+        ${raw.runs.filter((r) => r.it === it).map((r) => `<p class="stored-run">${r.err ? `${esc(S.fail)} <code>${esc(r.err)}</code>` : esc(S.run(r.id, r.status))}</p>`).join('')}
+      </div>`).join('')}</div>`;
+    box.hidden = false;
+    box.querySelectorAll('[data-nrid]').forEach((b) => b.addEventListener('click', () => runNrid(b.dataset.nrid, b.firstChild.textContent.trim())));
+  }
+  async function runNrid(it, label) {
+    if (state.busy) return;
+    const raw = state.rawCard;
+    state.busy = true; renderNrid();
+    const r = await api('/payments', { country: state.country, type: raw.type, capture: true, card: raw.card, extra: raw.extra, network_reference_id: raw.nrid, initiation_type: it }).catch(() => ({ ok: false, data: {} }));
+    state.busy = false;
+    const np = r.data.payment;
+    state.actions.push({ op: 'nrid', id: raw.for, label: `${label} (POST /v1/payments · PAN + network_reference_id, sin CVV · initiation_type: ${it})`, trace: r.data.trace });
+    renderAction();
+    logEvent(`nrid ${it}`, np ? { id: np.id, status: np.status, initiation_type: np.initiation_type } : { error: r.data.error }, !r.ok);
+    raw.runs.push({ it, id: np?.id, status: np?.status, err: r.ok ? null : (r.data.trace?.response?.body?.status?.error_code || r.data.error || 'error') });
+    renderNrid();
+  }
   // A finished payment (paid, voided, refunded, failed, or the shopper came back) replaces the checkout steps with
   // its result and a restart button; pending or authorized payments keep the steps (instructions, capture).
   const FINAL_MSGS = ['okTitle', 'failTitle', 'expTitle', 'retOk', 'retErr', 'retCancel', 'stCompleted', 'stCaptured', 'stVoided', 'stRefunded'];
@@ -969,7 +1022,7 @@
     const done = !msgEl.hidden && (p?.id ? /^(CLO|CAN|ERR|EXP)$/.test(p.status) || !!p.refunded : FINAL_MSGS.includes(lastMsg?.titleKey));
     const res = $('#result');
     if (done) {
-      $('#result-slot').append(msgEl, $('#next'), $('#stored'));
+      $('#result-slot').append(msgEl, $('#next'), $('#stored'), $('#nrid'));
       $('#restart').textContent = RESTART[state.lang] || RESTART.es;
       $('h1[data-i18n="title"]').textContent = RESULT_TITLE[state.lang] || RESULT_TITLE.es;
       if (res.hidden) { res.hidden = false; $('.steps').hidden = true; res.scrollIntoView({ block: 'start' }); }
@@ -1743,6 +1796,8 @@
     const r = await api('/payments', { country: state.country, type: cardInfo()?.required?.type, capture: state.capture, fx: fxOn() ? state.fx : undefined, three_ds: state.threeDs, save: saveType() || undefined, card, extra }).catch(() => ({ ok: false, data: {} }));
     btn.removeAttribute('aria-disabled');
     state.directTrace = { trace: r.data.trace, payment: r.data.payment };
+    const nrid = r.data.payment?.payment_method_data?.network_reference_id;
+    state.rawCard = r.data.payment?.id ? { for: r.data.payment.id, type: cardInfo()?.required?.type, card: { ...card, cvv: undefined }, extra, nrid: nrid ? String(nrid) : null, runs: [] } : null;
     renderDev();
     const p = r.data.payment;
     logEvent('POST /api/pagos → POST /v1/payments', p ? { id: p.id, status: p.status, captured: p.captured } : { error: r.data.error }, !r.ok);
