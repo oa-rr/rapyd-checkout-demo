@@ -261,6 +261,9 @@
   .ops-actions button { background: #fff; color: #000; border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 700; }
   .ops-actions button[data-op="cancel"] { background: transparent; color: #fff; border: 1px solid #777; }
   .ops-note { color: #8EE3A6; }
+  /* Phones with the technical view closed: the operations sit under the result, as a dark card. */
+  .ops.inline { margin-top: 14px; padding: 14px 18px; border-radius: 16px; background: #151515; color: #fff; }
+  .ops.inline[hidden] { display: none; }
   .dev .verb.del { background: #FF8A8A; }
   .dev-head { flex: 0 0 auto; background: #0E0E0E; border-bottom: 1px solid #2A2A2A; padding: 14px 20px; display: flex; align-items: center; gap: 12px; z-index: 1; }
   .dev-head h2 { margin: 0; font-size: 1rem; margin-right: auto; }
@@ -281,7 +284,8 @@
   .dev-toggle { position: fixed; right: 16px; bottom: 16px; z-index: 5; background: var(--black); color: var(--white); border: 2px solid var(--white); outline: 1px solid var(--black); padding: 10px 14px; font-weight: 700; font-size: .85rem; }
   @media (max-width: 900px) {
     body.dev-on { display: block; }
-    body.dev-on .dev { position: fixed; inset: 0; height: auto; z-index: 10; border-left: 0; }
+    body.dev-on { overflow: hidden; } /* the overlay scrolls, not the page under it */
+    body.dev-on .dev { position: fixed; inset: 0; height: auto; z-index: 40; border-left: 0; } /* above the sticky header (15) */
     .dev .ops { flex-basis: 28%; }
   }
 
@@ -1123,11 +1127,13 @@
     const res = $('#result');
     if (done) {
       $('#result-slot').append(msgEl, $('#next'), $('#stored'), $('#nrid'));
+      placeOps();
       $('#restart').textContent = RESTART[state.lang] || RESTART.es;
       $('h1[data-i18n="title"]').textContent = RESULT_TITLE[state.lang] || RESULT_TITLE.es;
       if (res.hidden) { res.hidden = false; $('.steps').hidden = true; res.scrollIntoView({ block: 'start' }); }
     } else if (!res.hidden) {
       $('.secure').before(msgEl, $('#next'), $('#stored'));
+      placeOps();
       res.hidden = true; $('.steps').hidden = false;
       $('h1[data-i18n="title"]').textContent = t('title');
     }
@@ -1313,7 +1319,18 @@
     document.body.classList.toggle('dev-on', on);
     $('#dev-toggle').hidden = on;
     $('#dev-toggle').setAttribute('aria-expanded', String(on));
+    placeOps();
   }
+  // On a phone the checkout comes first: the technical view opens only on request, so Capture / Void / Refund
+  // move under the payment result while it is closed, and back into the technical view when it opens.
+  const phone = window.matchMedia('(max-width: 900px)');
+  function placeOps() {
+    const ops = $('#ops'), inline = phone.matches && !document.body.classList.contains('dev-on');
+    ops.classList.toggle('inline', inline);
+    if (inline) { if (ops.previousElementSibling !== msgEl) msgEl.after(ops); }
+    else if (ops.parentElement !== $('#dev')) $('#dev').append(ops);
+  }
+  phone.addEventListener('change', placeOps);
 
   // ---- Payment operations (bottom 20 % of the technical view, only for card payments)
   function renderOps() {
@@ -1363,7 +1380,6 @@
   function setPayment(p) {
     if (p?.id !== state.payment?.id) { state.actions = []; renderAction(); state.refundId = null; state.capturedHere = false; }
     state.payment = p; state.opsNote = ''; renderOps(); renderNext();
-    if (p && !document.body.classList.contains('dev-on') && window.matchMedia('(max-width: 900px)').matches) setDev(true);
   }
 
   // ---- Toolkit: one instance at a time. Each instance listens to all window messages, so the previous one must be
