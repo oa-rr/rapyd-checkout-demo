@@ -1194,7 +1194,7 @@
     if (op === 'complete') $('#apm-result').hidden = true;
     if (op === 'refund') { state.payment = { ...state.payment, refunded: true }; state.refundId = r.data.result?.id || null; state.opsNote = t('stRefunded'); }
     if (op === 'capture') state.capturedHere = true;
-    else { state.payment = { ...state.payment, ...r.data.result }; state.opsNote = t(op === 'capture' ? 'stCaptured' : op === 'complete' ? 'stCompleted' : 'stVoided'); }
+    if (op !== 'refund') { state.payment = { ...state.payment, ...r.data.result }; state.opsNote = t(op === 'capture' ? 'stCaptured' : op === 'complete' ? 'stCompleted' : 'stVoided'); }
     renderOps();
     // The shopper's side reflects the new state too (e.g. a pending APM becomes paid after Complete payment).
     const p = state.payment, key = { capture: 'stCaptured', complete: 'stCompleted', cancel: 'stVoided', refund: 'stRefunded' }[op];
