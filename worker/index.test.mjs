@@ -136,6 +136,21 @@ test('checkout sends capture only for card-only checkouts (Rapyd rejects APM pay
   assert.equal(sent.at(-1).capture, false);
 });
 
+test('ewallet:once checkout (Peru list; GT because methods are cached per country) gets only the one-time Yape type (no OTP Yape, no restricted recurrence)', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('payment_methods/countries')) return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: [
+      { type: 'pe_yape_dir_ewallet', category: 'ewallet', name: 'Yape', status: 1 }, { type: 'pe_yape_ewallet', category: 'ewallet', name: 'Yape', status: 1 },
+      { type: 'pe_yape_rec_ewallet', category: 'ewallet', name: 'Yape recurrence', is_restricted: true, status: 1 }] }));
+    if (init.body) sent.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: /customers/.test(url) ? 'cus_x' : 'checkout_x', redirect_url: 'https://x' } }));
+  };
+  await call('/checkout', { method: 'POST', body: JSON.stringify({ country: 'GT', category: 'ewallet:once' }) });
+  const body = sent.at(-1);
+  assert.deepEqual(body.payment_method_types_include, ['pe_yape_dir_ewallet']);
+  assert.equal(body.payment_method_type_categories, undefined);
+});
+
 test('checkout page language: Hebrew goes to Rapyd as he and in the return URL; an unknown one falls back to es', async () => {
   const sent = [];
   globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: 'checkout_x', redirect_url: 'https://x' } })); };

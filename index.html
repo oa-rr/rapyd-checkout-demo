@@ -876,6 +876,7 @@
   // Webhook names from docs.rapyd.net (Payment Webhooks); which ones arrive depends on what the merchant enabled.
   const NEXT = {
     es: { title: 'Qué significa y cómo confirmarlo',
+      exp: (d, left) => `Vence: ${d} (${left}; campo expiration). Si el cliente no paga antes, el pago pasa a EXP y llega PAYMENT_EXPIRED. Al crear el pago, el comercio puede fijar otro plazo dentro del mínimo y el máximo del medio (minimum_expiration_seconds y maximum_expiration_seconds en GET /v1/payment_methods/{type}/required_fields).`,
       why: { auth: "Autorizado: el banco reservó el dinero, pero aún no se cobra. Captúralo para cobrarlo o anúlalo para liberarlo; si no, la autorización vence en el plazo que fija la red de la tarjeta.",
         redirect: 'Pendiente: el cliente debe terminar el pago en la página del banco o del 3DS. Al volver, la tienda consulta el estado real.',
         pending: "Pendiente: Rapyd espera que el cliente pague (en efectivo, en su banco o en su billetera). Puede tardar; en el sandbox, pulsa «Completar pago (sandbox)» en «Operaciones del pago».",
@@ -887,6 +888,7 @@
       getPayment: 'estado actual del pago', getCheckout: 'la página de pago y el pago que se hizo con ella', listPayments: 'lista de pagos, para encontrar uno del que no tienes el ID', getRefund: 'estado del reembolso',
       plinkNote: 'Después de pagar, Rapyd no le devuelve el ID del pago a la tienda. Si tienes webhooks configurados, te llega PAYMENT_COMPLETED (o PAYMENT_FAILED / PAYMENT_EXPIRED), según los eventos que hayas habilitado. También lo ves en el Client Portal, o por API desde tu servidor con GET /v1/payments (lista) y luego GET /v1/payments/{id}.' },
     en: { title: 'What it means and how to confirm it',
+      exp: (d, left) => `Expires: ${d} (${left}; expiration field). If the customer does not pay before then, the payment moves to EXP and PAYMENT_EXPIRED arrives. When creating the payment, the merchant can set another deadline within the method's minimum and maximum (minimum_expiration_seconds and maximum_expiration_seconds in GET /v1/payment_methods/{type}/required_fields).`,
       why: { auth: "Authorized: the bank held the money, but it is not charged yet. Capture it to charge it or void it to release it; otherwise the authorization expires within the period set by the card network.",
         redirect: 'Pending: the shopper must finish on the bank or 3DS page. On return, the store asks for the real status.',
         pending: "Pending: Rapyd is waiting for the customer to pay (in cash, at their bank or in their wallet). It can take a while; in the sandbox, press \"Complete payment (sandbox)\" in \"Payment operations\".",
@@ -898,6 +900,7 @@
       getPayment: 'current payment status', getCheckout: 'the payment page and the payment made with it', listPayments: 'payments list, to find one whose ID you do not have', getRefund: 'refund status',
       plinkNote: 'After paying, Rapyd does not send the payment ID back to the store. If you have webhooks set up, you get PAYMENT_COMPLETED (or PAYMENT_FAILED / PAYMENT_EXPIRED), depending on the events you enabled. You also see it in the Client Portal, or by API from your server with GET /v1/payments (list) and then GET /v1/payments/{id}.' },
     pt: { title: 'O que significa e como confirmar',
+      exp: (d, left) => `Vence: ${d} (${left}; campo expiration). Se o cliente não pagar antes, o pagamento passa a EXP e chega PAYMENT_EXPIRED. Ao criar o pagamento, o lojista pode definir outro prazo dentro do mínimo e do máximo do meio (minimum_expiration_seconds e maximum_expiration_seconds em GET /v1/payment_methods/{type}/required_fields).`,
       why: { auth: "Autorizado: o banco reservou o dinheiro, mas ainda não cobrou. Capture para cobrar ou anule para liberar; senão, a autorização vence no prazo definido pela bandeira do cartão.",
         redirect: 'Pendente: o cliente deve concluir na página do banco ou do 3DS. Ao voltar, a loja consulta o status real.',
         pending: "Pendente: a Rapyd espera o cliente pagar (em dinheiro, no banco ou na carteira). Pode demorar; no sandbox, toque em «Concluir pagamento (sandbox)» em «Operações do pagamento».",
@@ -909,6 +912,7 @@
       getPayment: 'status atual do pagamento', getCheckout: 'a página de pagamento e o pagamento feito com ela', listPayments: 'lista de pagamentos, para achar um sem o ID', getRefund: 'status do reembolso',
       plinkNote: 'Depois de pagar, a Rapyd não devolve o ID do pagamento à loja. Se você tem webhooks configurados, recebe PAYMENT_COMPLETED (ou PAYMENT_FAILED / PAYMENT_EXPIRED), conforme os eventos que habilitou. Também aparece no Client Portal, ou por API do seu servidor com GET /v1/payments (lista) e depois GET /v1/payments/{id}.' },
     he: { title: 'מה זה אומר ואיך מאמתים',
+      exp: (d, left) => `תוקף עד: ${d} (${left}; השדה expiration). אם הלקוח לא משלם עד אז, התשלום עובר ל-EXP ומגיע PAYMENT_EXPIRED. ביצירת התשלום, בית העסק יכול לקבוע מועד אחר בין המינימום למקסימום של האמצעי (minimum_expiration_seconds ו-maximum_expiration_seconds ב-GET /v1/payment_methods/{type}/required_fields).`,
       why: { auth: "מאושר: הבנק שריין את הכסף, אבל הוא עדיין לא נגבה. בצעו גבייה כדי לחייב או ביטול כדי לשחרר; אחרת ההרשאה פוקעת בתוך הזמן שקובעת רשת הכרטיס.",
         redirect: 'ממתין: הקונה צריך לסיים בדף של הבנק או של 3DS. בחזרה, החנות שואלת מה הסטטוס האמיתי.',
         pending: "ממתין: Rapyd מחכה שהלקוח ישלם (במזומן, בבנק או בארנק). זה יכול לקחת זמן; ב-sandbox, לחצו על השלמת תשלום (sandbox) בפעולות על התשלום.",
@@ -939,7 +943,12 @@
     if (state.checkoutId) rows.push([`GET /v1/checkout/${state.checkoutId}`, N.getCheckout]);
     if (state.refundId) rows.push([`GET /v1/refunds/${state.refundId}`, N.getRefund]);
     rows.push(['GET /v1/payments', N.listPayments]);
-    box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.why[c.why])}</p><p>${esc(N.hook(c.ev.join(', ')))}</p>
+    // Pending payments carry their deadline (Rapyd's default is the method's maximum: 14 days for most, 4 h for Pix in the sandbox).
+    const expTs = /^(pending|redirect)$/.test(c.why) && p?.expiration > 0 ? p.expiration * 1000 : 0;
+    const left = (ms) => { const h = Math.max(0, Math.round(ms / 36e5)), rtf = new Intl.RelativeTimeFormat(t('html'), { numeric: 'always' });
+      return (h >= 48 ? rtf.format(Math.round(h / 24), 'day') : rtf.format(h, 'hour')); };
+    const expLine = expTs ? `<p>${esc(N.exp(new Date(expTs).toLocaleString(t('html'), { dateStyle: 'medium', timeStyle: 'short' }), left(expTs - Date.now())))}</p>` : '';
+    box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.why[c.why])}</p>${expLine}<p>${esc(N.hook(c.ev.join(', ')))}</p>
       <p>${esc(N.api)}</p><ul>${rows.map(([e, d]) => `<li><code>${esc(e)}</code>: ${esc(d)}</li>`).join('')}</ul>`;
     box.hidden = false;
     renderStored();
@@ -1226,11 +1235,15 @@
         const part = (key, types) => ({ key, types, names: [...new Set(types.map((x) => x.name))] });
         out.list.splice(out.list.indexOf(br), 1, part('bank_redirect:pse', br.types.filter(isPse)), part('bank_redirect:other', br.types.filter((x) => !isPse(x))));
       }
+      // Peru: Rapyd's wallet page lists Yape twice plus "Yape recurrence" (restricted here); the button opens only the
+      // one-time Yape that completes end to end (worker ONE_TIME_WALLETS), like Colombia's one-time Nequi.
+      const ew = out.list.find((m) => m.key === 'ewallet'), once = ew?.types.filter((x) => x.type === 'pe_yape_dir_ewallet') || [];
+      if (once.length) out.list.splice(out.list.indexOf(ew), 1, { key: 'ewallet:once', types: once, names: ['Yape'] });
     } else if (cfgLang()) {
       out = { trace: cfg.methods_trace, list: cfgLang().methods.map((m) => ({ key: m.key, names: m.names || (m.examples || '').split(', '), logos: [] })) };
     } else return { error: true, noApi: true };
     out.list.forEach((m) => {
-      m.label = m.key === 'bank_redirect:pse' ? 'PSE' : m.key === 'bank_redirect:other' ? ({ es: 'Bancos', en: 'Banks', pt: 'Bancos', he: 'בנקים' }[state.lang])
+      m.label = m.key === 'ewallet:once' ? `Yape (${t('apmOnce')})` : m.key === 'bank_redirect:pse' ? 'PSE' : m.key === 'bank_redirect:other' ? ({ es: 'Bancos', en: 'Banks', pt: 'Bancos', he: 'בנקים' }[state.lang])
         : (state.country === 'CO' && CO_LABELS[state.lang][m.key]) || t('cat')[m.key] || m.key;
       // Daviplata is named only where Rapyd actually lists it for Colombia today.
       const davi = m.names.find((n) => /daviplata/i.test(n));

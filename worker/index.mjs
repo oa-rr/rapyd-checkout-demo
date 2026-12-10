@@ -35,6 +35,9 @@ export function fxExpiration(required, now = Date.now()) {
 }
 // Countries whose sandbox card checkout accepts 3d_required (tested 9 Dec: CL, CR, GT, HN, MX, PA, SV fail with "Algo salió mal"; PE not confirmed).
 export const TDS_CHECKOUT = ['AR', 'BR', 'CO'];
+// One-time wallets that complete end to end without the shopper's app: Peru's pe_yape_ewallet needs an OTP from the app,
+// and "Yape recurrence" is restricted on this account, so the Yape button offers only the direct type.
+export const ONE_TIME_WALLETS = ['pe_yape_dir_ewallet'];
 export const splitPse = (list, sub) => list.filter((x) => x.category === 'bank_redirect' && !x.is_restricted && /_pse_/.test(x.type) === (sub === 'pse')).map((x) => x.type);
 // Card on file: how the saved card will be used (Rapyd recurrence_type) and the initiation_type of each later charge.
 export const SAVE_TYPES = ['recurring', 'unscheduled'];
@@ -212,7 +215,8 @@ export default {
       const [catRaw, sub] = String(q.category || '').split(':');
       const category = CATEGORIES.includes(catRaw) ? catRaw : null;
       const all = category && !sub ? null : await methodsFor(env, country);
-      const include = category === 'bank_redirect' && ['pse', 'other'].includes(sub) && !all.error ? splitPse(all.list, sub) : null;
+      const include = all?.error ? null : category === 'bank_redirect' && ['pse', 'other'].includes(sub) ? splitPse(all.list, sub)
+        : category === 'ewallet' && sub === 'once' ? all.list.filter((x) => ONE_TIME_WALLETS.includes(x.type) && !x.is_restricted).map((x) => x.type) : null;
       const categories = category ? [category] : all.error ? null : cardFirst(all.list);
       // Card on file (docs: create-checkout-page): a customer, the saved card's purpose, and for recurring save_payment_method true
       // (Rapyd then saves it without asking); for unscheduled the page shows "Usar la tarjeta para pagos futuros".
