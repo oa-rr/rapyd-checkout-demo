@@ -156,6 +156,16 @@
   .hint > summary::-webkit-details-marker { display: none; }
   .hint > summary::before { content: "?"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #000; color: #fff; font-size: .7rem; font-weight: 800; }
   .hint > summary:hover, .hint[open] > summary { background: #fff; border-color: rgba(0,0,0,.3); }
+  /* Sequence diagram button: same pill as the hints, with a flow glyph. */
+  .seq-btn { display: inline-flex; align-items: center; gap: 7px; margin-inline-start: 6px; padding: 4px 12px 4px 5px; border-radius: 999px; font: inherit; font-size: .82rem; font-weight: 700;
+    background: rgba(255,255,255,.7); border: 1px solid rgba(0,0,0,.1); cursor: pointer; color: inherit; transition: background .15s; }
+  .seq-btn::before { content: "⇄"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #323fff; color: #fff; font-size: .72rem; font-weight: 800; }
+  .seq-btn:hover { background: #fff; border-color: rgba(0,0,0,.3); }
+  dialog.seq-modal { width: min(1240px, calc(100vw - 24px)); }
+  .seq-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px 0; font-size: .8rem; color: #444; }
+  .seq-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .seq-body { padding: 8px 12px 16px; overflow-x: auto; direction: ltr; }
+  .seq-body svg { display: block; margin: 0 auto; max-width: none; }
   .hint-panel { position: absolute; z-index: 12; top: calc(100% + 8px); inset-inline-start: 0; min-width: 260px; max-width: min(380px, 80vw); padding: 12px 14px;
     background: rgba(255,255,255,.95); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
     border: 1px solid rgba(0,0,0,.08); border-radius: 14px; box-shadow: 0 18px 40px -14px rgba(40,44,80,.35); }
@@ -524,6 +534,11 @@
                   <div class="methods" id="methods" role="group"></div>
                 </div>
               </div>
+              <dialog id="seq-modal" class="tk-modal seq-modal" aria-labelledby="seq-title">
+                <div class="tk-modal-head"><strong id="seq-title"></strong><button type="button" class="tk-close" id="seq-close">×</button></div>
+                <div class="seq-legend" id="seq-legend"></div>
+                <div class="seq-body" id="seq-body"></div>
+              </dialog>
               <dialog id="tk-modal" class="tk-modal" aria-labelledby="tk-modal-title">
                 <div class="tk-modal-head"><strong id="tk-modal-title"></strong><button type="button" class="tk-close" id="tk-close" data-i18n-label="modalClose">×</button></div>
                 <div class="tk-modal-body" id="tk-modal-body"></div>
@@ -1530,6 +1545,7 @@
   // Closed by the shopper (× or Esc) before paying: drop the Toolkit.
   $('#tk-modal').addEventListener('close', () => { if ($('#tk-modal-body').contains($('#toolkit-wrap'))) { document.querySelector('.option-body[data-for="one"]').append($('#toolkit-wrap')); unmountToolkit(); } });
   $('#tk-close').addEventListener('click', () => $('#tk-modal').close());
+  $('#seq-close').addEventListener('click', () => $('#seq-modal').close());
   $('#pick-pay').addEventListener('click', () => {
     if (!state.methodKey) return;
     $('#tk-modal-title').textContent = $('#pick input:checked')?.closest('label').querySelector('.m-label').textContent || '';
@@ -1905,6 +1921,311 @@
     apm: [['List Payment Methods by Country', 'list-payment-methods-by-country.html'], ['Get Payment Method Required Fields', 'get-payment-method-required-fields.html'], ['Create Payment', 'create-payment.html'], ['Complete Payment', 'complete-payment-363014.html'], ['Cash Payments', 'cash-payments.html'], ['Bank Transfers', 'bank-transfers.html'], ['eWallets', 'ewallets.html'], ['Payment With FX', 'payment-with-fx.html']],
   };
   const DOCS_LABEL = { es: 'Documentación de referencia', en: 'Reference documentation', pt: 'Documentação de referência', he: 'תיעוד עזר' };
+  // ---- Sequence diagrams: one per option, drawn as SVG from the specs below (button "See sequence diagram").
+  // Sources: Rapyd docs (create-checkout-page, checkout-toolkit-integration, payment webhooks, complete-payment) and
+  // sandbox runs of this demo (10 Dec): without wait_on_payment_* the Toolkit fires onCheckoutPaymentSuccess for pending
+  // payments too (3DS: status ACT, next_action 3d_verification; cash: ACT, pending_confirmation).
+  const SQ = (o) => typeof o === 'string' ? o : (o[state.lang] || o.es);
+  const SEQ_UI = {
+    es: { btn: 'Ver diagrama de secuencia', title: 'Diagrama de secuencia', close: 'Cerrar', integrator: 'Integrador (tu tienda)', rapyd: 'Rapyd', third: 'Terceros',
+      legend: ['Llamada de tu tienda', 'Rapyd / navegador', 'Webhook (asíncrono)', 'Solo sandbox', 'Producción'] },
+    en: { btn: 'See sequence diagram', title: 'Sequence diagram', close: 'Close', integrator: 'Integrator (your store)', rapyd: 'Rapyd', third: 'Third parties',
+      legend: ['Call from your store', 'Rapyd / browser', 'Webhook (asynchronous)', 'Sandbox only', 'Production'] },
+    pt: { btn: 'Ver diagrama de sequência', title: 'Diagrama de sequência', close: 'Fechar', integrator: 'Integrador (sua loja)', rapyd: 'Rapyd', third: 'Terceiros',
+      legend: ['Chamada da sua loja', 'Rapyd / navegador', 'Webhook (assíncrono)', 'Só sandbox', 'Produção'] },
+    he: { btn: 'הצגת דיאגרמת רצף', title: 'דיאגרמת רצף', close: 'סגירה', integrator: 'המשלב (החנות שלכם)', rapyd: 'Rapyd', third: 'צד שלישי',
+      legend: ['קריאה מהחנות', 'Rapyd / דפדפן', 'Webhook (אסינכרוני)', 'sandbox בלבד', 'ייצור'] },
+  };
+  const ACT = {
+    B: { g: 'buyer', l: { es: 'Comprador\n(navegador)', en: 'Buyer\n(browser)', pt: 'Comprador\n(navegador)', he: 'קונה\n(דפדפן)' } },
+    F: { g: 'int', l: { es: 'Tienda\nfrontend', en: 'Store\nfrontend', pt: 'Loja\nfrontend', he: 'חנות\nfrontend' } },
+    S: { g: 'int', l: { es: 'Tienda\nservidor', en: 'Store\nserver', pt: 'Loja\nservidor', he: 'חנות\nשרת' } },
+    R: { g: 'rapyd', l: 'Rapyd API' },
+    H: { g: 'rapyd', l: 'Hosted\nCheckout Page' },
+    K: { g: 'rapyd', l: { es: 'Página previa\ndel Payment Link', en: 'Payment Link\npre-checkout page', pt: 'Página prévia\ndo Payment Link', he: 'דף מקדים של\nPayment Link' } },
+    P: { g: 'rapyd', l: { es: 'Client Portal', en: 'Client Portal', pt: 'Client Portal', he: 'Client Portal' } },
+    T: { g: 'rapyd', l: 'Checkout Toolkit\n(iframe)' },
+    X: { g: 'third', l: { es: 'Banco / 3DS /\npunto de pago', en: 'Bank / 3DS /\npayment point', pt: 'Banco / 3DS /\nponto de pagamento', he: 'בנק / 3DS /\nנקודת תשלום' } },
+  };
+  // Step builders: m = message, n = note, alt = frame with branches ({ t: guard, k: 'sandbox' | 'prod' | undefined, s: steps }).
+  const m = (from, to, l, o = {}) => ({ from, to, l, ...o });
+  const n = (over, l) => ({ note: over, l });
+  const alt = (t, b) => ({ alt: t, b });
+  const tx = (es, en, pt, he) => ({ es, en, pt, he });
+  const WEBHOOK_NOTE = tx('Webhooks: solo si configuraste un endpoint en el Client Portal (esta demo no tiene).', 'Webhooks: only if you set an endpoint in the Client Portal (this demo has none).',
+    'Webhooks: só se você configurou um endpoint no Client Portal (esta demo não tem).', 'Webhooks: רק אם הגדרתם endpoint ב-Client Portal (בדמו אין).');
+  // Completing a pending APM: sandbox simulation vs real payment, and expiry.
+  const apmEnd = (buyerSees) => alt(tx('Pago pendiente (ACT): bancos, billeteras, efectivo', 'Pending payment (ACT): banks, wallets, cash', 'Pagamento pendente (ACT): bancos, carteiras, dinheiro', 'תשלום ממתין (ACT): בנקים, ארנקים, מזומן'), [
+    { t: tx('Sandbox: simulas que el cliente pagó', 'Sandbox: you simulate the customer paying', 'Sandbox: você simula que o cliente pagou', 'Sandbox: מדמים שהלקוח שילם'), k: 'sandbox', s: [
+      m('S', 'R', 'POST /v1/payments/completePayment\n{ token: payment_id, param1, param2 }', { c: 'int', sub: tx('botón «Completar pago (sandbox)»', '"Complete payment (sandbox)" button', 'botão «Concluir pagamento (sandbox)»', 'כפתור «השלמת תשלום (sandbox)»') }),
+      m('R', 'S', 'status CLO', { dash: true }),
+      m('R', 'S', 'webhook PAYMENT_COMPLETED', { hook: true }),
+    ] },
+    { t: tx('Producción: el cliente paga de verdad', 'Production: the customer really pays', 'Produção: o cliente paga de verdade', 'ייצור: הלקוח משלם בפועל'), k: 'prod', s: [
+      m('B', 'X', buyerSees, { c: 'buyer' }),
+      m('X', 'R', tx('confirma el pago a Rapyd', 'confirms the payment to Rapyd', 'confirma o pagamento à Rapyd', 'מאשר את התשלום ל-Rapyd'), { c: 'third' }),
+      m('R', 'S', 'webhook PAYMENT_COMPLETED (status CLO)', { hook: true }),
+    ] },
+    { t: tx('No paga antes de expiration', 'Not paid before expiration', 'Não paga antes de expiration', 'לא שולם עד expiration'), s: [
+      m('R', 'S', 'webhook PAYMENT_EXPIRED (status EXP)', { hook: true }),
+    ] },
+  ]);
+  const payCode = tx('paga con el código, en el banco o en la app', 'pays with the code, at the bank or in the app', 'paga com o código, no banco ou no app', 'משלם עם הקוד, בבנק או באפליקציה');
+  const confirm = (what) => m('S', 'R', what, { c: 'int', sub: tx('la URL de regreso no prueba el pago: consulta el estado', 'the return URL does not prove payment: read the status', 'a URL de retorno não prova o pagamento: consulte o status', 'כתובת החזרה לא מוכיחה תשלום: בדקו את הסטטוס') });
+  const threeDs = (via) => [
+    m(via, 'B', 'redirect_url', { c: 'rapyd' }),
+    m('B', 'X', tx('3DS o página del banco', '3DS or bank page', '3DS ou página do banco', '3DS או דף הבנק'), { c: 'buyer' }),
+    m('X', 'R', tx('resultado', 'result', 'resultado', 'תוצאה'), { c: 'third' }),
+    m('R', 'B', 'complete_payment_url | error_payment_url', { c: 'rapyd' }),
+    m('R', 'S', 'webhook PAYMENT_COMPLETED | PAYMENT_FAILED', { hook: true }),
+    m('B', 'F', tx('vuelve a la tienda', 'back to the store', 'volta à loja', 'חוזר לחנות'), { c: 'buyer' }),
+  ];
+  const tkCreate = (extra) => [
+    m('F', 'S', tx('pide el checkout del medio elegido', 'asks for the checkout of the chosen method', 'pede o checkout do meio escolhido', 'מבקש checkout לאמצעי שנבחר'), { c: 'int' }),
+    m('S', 'R', `POST /v1/checkout\n{ amount, country, ${extra}, metadata }`, { c: 'int' }),
+    m('R', 'S', '{ id: checkout_… }', { dash: true }),
+    m('S', 'F', 'checkout_id', { dash: true, c: 'int' }),
+  ];
+  const tkEvents = (closeNote) => [
+    m('T', 'F', "onLoading { loading: false }", { c: 'rapyd', ev: true }),
+    m('B', 'T', tx('elige y paga', 'picks and pays', 'escolhe e paga', 'בוחר ומשלם'), { c: 'buyer' }),
+    m('T', 'R', tx('crea el pago', 'creates the payment', 'cria o pagamento', 'יוצר את התשלום'), { c: 'rapyd' }),
+    m('R', 'S', tx('webhook PAYMENT_SUCCEEDED (si se crea: CLO o ACT)', 'webhook PAYMENT_SUCCEEDED (if created: CLO or ACT)', 'webhook PAYMENT_SUCCEEDED (se criado: CLO ou ACT)', 'webhook PAYMENT_SUCCEEDED (אם נוצר: CLO או ACT)'), { hook: true }),
+    alt(tx('Resultado en el Toolkit (close_on_complete: true)', 'Result in the Toolkit (close_on_complete: true)', 'Resultado no Toolkit (close_on_complete: true)', 'התוצאה ב-Toolkit (close_on_complete: true)'), [
+      { t: tx('Tarjeta aprobada', 'Card approved', 'Cartão aprovado', 'כרטיס אושר'), s: [
+        m('T', 'F', 'onCheckoutPaymentSuccess { status: CLO }', { c: 'rapyd', ev: true }),
+        ...(closeNote ? [n(['F'], closeNote)] : []),
+        m('R', 'S', 'webhook PAYMENT_COMPLETED', { hook: true }),
+      ] },
+      { t: tx('3DS o redirección del banco', '3DS or bank redirect', '3DS ou redirecionamento do banco', '3DS או הפניה לבנק'), s: [
+        m('T', 'F', 'onCheckoutPaymentSuccess { status: ACT, redirect_url,\nnext_action: 3d_verification }', { c: 'rapyd', ev: true }),
+        ...threeDs('F'),
+        confirm('GET /v1/payments/{id}'),
+      ] },
+      { t: tx('Efectivo o transferencia', 'Cash or transfer', 'Dinheiro ou transferência', 'מזומן או העברה'), s: [
+        m('T', 'F', 'onCheckoutPaymentSuccess { status: ACT,\nnext_action: pending_confirmation, textual_codes }', { c: 'rapyd', ev: true }),
+        m('F', 'B', tx('muestra el código y las instrucciones', 'shows the code and instructions', 'mostra o código e as instruções', 'מציג קוד והוראות'), { c: 'int' }),
+      ] },
+      { t: tx('Rechazo o error', 'Decline or error', 'Recusa ou erro', 'דחייה או שגיאה'), s: [
+        m('T', 'F', 'onCheckoutPaymentFailure { error }', { c: 'rapyd', ev: true }),
+        m('R', 'S', 'webhook PAYMENT_FAILED', { hook: true }),
+      ] },
+    ]),
+    n(['F', 'T'], tx('onCheckoutPaymentPending y onCheckoutPaymentExpired solo llegan con wait_on_payment_confirmation / wait_on_payment_redirect: true (esta demo no los usa).',
+      'onCheckoutPaymentPending and onCheckoutPaymentExpired only arrive with wait_on_payment_confirmation / wait_on_payment_redirect: true (this demo does not use them).',
+      'onCheckoutPaymentPending e onCheckoutPaymentExpired só chegam com wait_on_payment_confirmation / wait_on_payment_redirect: true (esta demo não os usa).',
+      'onCheckoutPaymentPending ו-onCheckoutPaymentExpired מגיעים רק עם wait_on_payment_confirmation / wait_on_payment_redirect: true (הדמו לא משתמש בהם).')),
+    apmEnd(payCode),
+  ];
+  const tkMount = (where) => [
+    m('F', 'F', `${where}\nnew RapydCheckoutToolkit({ id, close_on_complete: true })\ncheckout.displayCheckout()`, { c: 'int' }),
+    m('F', 'T', tx('carga el iframe del checkout', 'loads the checkout iframe', 'carrega o iframe do checkout', 'טוען את ה-iframe'), { c: 'int' }),
+  ];
+  const SEQ = {
+    link: { a: ['B', 'F', 'S', 'R', 'H', 'X'], s: [
+      m('B', 'F', tx('pulsa «Pagar en la página de Rapyd»', 'clicks "Pay on the Rapyd page"', 'clica «Pagar na página da Rapyd»', 'לוחץ «תשלום בדף של Rapyd»'), { c: 'buyer' }),
+      m('F', 'S', tx('pide el checkout', 'asks for the checkout', 'pede o checkout', 'מבקש checkout'), { c: 'int' }),
+      m('S', 'R', 'POST /v1/checkout { amount, country, complete_checkout_url,\ncancel_checkout_url, complete_payment_url, error_payment_url, metadata }', { c: 'int' }),
+      m('R', 'S', '{ id: checkout_…, redirect_url }', { dash: true }),
+      m('S', 'F', 'redirect_url', { dash: true, c: 'int' }),
+      m('F', 'H', 'window.location = redirect_url', { c: 'int' }),
+      m('B', 'H', tx('elige el medio y paga', 'picks the method and pays', 'escolhe o meio e paga', 'בוחר אמצעי ומשלם'), { c: 'buyer' }),
+      m('H', 'R', tx('crea el pago', 'creates the payment', 'cria o pagamento', 'יוצר את התשלום'), { c: 'rapyd' }),
+      m('R', 'S', tx('webhook PAYMENT_SUCCEEDED (si se crea: CLO o ACT)', 'webhook PAYMENT_SUCCEEDED (if created: CLO or ACT)', 'webhook PAYMENT_SUCCEEDED (se criado: CLO ou ACT)', 'webhook PAYMENT_SUCCEEDED (אם נוצר: CLO או ACT)'), { hook: true }),
+      alt(tx('Cómo termina', 'How it ends', 'Como termina', 'איך זה מסתיים'), [
+        { t: tx('Pago aprobado → «Finalizar»', 'Payment approved → "Finish"', 'Pagamento aprovado → «Finalizar»', 'תשלום אושר ← «סיום»'), s: [
+          m('H', 'B', tx('página de éxito', 'success page', 'página de sucesso', 'דף הצלחה'), { c: 'rapyd' }),
+          m('B', 'F', 'complete_checkout_url', { c: 'buyer' }),
+          m('R', 'S', 'webhook PAYMENT_COMPLETED', { hook: true }),
+        ] },
+        { t: tx('3DS o redirección del banco', '3DS or bank redirect', '3DS ou redirecionamento do banco', '3DS או הפניה לבנק'), s: threeDs('H') },
+        { t: tx('«Volver al sitio» sin pagar', '"Back to website" without paying', '«Voltar ao site» sem pagar', '«חזרה לאתר» בלי לשלם'), s: [m('B', 'F', 'cancel_checkout_url', { c: 'buyer' })] },
+        { t: tx('Rechazo', 'Decline', 'Recusa', 'דחייה'), s: [m('H', 'B', tx('error en la página; puede reintentar', 'error on the page; can retry', 'erro na página; pode tentar de novo', 'שגיאה בדף; אפשר לנסות שוב'), { c: 'rapyd' }), m('R', 'S', 'webhook PAYMENT_FAILED', { hook: true })] },
+      ]),
+      confirm('GET /v1/checkout/{id} → payment.status'),
+      apmEnd(payCode),
+      n(['S', 'R'], WEBHOOK_NOTE),
+    ] },
+    plink: { a: ['B', 'F', 'S', 'P', 'K', 'H', 'R', 'X'], s: [
+      m('S', 'P', tx('el comercio crea el link una vez (monto fijo o abierto)', 'the merchant creates the link once (fixed or open amount)', 'o lojista cria o link uma vez (valor fixo ou aberto)', 'בית העסק יוצר את הקישור פעם אחת (סכום קבוע או פתוח)'), { c: 'int' }),
+      m('P', 'S', 'https://sandboxcheckout.rapyd.net/…', { dash: true, c: 'rapyd' }),
+      m('B', 'F', tx('pulsa «Abrir Payment Link» (o lo recibe por chat/correo)', 'clicks "Open Payment Link" (or gets it by chat/email)', 'clica «Abrir Payment Link» (ou recebe por chat/e-mail)', 'לוחץ «פתיחת Payment Link» (או מקבל בצ׳אט/מייל)'), { c: 'buyer' }),
+      m('F', 'K', tx('abre el link en otra pestaña', 'opens the link in a new tab', 'abre o link em outra aba', 'פותח את הקישור בלשונית חדשה'), { c: 'int' }),
+      m('K', 'H', tx('crea un checkout con el monto', 'creates a checkout with the amount', 'cria um checkout com o valor', 'יוצר checkout עם הסכום'), { c: 'rapyd' }),
+      m('B', 'H', tx('elige el medio y paga', 'picks the method and pays', 'escolhe o meio e paga', 'בוחר אמצעי ומשלם'), { c: 'buyer' }),
+      m('H', 'R', tx('crea el pago', 'creates the payment', 'cria o pagamento', 'יוצר את התשלום'), { c: 'rapyd' }),
+      m('R', 'S', 'webhook PAYMENT_SUCCEEDED / PAYMENT_COMPLETED', { hook: true }),
+      n(['B', 'S'], tx('Rapyd no le devuelve el ID del pago a la tienda: lo ves por webhook, en el Client Portal o con GET /v1/payments?merchant_reference_id=….',
+        'Rapyd does not send the payment ID back to the store: see it by webhook, in the Client Portal or with GET /v1/payments?merchant_reference_id=….',
+        'A Rapyd não devolve o ID do pagamento à loja: veja por webhook, no Client Portal ou com GET /v1/payments?merchant_reference_id=….',
+        'Rapyd לא מחזירה לחנות את מזהה התשלום: רואים אותו ב-webhook, ב-Client Portal או עם GET /v1/payments?merchant_reference_id=….')),
+      apmEnd(payCode),
+      n(['S', 'R'], WEBHOOK_NOTE),
+    ] },
+    one: { a: ['B', 'F', 'S', 'R', 'T', 'X'], s: [
+      m('B', 'F', tx('marca un medio (círculo) y pulsa «Pagar»', 'selects a method (radio) and clicks "Pay"', 'marca um meio (círculo) e clica «Pagar»', 'בוחר אמצעי (עיגול) ולוחץ «לתשלום»'), { c: 'buyer' }),
+      ...tkCreate('payment_method_type_categories | payment_method_types_include'),
+      ...tkMount("dialog.showModal()  // modal"),
+      ...tkEvents(tx('cierra el modal y muestra el resultado en la página', 'closes the modal and shows the result on the page', 'fecha o modal e mostra o resultado na página', 'סוגר את המודאל ומציג את התוצאה בדף')),
+      n(['S', 'R'], WEBHOOK_NOTE),
+    ] },
+    per: { a: ['B', 'F', 'S', 'R', 'T', 'X'], s: [
+      m('B', 'F', tx('pulsa una categoría (tarjeta, bancos, billeteras, efectivo)', 'clicks a category (card, banks, wallets, cash)', 'clica uma categoria (cartão, bancos, carteiras, dinheiro)', 'לוחץ על קטגוריה (כרטיס, בנקים, ארנקים, מזומן)'), { c: 'buyer' }),
+      ...tkCreate('payment_method_type_categories | payment_method_types_include'),
+      ...tkMount(tx('<div id="rapyd-checkout"> bajo el botón', '<div id="rapyd-checkout"> under the button', '<div id="rapyd-checkout"> sob o botão', '<div id="rapyd-checkout"> מתחת לכפתור')),
+      ...tkEvents(null),
+      n(['S', 'R'], WEBHOOK_NOTE),
+    ] },
+    direct: { a: ['B', 'F', 'S', 'R', 'X'], s: [
+      m('B', 'F', tx('escribe la tarjeta en tu formulario', 'types the card in your form', 'digita o cartão no seu formulário', 'מקליד את הכרטיס בטופס שלכם'), { c: 'buyer' }),
+      m('F', 'S', 'number, expiration, cvv, name', { c: 'int', sub: tx('tu servidor ve la tarjeta: PCI DSS nivel 1', 'your server sees the card: PCI DSS Level 1', 'seu servidor vê o cartão: PCI DSS nível 1', 'השרת רואה את הכרטיס: PCI DSS Level 1') }),
+      m('S', 'R', 'GET /v1/payment_methods/{type}/required_fields', { c: 'int' }),
+      m('R', 'S', 'fields, payment_method_options', { dash: true }),
+      m('S', 'R', 'POST /v1/payments { amount, currency, payment_method: { type, fields },\ncapture, 3d_required, complete_payment_url, error_payment_url, metadata }', { c: 'int' }),
+      alt(tx('Respuesta', 'Response', 'Resposta', 'תגובה'), [
+        { t: 'status CLO', s: [m('R', 'S', '{ status: CLO }', { dash: true }), m('S', 'F', tx('pago aprobado', 'payment approved', 'pagamento aprovado', 'התשלום אושר'), { c: 'int' }), m('R', 'S', 'webhook PAYMENT_SUCCEEDED + PAYMENT_COMPLETED', { hook: true })] },
+        { t: tx('capture: false → ACT', 'capture: false → ACT', 'capture: false → ACT', 'capture: false ← ACT'), s: [m('R', 'S', '{ status: ACT, captured: false }', { dash: true }), m('R', 'S', 'webhook PAYMENT_SUCCEEDED (ACT)', { hook: true }), m('S', 'R', 'POST /v1/payments/{id}/capture', { c: 'int' }), m('R', 'S', 'webhook PAYMENT_CAPTURED + PAYMENT_COMPLETED', { hook: true })] },
+        { t: tx('3DS: ACT + redirect_url', '3DS: ACT + redirect_url', '3DS: ACT + redirect_url', '3DS: ACT + redirect_url'), s: [m('R', 'S', '{ status: ACT, redirect_url }', { dash: true }), m('R', 'S', 'webhook PAYMENT_SUCCEEDED (ACT)', { hook: true }), m('S', 'F', 'redirect_url', { c: 'int' }), ...threeDs('F').slice(1), confirm('GET /v1/payments/{id}')] },
+        { t: tx('Rechazo', 'Decline', 'Recusa', 'דחייה'), s: [m('R', 'S', '{ status: ERROR, … } + webhook PAYMENT_FAILED', { dash: true })] },
+      ]),
+      n(['S', 'R'], WEBHOOK_NOTE),
+    ] },
+    apm: { a: ['B', 'F', 'S', 'R', 'X'], s: [
+      m('S', 'R', 'GET /v1/payment_methods/countries/{country}', { c: 'int' }),
+      m('R', 'S', '[ { type, category, … } ]', { dash: true }),
+      m('B', 'F', tx('elige el medio', 'picks the method', 'escolhe o meio', 'בוחר אמצעי'), { c: 'buyer' }),
+      m('S', 'R', 'GET /v1/payment_methods/{type}/required_fields', { c: 'int' }),
+      m('R', 'S', 'fields (regex, is_required)', { dash: true }),
+      m('B', 'F', tx('llena los campos que pide el medio', 'fills the fields the method asks for', 'preenche os campos do meio', 'ממלא את השדות שהאמצעי מבקש'), { c: 'buyer' }),
+      m('F', 'S', tx('medio y campos', 'method and fields', 'meio e campos', 'אמצעי ושדות'), { c: 'int' }),
+      m('S', 'R', 'POST /v1/payments { amount, currency, payment_method: { type, fields },\ncomplete_payment_url, error_payment_url, metadata }', { c: 'int' }),
+      m('R', 'S', '{ status: ACT, redirect_url | textual_codes | visual_codes, expiration }', { dash: true }),
+      m('R', 'S', 'webhook PAYMENT_SUCCEEDED', { hook: true }),
+      alt(tx('Qué ve el cliente', 'What the customer sees', 'O que o cliente vê', 'מה הלקוח רואה'), [
+        { t: tx('Banco o billetera con redirección', 'Bank or wallet with redirect', 'Banco ou carteira com redirecionamento', 'בנק או ארנק עם הפניה'), s: [m('S', 'F', 'redirect_url', { c: 'int' }), ...threeDs('F').slice(1)] },
+        { t: tx('Efectivo o transferencia', 'Cash or transfer', 'Dinheiro ou transferência', 'מזומן או העברה'), s: [m('S', 'F', tx('código, QR o referencia', 'code, QR or reference', 'código, QR ou referência', 'קוד, QR או אסמכתא'), { c: 'int' }), m('F', 'B', tx('muestra instrucciones y vencimiento', 'shows instructions and expiry', 'mostra instruções e vencimento', 'מציג הוראות ותוקף'), { c: 'int' })] },
+      ]),
+      apmEnd(payCode),
+      n(['S', 'R'], WEBHOOK_NOTE),
+    ] },
+  };
+
+  // Rapyd's default checkout colour (merchant_color "323fff" in the create-checkout-page samples), navy for the store.
+  const SEQ_COL = { buyer: '#5b6475', int: '#0e1b3d', rapyd: '#323fff', third: '#0f9f8f', hook: '#7a4dff', sandbox: '#c27a00', prod: '#12805c' };
+  function seqSvg(key) {
+    const spec = SEQ[key], ui = SEQ_UI[state.lang] || SEQ_UI.es, rtl = state.lang === 'he';
+    const ids = spec.a, colW = 172, pad = 28, headH = 54, top = 46, x = (id) => pad + colW / 2 + ids.indexOf(id) * colW;
+    const W = pad * 2 + colW * ids.length;
+    const out = [], escx = (s) => esc(String(s)).replace(/"/g, '&quot;');
+    let y = top + headH + 26, num = 0;
+    const text = (tx0, ty, str, o = {}) => String(str).split('\n').map((ln, i) => `<text x="${tx0}" y="${ty + i * (o.lh || 14)}" class="${o.cls || ''}" text-anchor="${o.anchor || 'middle'}"${o.fill ? ` fill="${o.fill}"` : ''}${rtl && /[\u0590-\u05ff]/.test(ln) ? ' unicode-bidi="plaintext"' : ''}>${escx(ln)}</text>`).join('');
+    const lines = (s) => String(s).split('\n').length;
+    const isCode = (s) => /^([[{<]|(GET|POST|webhook|status|https?:|window\.|dialog\.|new |on[A-Z])|[a-z0-9]+_[a-z0-9_]+)/.test(s);
+    function draw(steps, depth) {
+      for (const st of steps) {
+        if (st.alt) {
+          const x0 = pad + 6 + depth * 8, x1 = W - pad - 6 - depth * 8, y0 = y;
+          const frame = [];
+          out.push(frame); // placeholder, filled after its height is known
+          y += 42;
+          st.b.forEach((br, i) => {
+            const col = br.k ? SEQ_COL[br.k] : '#39405a';
+            if (i) { out.push(`<line x1="${x0}" x2="${x1}" y1="${y - 8}" y2="${y - 8}" class="sep"/>`); y += 4; }
+            out.push(`<rect x="${x0 + 8}" y="${y - 13}" width="${Math.min(x1 - x0 - 16, 14 + SQ(br.t).length * 6.6)}" height="19" rx="9.5" fill="${col}" opacity=".12"/>`);
+            out.push(text(x0 + 16, y + 1, `[${SQ(br.t)}]`, { anchor: 'start', cls: 'guard', fill: col }));
+            y += 22;
+            draw(br.s, depth + 1);
+            y += 8;
+          });
+          frame.push(`<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y - y0}" rx="10" class="frame"/>`,
+            `<path d="M${x0} ${y0 + 10}a10 10 0 0 1 10 -10h${Math.min(x1 - x0 - 10, SQ(st.alt).length * 6.8 + 40)}v14l-8 8h-${Math.min(x1 - x0 - 2, SQ(st.alt).length * 6.8 + 42)}z" class="tab"/>`,
+            text(x0 + 10, y0 + 15, `alt · ${SQ(st.alt)}`, { anchor: 'start', cls: 'tabt' }));
+          y += 10;
+          continue;
+        }
+        if (st.note) {
+          const xs = st.note.map(x), x0 = Math.min(...xs) - colW / 2 + 12, x1 = Math.max(...xs) + colW / 2 - 12;
+          const words = SQ(st.l).split(' '), max = Math.max(24, Math.floor((x1 - x0 - 20) / 6.4)), rows = [''];
+          words.forEach((w) => { if ((rows.at(-1) + ' ' + w).trim().length > max) rows.push(w); else rows[rows.length - 1] = (rows.at(-1) + ' ' + w).trim(); });
+          out.push(`<rect x="${x0}" y="${y - 6}" width="${x1 - x0}" height="${rows.length * 15 + 12}" rx="8" class="note"/>`, text((x0 + x1) / 2, y + 9, rows.join('\n'), { cls: 'notet', lh: 15 }));
+          y += rows.length * 15 + 22;
+          continue;
+        }
+        num++;
+        const col = st.hook ? SEQ_COL.hook : SEQ_COL[st.c || (ACT[st.from].g)] || SEQ_COL.rapyd;
+        const lbl = SQ(st.l), nl = lines(lbl), dash = st.dash || st.hook;
+        const ly = y + (nl - 1) * 13;
+        if (st.from === st.to) {
+          const xa = x(st.from);
+          out.push(text(xa + 14, y, lbl, { anchor: 'start', cls: (isCode(lbl) ? 'msg code' : 'msg') + (st.ev ? ' ev' : ''), fill: col, lh: 13 }));
+          out.push(`<path d="M${xa} ${ly + 8}h34v16h-34" fill="none" stroke="${col}" stroke-width="1.6" marker-end="url(#ah-${st.c || 'int'})"/>`);
+          out.push(`<circle cx="${xa - 12}" cy="${ly + 8}" r="9" fill="${col}"/>`, text(xa - 12, ly + 12, num, { cls: 'num' }));
+          y = ly + 42;
+        } else {
+          const xa = x(st.from), xb = x(st.to), mid = (xa + xb) / 2;
+          out.push(text(mid, y, lbl, { cls: (isCode(lbl) ? 'msg code' : 'msg') + (st.ev ? ' ev' : '') + (st.hook ? ' hk' : ''), fill: col, lh: 13 }));
+          if (st.sub) out.push(text(mid, ly + 27, SQ(st.sub), { cls: 'sub' }));
+          const ay = ly + 12, mk = st.hook ? 'hook' : (st.c || ACT[st.from].g);
+          out.push(`<line x1="${xa}" x2="${xb + (xb > xa ? -3 : 3)}" y1="${ay}" y2="${ay}" stroke="${col}" stroke-width="${st.hook ? 1.8 : 1.6}"${dash ? ' stroke-dasharray="6 4"' : ''} marker-end="url(#ah-${mk})"/>`);
+          out.push(`<circle cx="${xa + (xb > xa ? -12 : 12)}" cy="${ay}" r="9" fill="${col}"/>`, text(xa + (xb > xa ? -12 : 12), ay + 4, num, { cls: 'num' }));
+          y = ay + (st.sub ? 38 : 26);
+        }
+      }
+    }
+    draw(spec.s, 0);
+    const H = y + 20;
+    // Lifelines and actor heads, with the groups they belong to.
+    const groups = [['int', ui.integrator], ['rapyd', ui.rapyd], ['third', ui.third]];
+    const head = [];
+    for (const [g, name] of groups) {
+      const cols = ids.filter((id) => ACT[id].g === g);
+      if (!cols.length) continue;
+      const x0 = Math.min(...cols.map(x)) - colW / 2 + 6, x1 = Math.max(...cols.map(x)) + colW / 2 - 6;
+      head.push(`<rect x="${x0}" y="8" width="${x1 - x0}" height="${H - 16}" rx="14" fill="${SEQ_COL[g]}" opacity=".045"/>`, text((x0 + x1) / 2, 28, name, { cls: 'grp', fill: SEQ_COL[g] }));
+    }
+    ids.forEach((id) => {
+      const a = ACT[id], cx = x(id), col = SEQ_COL[a.g];
+      head.push(`<line x1="${cx}" x2="${cx}" y1="${top + headH}" y2="${H - 12}" class="life"/>`,
+        `<rect x="${cx - colW / 2 + 14}" y="${top}" width="${colW - 28}" height="${headH}" rx="12" fill="${col}"/>`,
+        text(cx, top + (lines(SQ(a.l)) > 1 ? 23 : 31), SQ(a.l), { cls: 'actor', lh: 15 }));
+    });
+    const defs = Object.entries({ int: SEQ_COL.int, rapyd: SEQ_COL.rapyd, buyer: SEQ_COL.buyer, third: SEQ_COL.third, hook: SEQ_COL.hook })
+      .map(([k, c]) => `<marker id="ah-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escx(ui.title)}" class="seq-svg">
+      <defs>${defs}</defs>
+      <style>
+        .seq-svg { direction: ltr; }
+        .seq-svg text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+        .actor { fill: #fff; font-size: 12.5px; font-weight: 700; }
+        .grp { font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+        .life { stroke: #c9cde0; stroke-width: 1.2; stroke-dasharray: 3 5; }
+        .msg { font-size: 12px; font-weight: 500; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+        .msg.code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11px; }
+        .msg.ev { font-weight: 700; }
+        .msg.hk { font-weight: 700; }
+        .sub { font-size: 10.5px; fill: #6b7186; font-style: italic; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+        .num { fill: #fff; font-size: 9.5px; font-weight: 800; }
+        .frame { fill: #fff; fill-opacity: .55; stroke: #9aa0b8; stroke-width: 1.2; }
+        .tab { fill: #0e1b3d; }
+        .tabt { fill: #fff; font-size: 11px; font-weight: 700; }
+        .guard { font-size: 11px; font-weight: 700; }
+        .sep { stroke: #b4b9cc; stroke-dasharray: 5 4; }
+        .note { fill: #fff8e1; stroke: #f0d48a; }
+        .notet { fill: #5b4a12; font-size: 11px; }
+      </style>
+      ${head.join('')}${out.flat().join('')}
+    </svg>`;
+  }
+  function openSeq(key) {
+    const ui = SEQ_UI[state.lang] || SEQ_UI.es, d = $('#seq-modal');
+    $('#seq-title').textContent = `${ui.title} · ${t({ link: 'optLink', plink: 'optPlink', one: 'optOne', wallets: 'optWallets', per: 'optPer', direct: 'optDirect', apm: 'optApm' }[key])}`;
+    $('#seq-close').setAttribute('aria-label', ui.close);
+    const L = ui.legend, sw = (c, dash) => `<svg width="26" height="10" aria-hidden="true"><line x1="0" x2="26" y1="5" y2="5" stroke="${c}" stroke-width="2"${dash ? ' stroke-dasharray="5 3"' : ''}/></svg>`;
+    $('#seq-legend').innerHTML = [[SEQ_COL.int, L[0]], [SEQ_COL.rapyd, L[1]], [SEQ_COL.hook, L[2], true], [SEQ_COL.sandbox, L[3]], [SEQ_COL.prod, L[4]]]
+      .map(([c, l, dash]) => `<span>${sw(c, dash)}${esc(l)}</span>`).join('');
+    $('#seq-body').innerHTML = seqSvg(key);
+    d.showModal();
+  }
   function renderDocs() {
     document.querySelectorAll('input[name="pay"]').forEach((r) => {
       const opt = r.closest('.option'), list = DOCS[r.value];
@@ -1913,6 +2234,10 @@
       if (!d) { d = document.createElement('details'); d.className = 'docs hint'; opt.querySelector(':scope > label').after(d); }
       d.innerHTML = `<summary>${esc(DOCS_LABEL[state.lang] || DOCS_LABEL.es)}</summary>
         <div class="hint-panel"><ul>${list.map(([n, u]) => `<li><a href="${D}${u}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul></div>`;
+      if (!SEQ[r.value]) return;
+      let sb = opt.querySelector(':scope > .seq-btn');
+      if (!sb) { sb = document.createElement('button'); sb.type = 'button'; sb.className = 'seq-btn'; sb.addEventListener('click', () => openSeq(r.value)); d.after(sb); }
+      sb.textContent = (SEQ_UI[state.lang] || SEQ_UI.es).btn;
     });
   }
   // One hint open at a time; a click elsewhere or Escape closes it.
