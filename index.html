@@ -10,7 +10,8 @@
 <link rel="preconnect" href="https://sandboxcheckout.rapyd.net">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <style>
   :root {
     --black: #000; --white: #fff; --grey-1: #ECEFF1; --grey-2: #D3D7DA; --grey-3: #767677;
@@ -348,7 +349,7 @@
   }
   @media (prefers-reduced-motion: reduce) { .option, .methods button { transition: none; } }
 </style>
-<script src="https://sandboxcheckouttoolkit.rapyd.net"></script>
+<script id="tk-script" src="https://sandboxcheckouttoolkit.rapyd.net" defer></script>
 </head>
 <body>
 <div class="store">
@@ -1284,6 +1285,7 @@
     }).observe(host, { childList: true, subtree: true });
   }
   let mountSeq = 0;
+  const tkReady = new Promise((ok) => { const el = $('#tk-script'); if (typeof RapydCheckoutToolkit === 'function' || !el) ok(); else { el.addEventListener('load', ok); el.addEventListener('error', ok); } });
   // Bring the chosen button to the top once; Rapyd's own scroll on load is muted in freshHost.
   const currentOption = () => document.querySelector('input[name="pay"]:checked')?.closest('.option');
   const keepInView = (el) => el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -1306,6 +1308,8 @@
     if (seq !== mountSeq) return; // a newer selection won
     state.checkoutId = c.error ? null : c.id;
     if (c.error) { show('err', c.noApi ? 'noApi' : 'apiErr', () => ' ' + t(c.noApi ? 'noApiBody' : 'apiErrBody')); return; }
+    await tkReady; // the Toolkit script loads with defer, off the first paint
+    if (seq !== mountSeq) return;
     if (typeof RapydCheckoutToolkit !== 'function') { show('err', 'noTk', () => ' ' + t('noTkBody')); return; }
     hideMsg();
     tk = new RapydCheckoutToolkit({ id: c.id, pay_button_text: t('payBtn'), pay_button_color: '#000000', close_on_complete: true, ...(wallets ? WALLET_OPTS : {}) });
