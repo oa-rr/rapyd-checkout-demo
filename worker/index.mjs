@@ -181,7 +181,10 @@ function json(body, status, origin) {
 
 export default {
   async fetch(req, env) {
-    const origin = req.headers.get('origin') === ALLOWED_ORIGIN || (env.DEV_ORIGIN && req.headers.get('origin') === env.DEV_ORIGIN) ? req.headers.get('origin') : ALLOWED_ORIGIN;
+    // Two sites use this API: GitHub Pages and the password-protected store copy (STORE_ORIGIN, served by site/), each with its own return URLs.
+    const sites = { [ALLOWED_ORIGIN]: `${ALLOWED_ORIGIN}/rapyd-checkout-demo/`, ...(env.STORE_ORIGIN ? { [env.STORE_ORIGIN]: `${env.STORE_ORIGIN}/` } : {}) };
+    const reqOrigin = req.headers.get('origin');
+    const origin = sites[reqOrigin] || (env.DEV_ORIGIN && reqOrigin === env.DEV_ORIGIN) ? reqOrigin : ALLOWED_ORIGIN;
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' } });
     if (!env.RAPYD_ACCESS_KEY || !env.RAPYD_SECRET_KEY) return json({ error: 'missing_keys' }, 500, origin);
     const url = new URL(req.url);
@@ -190,7 +193,7 @@ export default {
     const C = COUNTRIES[country];
     if (!C) return json({ error: 'bad_country' }, 400, origin);
     const lang = LANGS.includes(q.lang) ? q.lang : 'es';
-    const site = `${ALLOWED_ORIGIN}/rapyd-checkout-demo/`;
+    const site = sites[origin] || sites[ALLOWED_ORIGIN];
     const back = (estado) => `${site}?estado=${estado}&lang=${lang}&country=${country}`;
     const capture = q.capture !== false && q.capture !== 'false';
     let m;

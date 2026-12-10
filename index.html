@@ -2248,6 +2248,30 @@
     m('F', 'F', `${where}\nnew RapydCheckoutToolkit({ id, close_on_complete: true })\ncheckout.displayCheckout()`, { c: 'int' }),
     m('F', 'T', tx('carga el iframe del checkout', 'loads the checkout iframe', 'carrega o iframe do checkout', 'טוען את ה-iframe'), { c: 'int' }),
   ];
+  // Section 2 of the save-card diagrams: how the integrator uses the saved token (docs: create-payment, card-on-file, create-subscription).
+  const tokenUse = () => alt(tx('Sección 2 · Cómo usar el token guardado (customer + card_…)', 'Section 2 · How to use the saved token (customer + card_…)', 'Seção 2 · Como usar o token salvo (customer + card_…)', 'חלק 2 · איך משתמשים בטוקן השמור (customer + card_…)'), [
+    { t: tx('A. Con el cliente presente (customer_present): pulsa «Pagar con mi tarjeta guardada»', 'A. Customer present (customer_present): clicks "Pay with my saved card"', 'A. Com o cliente presente (customer_present): clica «Pagar com meu cartão salvo»', 'A. עם הלקוח (customer_present): לוחץ "תשלום בכרטיס השמור"'), s: [
+      m('B', 'F', tx('elige su tarjeta guardada y paga', 'picks the saved card and pays', 'escolhe o cartão salvo e paga', 'בוחר את הכרטיס השמור ומשלם'), { c: 'buyer' }),
+      m('S', 'R', 'POST /v1/payments { amount, currency, customer, payment_method: card_…, initiation_type: customer_present,\npayment_method_options: { 3d_required } }', { c: 'int' }),
+      m('R', 'S', '{ status: CLO | ACT + redirect_url → 3DS }', { dash: true }),
+    ] },
+    { t: tx('B. Sin el cliente, monto variable (unscheduled): consumo, recargas, cargos extra', 'B. No customer, variable amount (unscheduled): usage, top-ups, extra charges', 'B. Sem o cliente, valor variável (unscheduled): consumo, recargas, cobranças extras', 'B. בלי הלקוח, סכום משתנה (unscheduled): צריכה, טעינות, חיובים נוספים'), s: [
+      m('S', 'R', 'POST /v1/payments { amount, currency, customer, payment_method: card_…, initiation_type: unscheduled }', { c: 'int' }),
+      m('R', 'S', tx('{ status: CLO } · sin CVV ni 3DS', '{ status: CLO } · no CVV, no 3DS', '{ status: CLO } · sem CVV nem 3DS', '{ status: CLO } · בלי CVV ובלי 3DS'), { dash: true }),
+    ] },
+    { t: tx('C. Sin el cliente, periódico (recurring): cuotas que cobra tu sistema', 'C. No customer, periodic (recurring): installments your system charges', 'C. Sem o cliente, periódico (recurring): parcelas que seu sistema cobra', 'C. בלי הלקוח, תקופתי (recurring): תשלומים שהמערכת שלכם גובה'), s: [
+      m('S', 'R', 'POST /v1/payments { amount, currency, customer, payment_method: card_…, initiation_type: recurring }', { c: 'int' }),
+      m('R', 'S', '{ status: CLO }', { dash: true }),
+    ] },
+    { t: tx('D. Card on File Checkout: la Hosted Checkout Page le muestra sus tarjetas guardadas', 'D. Card on File Checkout: the Hosted Checkout Page shows the saved cards', 'D. Card on File Checkout: a Hosted Checkout Page mostra os cartões salvos', 'D. Card on File Checkout: ה-Hosted Checkout Page מציג את הכרטיסים השמורים'), s: [
+      m('S', 'R', 'POST /v1/checkout { amount, country, currency, customer: cus_… }', { c: 'int' }),
+      m('B', 'H', tx('elige la tarjeta guardada y pulsa «Place Your Order»', 'picks the saved card and clicks "Place Your Order"', 'escolhe o cartão salvo e clica «Place Your Order»', 'בוחר את הכרטיס השמור ולוחץ "Place Your Order"'), { c: 'buyer' }),
+    ] },
+    { t: tx('E. Suscripción de Rapyd (Billing): Rapyd cobra cada ciclo', 'E. Rapyd subscription (Billing): Rapyd charges every cycle', 'E. Assinatura da Rapyd (Billing): a Rapyd cobra cada ciclo', 'E. מנוי של Rapyd (Billing): Rapyd גובה בכל מחזור'), s: [
+      m('S', 'R', 'POST /v1/payments/subscriptions { customer, payment_method: card_…, billing: pay_automatically, subscription_items: [{ plan }] }', { c: 'int' }),
+      m('R', 'S', tx('webhook por cada cobro del ciclo', 'webhook for each cycle charge', 'webhook a cada cobrança do ciclo', 'webhook על כל חיוב במחזור'), { hook: true }),
+    ] },
+  ]);
   const SEQ = {
     link: { a: ['B', 'F', 'S', 'R', 'H', 'X'], s: [
       m('B', 'F', tx('pulsa «Pagar en la página de Rapyd»', 'clicks "Pay on the Rapyd page"', 'clica «Pagar na página da Rapyd»', 'לוחץ «תשלום בדף של Rapyd»'), { c: 'buyer' }),
@@ -2307,7 +2331,7 @@
       apmEnd(payCode),
       n(['S', 'R'], WEBHOOK_NOTE),
     ] },
-    saveHosted: { a: ['B', 'F', 'S', 'R', 'C', 'X'], s: [
+    saveHosted: { a: ['B', 'F', 'S', 'R', 'C', 'H', 'X'], s: [
       m('B', 'F', tx('pulsa «Abrir página para guardar tarjeta»', 'clicks "Open the save-card page"', 'clica «Abrir página para salvar cartão»', 'לוחץ "פתיחת דף שמירת הכרטיס"'), { c: 'buyer' }),
       m('F', 'S', tx('pide la página', 'asks for the page', 'pede a página', 'מבקש את הדף'), { c: 'int' }),
       m('S', 'R', 'POST /v1/customers { name, email }', { c: 'int' }),
@@ -2322,10 +2346,9 @@
       m('S', 'R', tx('recupera el token: GET /v1/customers/{cus}/payment_methods', 'retrieves the token: GET /v1/customers/{cus}/payment_methods', 'recupera o token: GET /v1/customers/{cus}/payment_methods', 'מקבל את הטוקן: GET /v1/customers/{cus}/payment_methods'), { c: 'int' }),
       m('R', 'S', '[{ id: card_…, type, last4 }]', { dash: true }),
       n(['S', 'R'], tx('El comercio nunca tocó datos de tarjeta: solo guarda customer (cus_…) y payment_method (card_…). Con el cliente presente puede pedir 3DS; sin él (unscheduled, recurring) no hay CVV ni 3DS.', 'The merchant never touched card data: it only keeps customer (cus_…) and payment_method (card_…). With the customer present it can ask for 3DS; without them (unscheduled, recurring) there is no CVV or 3DS.', 'O comerciante nunca tocou dados de cartão: só guarda customer (cus_…) e payment_method (card_…). Com o cliente presente pode pedir 3DS; sem ele (unscheduled, recurring) não há CVV nem 3DS.', 'בית העסק לא נגע בנתוני כרטיס: הוא שומר רק customer (cus_…) ו-payment_method (card_…). עם הלקוח אפשר לבקש 3DS; בלעדיו (unscheduled, recurring) אין CVV ואין 3DS.')),
-      m('S', 'R', 'POST /v1/payments { amount, currency, customer: cus_…, payment_method: card_…,\ninitiation_type: customer_present | unscheduled | recurring }', { c: 'int' }),
-      m('R', 'S', '{ id: payment_…, status: CLO | ACT + redirect_url (3DS) }', { dash: true }),
+      tokenUse(),
     ] },
-    saveToolkit: { a: ['B', 'F', 'S', 'R', 'C', 'X'], s: [
+    saveToolkit: { a: ['B', 'F', 'S', 'R', 'C', 'H', 'X'], s: [
       m('B', 'F', tx('pulsa «Mostrar formulario embebido»', 'clicks "Show the embedded form"', 'clica «Mostrar formulário embutido»', 'לוחץ "הצגת הטופס המוטמע"'), { c: 'buyer' }),
       m('F', 'S', tx('pide la página', 'asks for the page', 'pede a página', 'מבקש את הדף'), { c: 'int' }),
       m('S', 'R', 'POST /v1/customers { name, email }', { c: 'int' }),
@@ -2341,8 +2364,7 @@
       m('S', 'R', tx('lo confirma: GET /v1/customers/{cus}/payment_methods', 'confirms it: GET /v1/customers/{cus}/payment_methods', 'confirma: GET /v1/customers/{cus}/payment_methods', 'מאשר: GET /v1/customers/{cus}/payment_methods'), { c: 'int' }),
       m('R', 'S', '[{ id: card_…, type, last4 }]', { dash: true }),
       n(['S', 'R'], tx('El comercio nunca tocó datos de tarjeta: solo guarda customer (cus_…) y payment_method (card_…). Con el cliente presente puede pedir 3DS; sin él (unscheduled, recurring) no hay CVV ni 3DS.', 'The merchant never touched card data: it only keeps customer (cus_…) and payment_method (card_…). With the customer present it can ask for 3DS; without them (unscheduled, recurring) there is no CVV or 3DS.', 'O comerciante nunca tocou dados de cartão: só guarda customer (cus_…) e payment_method (card_…). Com o cliente presente pode pedir 3DS; sem ele (unscheduled, recurring) não há CVV nem 3DS.', 'בית העסק לא נגע בנתוני כרטיס: הוא שומר רק customer (cus_…) ו-payment_method (card_…). עם הלקוח אפשר לבקש 3DS; בלעדיו (unscheduled, recurring) אין CVV ואין 3DS.')),
-      m('S', 'R', 'POST /v1/payments { amount, currency, customer: cus_…, payment_method: card_…,\ninitiation_type: customer_present | unscheduled | recurring }', { c: 'int' }),
-      m('R', 'S', '{ id: payment_…, status: CLO | ACT + redirect_url (3DS) }', { dash: true }),
+      tokenUse(),
     ] },
     linkSave: { a: ['B', 'F', 'S', 'R', 'H', 'X'], s: [
       m('B', 'F', tx('pulsa «Pagar en la página de Rapyd» con «Guardar tarjeta» activado', 'clicks "Pay on the Rapyd page" with "Save card" on', 'clica «Pagar na página da Rapyd» com «Salvar cartão» ativado', 'לוחץ "תשלום בדף של Rapyd" עם "שמירת כרטיס" מופעל'), { c: 'buyer' }),
@@ -2358,8 +2380,7 @@
       m('S', 'R', tx('recupera el token: GET /v1/payments/{id}', 'retrieves the token: GET /v1/payments/{id}', 'recupera o token: GET /v1/payments/{id}', 'מקבל את הטוקן: GET /v1/payments/{id}'), { c: 'int' }),
       m('R', 'S', '{ status: CLO, payment_method: card_…, customer_token: cus_… }', { dash: true }),
       n(['S', 'R'], tx('El comercio nunca tocó datos de tarjeta: solo guarda customer (cus_…) y payment_method (card_…). Con el cliente presente puede pedir 3DS; sin él (unscheduled, recurring) no hay CVV ni 3DS.', 'The merchant never touched card data: it only keeps customer (cus_…) and payment_method (card_…). With the customer present it can ask for 3DS; without them (unscheduled, recurring) there is no CVV or 3DS.', 'O comerciante nunca tocou dados de cartão: só guarda customer (cus_…) e payment_method (card_…). Com o cliente presente pode pedir 3DS; sem ele (unscheduled, recurring) não há CVV nem 3DS.', 'בית העסק לא נגע בנתוני כרטיס: הוא שומר רק customer (cus_…) ו-payment_method (card_…). עם הלקוח אפשר לבקש 3DS; בלעדיו (unscheduled, recurring) אין CVV ואין 3DS.')),
-      m('S', 'R', 'POST /v1/payments { amount, currency, customer: cus_…, payment_method: card_…,\ninitiation_type: customer_present | unscheduled | recurring }', { c: 'int' }),
-      m('R', 'S', '{ id: payment_…, status: CLO | ACT + redirect_url (3DS) }', { dash: true }),
+      tokenUse(),
     ] },
     one: { a: ['B', 'F', 'S', 'R', 'T', 'X'], s: [
       m('B', 'F', tx('marca un medio (círculo) y pulsa «Pagar»', 'selects a method (radio) and clicks "Pay"', 'marca um meio (círculo) e clica «Pagar»', 'בוחר אמצעי (עיגול) ולוחץ «לתשלום»'), { c: 'buyer' }),

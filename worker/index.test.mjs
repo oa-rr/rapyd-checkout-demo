@@ -475,3 +475,17 @@ test('charge a saved card: only a card of that customer, with the cart amount an
   assert.equal(p.amount, COUNTRIES.MX.total);
   assert.equal(p.payment_method_options['3d_required'], true);
 });
+
+test('the protected store copy (STORE_ORIGIN) gets its own CORS origin and return URLs; unknown origins fall back to GitHub', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => { sent.push(init.body && JSON.parse(init.body)); return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: 'hp_reuse_1', redirect_url: 'https://sbox.rapyd.ly/pay/x' } })); };
+  const store = 'https://latam-store.example.workers.dev';
+  const e = { ...env, STORE_ORIGIN: store };
+  const req = (origin) => worker.fetch(new Request('https://w.example/payment-links', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ country: 'MX' }) }), e);
+  const res = await req(store);
+  assert.equal(res.headers.get('access-control-allow-origin'), store);
+  assert.equal(sent.at(-1).checkout.complete_payment_url, `${store}/?estado=exito&lang=es&country=MX`);
+  const other = await req('https://evil.example');
+  assert.equal(other.headers.get('access-control-allow-origin'), 'https://oa-rr.github.io');
+  assert.match(sent.at(-1).checkout.complete_payment_url, /^https:\/\/oa-rr\.github\.io\/rapyd-checkout-demo\/\?/);
+});

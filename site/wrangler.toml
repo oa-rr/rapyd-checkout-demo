@@ -1,0 +1,20 @@
+# Password-protected store copy for live demos (neutral URL). Build first: site/build.sh
+name = "latam-store"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true # the login check runs before any file is served
+
+# The existing API Worker (keys live there as its secrets), reached without a public URL of its own from this site.
+[[services]]
+binding = "API"
+service = "rapyd-checkout-demo-api"
+
+[vars]
+SITE_USER = "demo"
+# SITE_PASSWORD is a Worker secret (wrangler secret put SITE_PASSWORD)

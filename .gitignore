@@ -6,3 +6,5 @@ worker/.wrangler/
 .playwright-mcp/
 __pycache__/
 rapyd_docs/
+site/public/
+site/.wrangler/
