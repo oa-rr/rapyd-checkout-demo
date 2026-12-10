@@ -227,17 +227,17 @@ export default {
         if (!type || !canSaveCard((await requiredFieldsFor(env, type)).data)) save = null;
       }
       let customer;
-      // E-wallet pages get a customer with a phone of the country, so Rapyd's phone field opens on it (without one Peru's Yape
-      // showed CO +57). Only e-wallets: with a customer, Colombia's PSE fails ("Algo salió mal", tested 9 Dec), and on card
-      // pages it adds the "save card" box.
-      const phoneCustomer = !save && category === 'ewallet';
+      // E-wallet and one-button pages get a customer with a phone of the country, so Rapyd's phone field opens on it (without
+      // one Peru showed CO +57). custom_elements.hide_save_card (in the create-checkout-page response samples) keeps the
+      // customer from adding the "save card" box. Not Colombia's one-button page: with a customer its PSE fails ("Algo salió mal").
+      const phoneCustomer = !save && (category === 'ewallet' || (!category && country !== 'CO'));
       if (save || phoneCustomer) {
         const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
         if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
         customer = cu.data.id;
       }
       const r = await rapyd(env, 'post', '/v1/checkout', {
-        ...fxFields(q.fx, C), ...(customer && !save ? { customer } : {}), ...(customer && save ? { customer, recurrence_type: save, ...(save === 'recurring' ? { save_payment_method: true } : {}) } : {}), country, language: lang, ...(category === 'card' ? { capture } : {}),
+        ...fxFields(q.fx, C), ...(customer && !save ? { customer, custom_elements: { hide_save_card: true } } : {}), ...(customer && save ? { customer, recurrence_type: save, ...(save === 'recurring' ? { save_payment_method: true } : {}) } : {}), country, language: lang, ...(category === 'card' ? { capture } : {}),
         // Like capture, 3d_required only on card-only checkouts: with it, Rapyd fails the cash/bank payments of a mixed page (tested 9 Dec).
         ...(category === 'card' && !sub && TDS_CHECKOUT.includes(country) && typeof q.three_ds === 'boolean' ? { payment_method_options: { '3d_required': q.three_ds } } : {}),
         merchant_reference_id: `store-${Date.now()}`, description: 'LATAM SE Store',

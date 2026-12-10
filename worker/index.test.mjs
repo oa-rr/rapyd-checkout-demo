@@ -151,6 +151,24 @@ test('ewallet:once checkout (Peru list; GT because methods are cached per countr
   assert.equal(body.payment_method_type_categories, undefined);
 });
 
+test('one-button checkout (no category) gets a customer with the country phone and hides save-card; not CO (PSE fails with a customer)', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('payment_methods/countries')) return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: [{ type: 'pe_visa_card', category: 'card', status: 1 }] }));
+    if (init.body) sent.push({ url: String(url), body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: /customers/.test(url) ? 'cus_x' : 'checkout_x', redirect_url: 'https://x' } }));
+  };
+  await call('/checkout', { method: 'POST', body: JSON.stringify({ country: 'PE' }) });
+  assert.match(sent.at(-2).url, /customers/);
+  assert.match(sent.at(-2).body.phone_number, /^\+51/);
+  assert.equal(sent.at(-1).body.customer, 'cus_x');
+  assert.deepEqual(sent.at(-1).body.custom_elements, { hide_save_card: true });
+  sent.length = 0;
+  await call('/checkout', { method: 'POST', body: JSON.stringify({ country: 'CO' }) });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.customer, undefined);
+});
+
 test('checkout page language: Hebrew goes to Rapyd as he and in the return URL; an unknown one falls back to es', async () => {
   const sent = [];
   globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: 'checkout_x', redirect_url: 'https://x' } })); };
