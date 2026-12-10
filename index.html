@@ -1200,7 +1200,7 @@
     const declared = (cardInfo()?.required?.fields || []).some((f) => f.name === 'network_reference_id');
     if (!declared || !raw.nrid) { box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.unsupported(t('countries')[state.country]))}</p>`; box.hidden = false; return; }
     const its = ['unscheduled', 'recurring', 'customer_present'];
-    box.innerHTML = `<h4>${esc(N.title)}</h4>${$('#stored').hidden ? replayOpts() : ''}
+    box.innerHTML = `<h4>${esc(N.title)}</h4><p class="setting-note"><code>${esc(raw.for)} → payment_method_data.network_reference_id: ${esc(raw.nrid)}</code></p>${$('#stored').hidden ? replayOpts() : ''}
       <div class="stored-actions">${its.map((it) => `<div>
         <button type="button" class="btn" data-nrid="${it}" ${state.busy ? 'disabled' : ''}>${esc(N[it][0])} <code>initiation_type: ${it}</code></button>
         ${raw.runs.filter((r) => r.it === it).map((r) => runLine(r, 'pan', S)).join('')}

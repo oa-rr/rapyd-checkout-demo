@@ -332,3 +332,11 @@ test('canSaveCard: only card types that declare initiation_type', () => {
   assert.equal(canSaveCard({ payment_options: [{ name: 'capture' }] }), false);
   assert.equal(canSaveCard(undefined), false);
 });
+
+test('the response trace shows payment_method_data.network_reference_id (what the no-CVV charge reuses), never fingerprints', async () => {
+  globalThis.fetch = async (url) => required(url) || new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: 'payment_' + 'b'.repeat(32), status: 'CLO',
+    payment_method_data: { last4: '1111', network_reference_id: '507150', fingerprint_token: 'ocfp_secret', next_action: 'not_applicable' } } }));
+  const res = await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'MX', card: { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' } }) });
+  const { trace } = await res.json();
+  assert.deepEqual(trace.response.body.data.payment_method_data, { last4: '1111', network_reference_id: '507150', next_action: 'not_applicable' });
+});

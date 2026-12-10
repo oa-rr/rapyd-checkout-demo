@@ -62,6 +62,9 @@ const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'ori
   'language', 'merchant_reference_id', 'payment_method_type', 'payment_method_type_categories', 'captured', 'paid', 'refunded',
   'refunded_amount', 'payment', 'metadata', 'failure_code', 'failure_message', 'auth_code', 'complete_payment_url', 'error_payment_url'];
 
+// Card data Rapyd returns: network_reference_id is what a no-CVV PAN charge reuses (fingerprints stay out).
+const PMD_SHOWN = ['last4', 'network_reference_id', 'next_action'];
+
 export async function sign({ method, path, salt, timestamp, accessKey, secretKey, body }) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(secretKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -92,7 +95,8 @@ async function rapyd(env, method, path, payload) {
     request: { method: method.toUpperCase(), url: BASE_URL + path,
       headers: { ...headers, access_key: headers.access_key.slice(0, 4) + '••••', signature: '•••• (HMAC-SHA256)' }, body: maskBody(payload) || null },
     response: { status: res.status, body: { status: json?.status,
-      data: Array.isArray(data) ? `[${data.length} items]` : Object.fromEntries(SHOWN.filter((k) => data?.[k] !== undefined).map((k) => [k, data[k]])) } },
+      data: Array.isArray(data) ? `[${data.length} items]` : { ...Object.fromEntries(SHOWN.filter((k) => data?.[k] !== undefined).map((k) => [k, data[k]])),
+        ...(data?.payment_method_data ? { payment_method_data: Object.fromEntries(PMD_SHOWN.filter((k) => data.payment_method_data[k] !== undefined).map((k) => [k, data.payment_method_data[k]])) } : {}) } } },
   };
   return { ok: res.ok && json?.status?.status === 'SUCCESS', data, trace };
 }
