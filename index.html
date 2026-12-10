@@ -1283,7 +1283,8 @@
     // One correction only (the iframe's focus jump), then the guard is gone.
     const fix = () => {
       if (Date.now() > until || !el.isConnected) return stop();
-      if (el.getBoundingClientRect().top < 60) { el.scrollIntoView({ block: 'start' }); stop(); } // 60: under the sticky header
+      // Our own smooth scroll rests the button at top 0; only a jump past that (the iframe's focus) is corrected.
+      if (el.getBoundingClientRect().top < -10) { el.scrollIntoView({ block: 'start' }); stop(); }
     };
     const onScroll = () => { clearTimeout(t); t = setTimeout(fix, 120); };
     addEventListener('scroll', onScroll, { passive: true });
