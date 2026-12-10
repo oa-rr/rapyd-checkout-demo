@@ -871,6 +871,7 @@
         recurring: 'Suscripción: la página crea un cliente (customer) y Rapyd guarda la tarjeta sin preguntar (save_payment_method: true, recurrence_type: recurring) para cobros periódicos sin fecha de fin que hace el comercio.',
         unscheduled: 'Compras futuras: la página crea un cliente y guarda la tarjeta para pagos sueltos (recurrence_type: unscheduled). En el link y el Toolkit el comprador decide con la casilla "Usar la tarjeta para pagos futuros"; en la API directa se guarda siempre.' },
       scope: 'Aplica a tarjetas en la API directa, el link de pago, el Toolkit de un botón y Toolkit → Tarjeta.',
+      noCvv: ['Pagos sin CVV con token de Rapyd: si se guarda la tarjeta, Rapyd devuelve un token (payment_method card_…) en el cliente; los cobros siguientes envían ese token con initiation_type, sin CVV y sin el número de la tarjeta. Argentina, Brasil, Chile, Colombia y México.', 'Pagos sin CVV sin token de Rapyd (comercio PCI que guarda el PAN): el primer pago va con PAN y CVV, y Rapyd devuelve payment_method_data.network_reference_id; los siguientes envían el PAN con ese network_reference_id en lugar del CVV. Solo en la API directa (aparece después del pago), Argentina, Brasil y México.'],
       title: 'Replicar escenario de tarjeta almacenada',
       intro: (card, cus) => `Rapyd guardó la tarjeta ${card} en el cliente ${cus}. Cada botón crea un pago nuevo (POST /v1/payments) con esa tarjeta, sin volver a pedir sus datos.`,
       needCapture: 'Captura primero este pago (botón Capturar). Mientras siga autorizado sin capturar, Rapyd rechaza los cobros con la tarjeta guardada (ERROR_CARD_VALIDATION_CAPTURE_TRUE).',
@@ -885,6 +886,7 @@
         recurring: 'Subscription: the page creates a customer and Rapyd saves the card without asking (save_payment_method: true, recurrence_type: recurring) for periodic charges with no end date, made by the merchant.',
         unscheduled: 'Future purchases: the page creates a customer and saves the card for one-off payments (recurrence_type: unscheduled). On the link and the Toolkit the buyer decides with the "use the card for future payments" box; the direct API always saves it.' },
       scope: 'Applies to cards in the direct API, the payment link, the one-button Toolkit and Toolkit → Card.',
+      noCvv: ['Payments without CVV, with a Rapyd token: when the card is saved, Rapyd returns a token (payment_method card_…) on the customer; later charges send that token with initiation_type, with no CVV and no card number. Argentina, Brazil, Chile, Colombia and Mexico.', 'Payments without CVV, without a Rapyd token (PCI merchant that stores the PAN): the first payment sends PAN and CVV, and Rapyd returns payment_method_data.network_reference_id; later ones send the PAN with that network_reference_id instead of the CVV. Direct API only (shown after the payment), Argentina, Brazil and Mexico.'],
       title: 'Replay the stored-card scenario',
       intro: (card, cus) => `Rapyd saved card ${card} on customer ${cus}. Each button creates a new payment (POST /v1/payments) with that card, without asking for its details again.`,
       needCapture: 'Capture this payment first (Capture button). While it is only authorized, Rapyd refuses charges with the saved card (ERROR_CARD_VALIDATION_CAPTURE_TRUE).',
@@ -899,6 +901,7 @@
         recurring: 'Assinatura: a página cria um cliente (customer) e a Rapyd salva o cartão sem perguntar (save_payment_method: true, recurrence_type: recurring) para cobranças periódicas sem data de fim feitas pelo lojista.',
         unscheduled: 'Compras futuras: a página cria um cliente e salva o cartão para pagamentos avulsos (recurrence_type: unscheduled). No link e no Toolkit o comprador decide com a caixa "usar o cartão para pagamentos futuros"; na API direta é sempre salvo.' },
       scope: 'Vale para cartões na API direta, no link de pagamento, no Toolkit de um botão e em Toolkit → Cartão.',
+      noCvv: ['Pagamentos sem CVV com token da Rapyd: ao salvar o cartão, a Rapyd devolve um token (payment_method card_…) no cliente; as cobranças seguintes enviam esse token com initiation_type, sem CVV e sem o número do cartão. Argentina, Brasil, Chile, Colômbia e México.', 'Pagamentos sem CVV sem token da Rapyd (lojista PCI que guarda o PAN): o primeiro pagamento vai com PAN e CVV, e a Rapyd devolve payment_method_data.network_reference_id; os seguintes enviam o PAN com esse network_reference_id no lugar do CVV. Só na API direta (aparece depois do pagamento), Argentina, Brasil e México.'],
       title: 'Repetir o cenário de cartão salvo',
       intro: (card, cus) => `A Rapyd salvou o cartão ${card} no cliente ${cus}. Cada botão cria um novo pagamento (POST /v1/payments) com esse cartão, sem pedir os dados de novo.`,
       needCapture: 'Capture este pagamento primeiro (botão Capturar). Enquanto estiver só autorizado, a Rapyd recusa cobranças com o cartão salvo (ERROR_CARD_VALIDATION_CAPTURE_TRUE).',
@@ -919,7 +922,8 @@
     const ok = saveOk();
     document.querySelectorAll('[data-save]').forEach((b) => { b.disabled = !API || (!ok && b.dataset.save !== ''); b.setAttribute('aria-pressed', String(saveType() === b.dataset.save)); });
     $('#save-desc').innerHTML = ['', 'recurring', 'unscheduled'].map((k) => `<li class="${k === saveType() ? 'on' : ''}">${esc(S.desc[k])}</li>`).join('')
-      + `<li>${esc(ok || !cardInfo()?.live ? S.scope : S.unsupported(t('countries')[state.country]))}</li>`; // no verdict until /required loaded
+      + `<li>${esc(ok || !cardInfo()?.live ? S.scope : S.unsupported(t('countries')[state.country]))}</li>`
+      + S.noCvv.map((x) => `<li>${esc(x)}</li>`).join(''); // no verdict until /required loaded
   }
   function renderStored() {
     const box = $('#stored'), p = state.payment, S = SV();
