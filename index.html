@@ -164,6 +164,10 @@
   .seq-btn::before { content: "⇄"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #323fff; color: #fff; font-size: .72rem; font-weight: 800; }
   .seq-btn:hover { background: #fff; border-color: rgba(0,0,0,.3); }
   dialog.seq-modal { width: min(1240px, calc(100vw - 24px)); }
+  .seq-actions { display: inline-flex; align-items: center; gap: 4px; }
+  .seq-dl { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: inherit; border: 1px solid rgba(0,0,0,.15); }
+  .seq-dl:hover { background: var(--grey-2); }
+  .seq-dl:focus-visible { outline: 2px solid #323fff; outline-offset: 2px; }
   .seq-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px 0; font-size: .8rem; color: #444; }
   .seq-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .seq-body { padding: 8px 12px 16px; overflow-x: auto; direction: ltr; }
@@ -538,7 +542,7 @@
                 </div>
               </div>
               <dialog id="seq-modal" class="tk-modal seq-modal" aria-labelledby="seq-title">
-                <div class="tk-modal-head"><strong id="seq-title"></strong><button type="button" class="tk-close" id="seq-close">×</button></div>
+                <div class="tk-modal-head"><strong id="seq-title"></strong><span class="seq-actions"><a class="seq-dl" id="seq-dl" download><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a><button type="button" class="tk-close" id="seq-close">×</button></span></div>
                 <div class="seq-legend" id="seq-legend"></div>
                 <div class="seq-body" id="seq-body"></div>
               </dialog>
@@ -1936,13 +1940,13 @@
   // payments too (3DS: status ACT, next_action 3d_verification; cash: ACT, pending_confirmation).
   const SQ = (o) => typeof o === 'string' ? o : (o[state.lang] || o.es);
   const SEQ_UI = {
-    es: { btn: 'Ver diagrama de secuencia', title: 'Diagrama de secuencia', close: 'Cerrar', integrator: 'Integrador (tu tienda)', rapyd: 'Rapyd', third: 'Terceros',
+    es: { btn: 'Ver diagrama de secuencia', title: 'Diagrama de secuencia', close: 'Cerrar', dl: 'Descargar diagrama (SVG)', integrator: 'Integrador (tu tienda)', rapyd: 'Rapyd', third: 'Terceros',
       legend: ['Llamada de tu tienda', 'Rapyd / navegador', 'Webhook (asíncrono)', 'Solo sandbox', 'Producción'] },
-    en: { btn: 'See sequence diagram', title: 'Sequence diagram', close: 'Close', integrator: 'Integrator (your store)', rapyd: 'Rapyd', third: 'Third parties',
+    en: { btn: 'See sequence diagram', title: 'Sequence diagram', close: 'Close', dl: 'Download diagram (SVG)', integrator: 'Integrator (your store)', rapyd: 'Rapyd', third: 'Third parties',
       legend: ['Call from your store', 'Rapyd / browser', 'Webhook (asynchronous)', 'Sandbox only', 'Production'] },
-    pt: { btn: 'Ver diagrama de sequência', title: 'Diagrama de sequência', close: 'Fechar', integrator: 'Integrador (sua loja)', rapyd: 'Rapyd', third: 'Terceiros',
+    pt: { btn: 'Ver diagrama de sequência', title: 'Diagrama de sequência', close: 'Fechar', dl: 'Baixar diagrama (SVG)', integrator: 'Integrador (sua loja)', rapyd: 'Rapyd', third: 'Terceiros',
       legend: ['Chamada da sua loja', 'Rapyd / navegador', 'Webhook (assíncrono)', 'Só sandbox', 'Produção'] },
-    he: { btn: 'הצגת דיאגרמת רצף', title: 'דיאגרמת רצף', close: 'סגירה', integrator: 'המשלב (החנות שלכם)', rapyd: 'Rapyd', third: 'צד שלישי',
+    he: { btn: 'הצגת דיאגרמת רצף', title: 'דיאגרמת רצף', close: 'סגירה', dl: 'הורדת הדיאגרמה (SVG)', integrator: 'המשלב (החנות שלכם)', rapyd: 'Rapyd', third: 'צד שלישי',
       legend: ['קריאה מהחנות', 'Rapyd / דפדפן', 'Webhook (אסינכרוני)', 'sandbox בלבד', 'ייצור'] },
   };
   const ACT = {
@@ -2232,7 +2236,12 @@
     const L = ui.legend, sw = (c, dash) => `<svg width="26" height="10" aria-hidden="true"><line x1="0" x2="26" y1="5" y2="5" stroke="${c}" stroke-width="2"${dash ? ' stroke-dasharray="5 3"' : ''}/></svg>`;
     $('#seq-legend').innerHTML = [[SEQ_COL.int, L[0]], [SEQ_COL.rapyd, L[1]], [SEQ_COL.hook, L[2], true], [SEQ_COL.sandbox, L[3]], [SEQ_COL.prod, L[4]]]
       .map(([c, l, dash]) => `<span>${sw(c, dash)}${esc(l)}</span>`).join('');
-    $('#seq-body').innerHTML = seqSvg(key);
+    const svg = seqSvg(key), a = $('#seq-dl');
+    $('#seq-body').innerHTML = svg;
+    if (a.href.startsWith('blob:')) URL.revokeObjectURL(a.href);
+    a.href = URL.createObjectURL(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n', svg], { type: 'image/svg+xml' }));
+    a.download = `rapyd-sequence-${key}-${state.lang}.svg`;
+    a.title = ui.dl; a.setAttribute('aria-label', ui.dl);
     d.showModal();
   }
   function renderDocs() {
