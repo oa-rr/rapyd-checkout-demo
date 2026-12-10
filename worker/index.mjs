@@ -206,6 +206,18 @@ export default {
       return json({ country, currency: C.currency, total: C.total, categories: cats, trace: r.trace }, 200, origin);
     }
 
+    // Currencies each active method charges in (payment method object: currencies), without the local-currency filter:
+    // count of active methods per currency and category.
+    if (url.pathname === '/currencies' && req.method === 'GET') {
+      const r = await rapyd(env, 'get', `/v1/payment_methods/countries/${country.toLowerCase()}`);
+      if (!r.ok) return json({ trace: r.trace, error: 'rapyd' }, 502, origin);
+      const currencies = {};
+      for (const m of r.data.filter((x) => x.status === 1)) for (const cur of m.currencies || []) {
+        currencies[cur] ??= {}; currencies[cur][m.category] = (currencies[cur][m.category] || 0) + 1;
+      }
+      return json({ country, local: C.currency, currencies, trace: r.trace }, 200, origin);
+    }
+
     // The card type the direct payment charges and its live required_fields, so the form asks exactly those.
     if (url.pathname === '/required' && req.method === 'GET') {
       const r = await methodsFor(env, country);
@@ -254,6 +266,19 @@ export default {
         page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600,
         complete_payment_url: back('exito'), error_payment_url: back('error'), complete_checkout_url: back('exito'), cancel_checkout_url: back('cancelado'),
         ...(include?.length ? { payment_method_types_include: include } : categories?.length ? { payment_method_type_categories: categories } : {}),
+      });
+      return json({ id: r.data?.id, redirect_url: r.data?.redirect_url, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+
+    // Payment Link by API (docs: create-payment-link): a reusable hosted link for the cart. kind: fixed amount,
+    // editable (cart amount the shopper may change) or open (no amount: the shopper types it).
+    if (url.pathname === '/payment-links' && req.method === 'POST') {
+      const kind = ['fixed', 'editable', 'open'].includes(q.kind) ? q.kind : 'fixed';
+      const { amount, ...money } = fxFields(q.fx, C);
+      const r = await rapyd(env, 'post', '/v1/hosted/collect/payments', {
+        ...money, ...(kind === 'open' ? {} : { amount }), amount_is_editable: kind !== 'fixed',
+        country, language: lang, merchant_reference_id: `store-link-${Date.now()}`,
+        checkout: { complete_payment_url: back('exito'), error_payment_url: back('error') },
       });
       return json({ id: r.data?.id, redirect_url: r.data?.redirect_url, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }

@@ -364,3 +364,55 @@ test('no-save card payment uses a card type that declares network_reference_id (
   assert.equal(sent.at(-1).payment_method.type, 'sv_credit_visa_card');
   assert.equal(saved.pan_replay, undefined);
 });
+
+test('payment link via API (POST /v1/hosted/collect/payments): cart amount, kind, language, FX and return URLs', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, body: init.body && JSON.parse(init.body) });
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: 'hp_reuse_' + 'b'.repeat(32), redirect_url: 'https://sbox.rapyd.ly/pay/abc', status: 'NEW' } }));
+  };
+  const res = await call('/payment-links', { method: 'POST', body: JSON.stringify({ country: 'MX', lang: 'en', kind: 'fixed' }) });
+  const out = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(out.redirect_url, 'https://sbox.rapyd.ly/pay/abc');
+  assert.match(out.id, /^hp_reuse_/);
+  const b = sent.at(-1);
+  assert.match(b.url, /\/v1\/hosted\/collect\/payments$/);
+  assert.equal(b.body.country, 'MX');
+  assert.equal(b.body.currency, COUNTRIES.MX.currency);
+  assert.equal(b.body.amount, COUNTRIES.MX.total);
+  assert.equal(b.body.amount_is_editable, false);
+  assert.equal(b.body.language, 'en');
+  assert.match(b.body.checkout.complete_payment_url, /estado=exito/);
+  assert.match(b.body.checkout.error_payment_url, /estado=error/);
+  // editable: cart amount, shopper may change it; open: shopper types the amount (docs: amount_is_editable true, no amount)
+  await call('/payment-links', { method: 'POST', body: JSON.stringify({ country: 'MX', kind: 'editable' }) });
+  assert.equal(sent.at(-1).body.amount_is_editable, true);
+  assert.equal(sent.at(-1).body.amount, COUNTRIES.MX.total);
+  await call('/payment-links', { method: 'POST', body: JSON.stringify({ country: 'MX', kind: 'open' }) });
+  assert.equal(sent.at(-1).body.amount_is_editable, true);
+  assert.equal('amount' in sent.at(-1).body, false);
+  // FX sell: local amount, merchant receives USD
+  await call('/payment-links', { method: 'POST', body: JSON.stringify({ country: 'MX', kind: 'fixed', fx: 'sell' }) });
+  assert.equal(sent.at(-1).body.fixed_side, 'sell');
+  assert.equal(sent.at(-1).body.requested_currency, 'USD');
+  // unknown kind falls back to fixed
+  await call('/payment-links', { method: 'POST', body: JSON.stringify({ country: 'SV', kind: 'x' }) });
+  assert.equal(sent.at(-1).body.amount_is_editable, false);
+});
+
+test('currencies: active methods of a country without a currency filter, grouped by currency', async () => {
+  const urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(url);
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: [
+      { type: 'pe_visa_card', category: 'card', status: 1, currencies: ['PEN', 'USD'] },
+      { type: 'pe_yape_ewallet', category: 'ewallet', status: 1, currencies: ['PEN'] },
+      { type: 'pe_old_cash', category: 'cash', status: 0, currencies: ['EUR'] },
+    ] }));
+  };
+  const out = await (await call('/currencies?country=PE')).json();
+  assert.match(urls.at(-1), /\/v1\/payment_methods\/countries\/pe$/);
+  assert.deepEqual(out.currencies, { PEN: { card: 1, ewallet: 1 }, USD: { card: 1 } });
+  assert.equal(out.local, 'PEN');
+});
