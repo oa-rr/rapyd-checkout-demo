@@ -41,12 +41,15 @@ export const SAVE_TYPES = ['recurring', 'unscheduled'];
 export const INITIATIONS = ['customer_present', 'unscheduled', 'recurring'];
 // The later charge on a saved card, built only from Rapyd's record of the first payment (never from the browser).
 // Types that declare installments need it on every charge (MISSING_PAYMENT_METHOD_REQUIRED_FIELD [INSTALLMENTS], tested 9 Dec in CO).
-export function buildStoredPayment(first, initiation, urls, required) {
+// Each replay can pick its own capture, 3DS and FX (fx: fxFields' output); without FX it repeats the first payment's amount.
+export function buildStoredPayment(first, initiation, urls, required, { capture = true, threeDs, fx } = {}) {
   const card = first?.payment_method, customer = first?.customer_token;
   if (!/^card_/.test(card || '') || !/^cus_/.test(customer || '') || !INITIATIONS.includes(initiation)) return null;
-  return { amount: first.amount, currency: first.currency_code, customer, payment_method: card, initiation_type: initiation,
-    capture: true, merchant_reference_id: `store-${Date.now()}`, ...urls,
-    ...((required?.payment_method_options || []).some((o) => o.name === 'installments') ? { payment_method_options: { installments: '1' } } : {}) };
+  const opts = new Set((required?.payment_method_options || []).map((o) => o.name));
+  // 3DS needs the buyer: Rapyd refuses it on merchant-initiated charges (ERROR_CREATE_PAYMENT_CUSTOMER_NOT_PRESENT, tested 9 Dec).
+  const pmo = { ...(opts.has('3d_required') && typeof threeDs === 'boolean' && initiation === 'customer_present' ? { '3d_required': threeDs } : {}), ...(opts.has('installments') ? { installments: '1' } : {}) };
+  return { ...(fx || { amount: first.amount, currency: first.currency_code }), customer, payment_method: card, initiation_type: initiation,
+    capture, merchant_reference_id: `store-${Date.now()}`, ...urls, ...(Object.keys(pmo).length ? { payment_method_options: pmo } : {}) };
 }
 // The sandbox saves cards only for card types that declare initiation_type (tested 9 Dec: AR, BR, CL, CO, MX save;
 // CR, GT, HN, PA, PE, SV fail with ERROR_SANDBOX_PAYMENT_METHOD_TYPE_NOT_FOUND, in the API and the checkout page).
@@ -326,7 +329,8 @@ export default {
       const first = await rapyd(env, 'get', `/v1/payments/${m[1]}`);
       if (!first.ok) return json({ trace: first.trace, error: 'rapyd' }, 502, origin);
       const rf = first.data.payment_method_type ? await requiredFieldsFor(env, first.data.payment_method_type) : {};
-      const body = buildStoredPayment(first.data, q.initiation_type, { complete_payment_url: back('exito'), error_payment_url: back('error') }, rf.data);
+      const body = buildStoredPayment(first.data, q.initiation_type, { complete_payment_url: back('exito'), error_payment_url: back('error') }, rf.data,
+        { capture, threeDs: typeof q.three_ds === 'boolean' ? q.three_ds : undefined, fx: ['buy', 'sell'].includes(q.fx) && C.currency !== 'USD' ? fxFields(q.fx, C) : null });
       if (!body) return json({ error: 'no_saved_card' }, 400, origin);
       const p = await rapyd(env, 'post', '/v1/payments', body);
       return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);

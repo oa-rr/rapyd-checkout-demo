@@ -146,6 +146,21 @@ test('checkout page language: Hebrew goes to Rapyd as he and in the return URL; 
   assert.equal(sent.at(-1).language, 'es');
 });
 
+test('stored-card replay takes the capture, 3DS and FX chosen for it', () => {
+  const first = { payment_method: 'card_' + 'a'.repeat(32), customer_token: 'cus_' + 'b'.repeat(32), amount: 500, currency_code: 'MXN' };
+  const req = { payment_method_options: [{ name: '3d_required' }] };
+  const plain = buildStoredPayment(first, 'unscheduled', {}, req);
+  assert.equal(plain.capture, true); assert.equal(plain.amount, 500); assert.equal(plain.currency, 'MXN'); assert.equal(plain.payment_method_options, undefined);
+  const auth = buildStoredPayment(first, 'customer_present', {}, req, { capture: false, threeDs: true, fx: { amount: 20, currency: 'USD', requested_currency: 'MXN', fixed_side: 'buy' } });
+  assert.equal(auth.capture, false);
+  assert.deepEqual(auth.payment_method_options, { '3d_required': true });
+  assert.deepEqual([auth.amount, auth.currency, auth.requested_currency, auth.fixed_side], [20, 'USD', 'MXN', 'buy']);
+  assert.equal(buildStoredPayment(first, 'recurring', {}, {}, { threeDs: true }).payment_method_options, undefined); // only where the type declares it
+
+  // 3DS needs the buyer: Rapyd refuses it on merchant-initiated charges (ERROR_CREATE_PAYMENT_CUSTOMER_NOT_PRESENT, tested 9 Dec).
+  assert.equal(buildStoredPayment(first, 'unscheduled', {}, req, { threeDs: true }).payment_method_options, undefined);
+});
+
 test('authorize-only direct payments prefer a card type Rapyd lets you cancel (void)', async () => {
   const sent = [];
   globalThis.fetch = async (url, init) => {
