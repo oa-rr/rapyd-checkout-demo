@@ -190,6 +190,8 @@
   .stored-actions .btn { justify-self: start; }
   .stored-actions p { margin: 4px 0 0; font-size: .85rem; }
   .stored-run { margin: 4px 0 0; font-size: .85rem; }
+  /* API paths have no spaces; let them break so they never widen the phone layout. */
+  .option-desc, .setting-note, .next p, .next li, .msg { overflow-wrap: anywhere; }
   .replay-opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .next details.more { margin-top: 8px; }
   .next details.more p, .next details.more li { font-size: .85rem; color: var(--muted, #555); }
