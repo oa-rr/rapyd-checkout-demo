@@ -1279,14 +1279,17 @@
     el.scrollIntoView({ block: 'start', behavior: 'smooth' });
     const until = Date.now() + 6000;
     let t;
-    const stop = () => { clearTimeout(t); removeEventListener('scroll', onScroll); USER_INPUT.forEach((e) => removeEventListener(e, stop, true)); };
+    const stop = () => { clearTimeout(t); removeEventListener('scroll', onScroll); USER_INPUT.forEach((e) => removeEventListener(e, stop, true)); el.removeEventListener('pointerover', stop); };
+    // One correction only (the iframe's focus jump), then the guard is gone.
     const fix = () => {
       if (Date.now() > until || !el.isConnected) return stop();
-      if (el.getBoundingClientRect().top < 60) el.scrollIntoView({ block: 'start' }); // 60: under the sticky header
+      if (el.getBoundingClientRect().top < 60) { el.scrollIntoView({ block: 'start' }); stop(); } // 60: under the sticky header
     };
     const onScroll = () => { clearTimeout(t); t = setTimeout(fix, 120); };
     addEventListener('scroll', onScroll, { passive: true });
     USER_INPUT.forEach((e) => addEventListener(e, stop, { capture: true, passive: true }));
+    // Wheel and touch inside Rapyd's iframe never reach this page; the pointer entering the Toolkit does.
+    el.addEventListener('pointerover', stop, { once: true, passive: true });
   }
   const mountMethod = (key) => key === 'wallets' ? mountToolkit('card', true) : mountToolkit(key);
   async function mountToolkit(kind, wallets = false) {
