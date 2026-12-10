@@ -190,8 +190,10 @@
   .stored-actions .btn { justify-self: start; }
   .stored-actions p { margin: 4px 0 0; font-size: .85rem; }
   .stored-run { margin: 4px 0 0; font-size: .85rem; }
+  /* The Toolkit iframe starts 500px wide before it measures its host; cap it so phones don't zoom out. */
+  .toolkit-host, .toolkit-host iframe { max-width: 100% !important; }
   /* API paths have no spaces; let them break so they never widen the phone layout. */
-  .option-desc, .setting-note, .next p, .next li, .msg { overflow-wrap: anywhere; }
+  .option-desc, .setting-note, .save-desc li, .next p, .next li, .msg { overflow-wrap: anywhere; }
   .replay-opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .next details.more { margin-top: 8px; }
   .next details.more p, .next details.more li { font-size: .85rem; color: var(--muted, #555); }
