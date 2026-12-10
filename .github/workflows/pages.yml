@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 10 * * *' # daily, 05:17 Bogota
+    - cron: '17 10 * * 1' # weekly (Mon 05:17 Bogota): GitHub-hosted minutes, owner 9 Dec
   workflow_dispatch:
 
 permissions:
