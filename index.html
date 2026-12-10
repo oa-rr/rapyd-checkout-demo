@@ -944,7 +944,7 @@
     if (state.refundId) rows.push([`GET /v1/refunds/${state.refundId}`, N.getRefund]);
     rows.push(['GET /v1/payments', N.listPayments]);
     // Pending payments carry their deadline (Rapyd's default is the method's maximum: 14 days for most, 4 h for Pix in the sandbox).
-    const expTs = /^(pending|redirect)$/.test(c.why) && p?.expiration > 0 ? p.expiration * 1000 : 0;
+    const expTs = c.why === 'pending' && p?.expiration > 0 ? p.expiration * 1000 : 0;
     const left = (ms) => { const h = Math.max(0, Math.round(ms / 36e5)), rtf = new Intl.RelativeTimeFormat(t('html'), { numeric: 'always' });
       return (h >= 48 ? rtf.format(Math.round(h / 24), 'day') : rtf.format(h, 'hour')); };
     const expLine = expTs ? `<p>${esc(N.exp(new Date(expTs).toLocaleString(t('html'), { dateStyle: 'medium', timeStyle: 'short' }), left(expTs - Date.now())))}</p>` : '';
@@ -1998,7 +1998,8 @@
     if (p.redirect_url) {
       show('info', 'direct3ds', () => ' ' + t('direct3dsBody'));
       $('#direct-3ds').href = p.redirect_url; $('#direct-next').hidden = false;
-      // The message and its button may sit below the form on a phone: bring them into view.
+      msgEl.after($('#direct-next')); // the button goes right under its message, not at the end of the form
+      // The message may sit below the form on a phone: bring it into view.
       requestAnimationFrame(() => msgEl.scrollIntoView({ block: 'start', behavior: 'smooth' }));
       try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', 'direct'); sessionStorage.setItem('pendingSave', saveType()); } catch {}
     } else {
