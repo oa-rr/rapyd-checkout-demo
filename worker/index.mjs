@@ -373,6 +373,46 @@ export default {
       return json({ result: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }
 
+    // Hosted Save Card Details Page (docs: hosted-save-card-details-page): saves cards to a new customer without a payment.
+    // The same hp_card_ id also opens embedded with RapydToolkit (page_type: card_token).
+    if (url.pathname === '/card-pages' && req.method === 'POST') {
+      const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
+      if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
+      const r = await rapyd(env, 'post', '/v1/hosted/collect/card', {
+        country, customer: cu.data.id, language: lang,
+        complete_url: back('tarjeta'), cancel_url: back('cancelado'), complete_payment_url: back('tarjeta'), error_payment_url: back('error'),
+      });
+      return json({ id: r.data?.id, redirect_url: r.data?.redirect_url, customer: cu.data.id, customerTrace: cu.trace, trace: r.trace,
+        error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+
+    // The cards saved to a customer (List Payment Methods of Customer), without fingerprints.
+    const savedCards = async (cus) => {
+      const r = await rapyd(env, 'get', `/v1/customers/${cus}/payment_methods`);
+      const cards = r.ok ? (r.data || []).filter((x) => /^card_/.test(x.id || '') && x.category === 'card')
+        .map(({ id, type, last4, name, expiration_month, expiration_year }) => ({ id, type, last4, name, expiration_month, expiration_year })) : [];
+      return { ok: r.ok, cards, trace: r.trace };
+    };
+    if ((m = url.pathname.match(/^\/customers\/(cus_[0-9a-f]{32})\/cards$/)) && req.method === 'GET') {
+      const r = await savedCards(m[1]);
+      return json({ cards: r.cards, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+    // Charge a card saved on the hosted page: only a card Rapyd lists for that customer; amount from the cart (or FX).
+    if ((m = url.pathname.match(/^\/customers\/(cus_[0-9a-f]{32})\/cards\/(card_[0-9a-f]{32})\/charge$/)) && req.method === 'POST') {
+      const [, cus, cardId] = m;
+      const list = await savedCards(cus);
+      if (!list.ok) return json({ trace: list.trace, error: 'rapyd' }, 502, origin);
+      const card = list.cards.find((x) => x.id === cardId);
+      if (!card) return json({ error: 'no_saved_card' }, 400, origin);
+      const rf = card.type ? await requiredFieldsFor(env, card.type) : {};
+      const body = buildStoredPayment({ payment_method: cardId, customer_token: cus, amount: C.total, currency_code: C.currency }, q.initiation_type,
+        { complete_payment_url: back('exito'), error_payment_url: back('error') }, rf.data,
+        { capture, threeDs: typeof q.three_ds === 'boolean' ? q.three_ds : undefined, fx: ['buy', 'sell'].includes(q.fx) && C.currency !== 'USD' ? fxFields(q.fx, C) : null });
+      if (!body) return json({ error: 'bad_initiation' }, 400, origin);
+      const p = await rapyd(env, 'post', '/v1/payments', body);
+      return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
+    }
+
     // Card on file: charge the card the first payment saved, as the customer (CIT) or the merchant (MIT, no CVV).
     if ((m = url.pathname.match(/^\/payments\/(payment_[0-9a-f]{32})\/stored$/)) && req.method === 'POST') {
       const first = await rapyd(env, 'get', `/v1/payments/${m[1]}`);

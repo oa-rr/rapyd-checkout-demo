@@ -168,6 +168,12 @@
   .plink-way { padding: 14px 0; border-bottom: 1px solid var(--grey-2); }
   .plink-way h4 { margin: 0 0 6px; font-size: .95rem; }
   .plink-way .small-note { margin: 0 0 12px; }
+  .plink-way .seq-btn { margin: 0 0 12px; }
+  .sc-tk-wrap { margin-top: 14px; }
+  .sc-cards { margin-top: 16px; overflow-wrap: anywhere; }
+  .sc-cards h4 { margin: 0 0 6px; font-size: .95rem; }
+  .sc-card { padding: 12px 0; border-top: 1px solid var(--grey-2); }
+  .sc-card .seg { margin: 10px 0 4px; }
   .plink-out p { margin: 14px 0 10px; overflow-wrap: anywhere; }
   .seq-actions { display: inline-flex; align-items: center; gap: 4px; }
   .seq-dl { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: inherit; border: 1px solid rgba(0,0,0,.15); }
@@ -506,10 +512,10 @@
             <fieldset class="options">
               <legend data-i18n="choose"></legend>
               <div class="option">
-                <label><input type="radio" name="pay" value="link" checked>
+                <label><input type="radio" name="pay" value="link">
                   <span><span class="option-title" data-i18n="optLink"></span><span class="option-desc" data-i18n="optLinkDesc"></span></span>
                   <span class="option-tag" data-i18n="tagHosted"></span></label>
-                <div class="option-body" data-for="link">
+                <div class="option-body" data-for="link" hidden>
                   <div data-test-cards></div>
                   <a id="hosted-btn" class="btn" href="#" aria-disabled="true"><span data-i18n="linkBtn"></span></a>
                 </div>
@@ -521,11 +527,13 @@
                 <div class="option-body" data-for="plink" hidden>
                   <div class="plink-way">
                     <h4 data-i18n="plinkPortalTitle"></h4>
+                    <button type="button" class="seq-btn" data-seq="plinkPortal"></button>
                     <p class="small-note" id="plink-portal-desc"></p>
                     <a id="plink-portal-btn" class="btn" href="#" target="_blank" rel="noopener"><span data-i18n="plinkPortalBtn"></span></a>
                   </div>
                   <div class="plink-way">
                     <h4 data-i18n="plinkApiTitle"></h4>
+                    <button type="button" class="seq-btn" data-seq="plinkApi"></button>
                     <p class="small-note" data-i18n="plinkApiDesc"></p>
                   <div class="seg" id="plink-kind">
                     <button type="button" data-plink="fixed"><span data-i18n="plinkFixed"></span></button>
@@ -539,6 +547,31 @@
                   </div>
                   </div>
                   <p class="small-note" id="plink-next"></p>
+                </div>
+              </div>
+              <div class="option">
+                <label><input type="radio" name="pay" value="savecard">
+                  <span><span class="option-title" id="sc-title"></span><span class="option-desc" id="sc-desc"></span></span>
+                  <span class="option-tag" data-i18n="tagHosted"></span></label>
+                <div class="option-body" data-for="savecard" hidden>
+                  <p class="small-note" id="sc-scope"></p>
+                  <div class="plink-way">
+                    <h4 id="sc-page-title"></h4>
+                    <p class="small-note" id="sc-page-desc"></p>
+                    <button type="button" class="btn" id="sc-page"></button>
+                  </div>
+                  <div class="plink-way">
+                    <h4 id="sc-tk-title"></h4>
+                    <p class="small-note" id="sc-tk-desc"></p>
+                    <button type="button" class="btn" id="sc-tk"></button>
+                    <div id="sc-tk-wrap" class="sc-tk-wrap" hidden><div data-test-cards></div><div id="rapyd-toolkit" class="toolkit-host"></div></div>
+                  </div>
+                  <div class="plink-way">
+                    <h4 id="sc-co-title"></h4>
+                    <p class="small-note" id="sc-co-desc"></p>
+                    <button type="button" class="btn" id="sc-co"></button>
+                  </div>
+                  <div id="sc-cards" class="sc-cards" hidden aria-live="polite"></div>
                 </div>
               </div>
               <div class="option">
@@ -921,7 +954,7 @@
   const state = {
     lang: T[params.get('lang')] ? params.get('lang') : (T[read('lang')] ? read('lang') : 'es'),
     country: COUNTRIES[params.get('country')] ? params.get('country') : (COUNTRIES[read('country')] ? read('country') : 'CO'),
-    capture: true, fx: null, threeDs: true, saveType: '', stored: null, replay: { capture: true, tds: false, fx: '' }, replayVia: null, mode: 'link', plinkKind: 'fixed', plinkTrace: null, plinkKey: '', methodKey: null, payment: null, actions: [], busy: false,
+    capture: true, fx: null, threeDs: true, saveType: '', stored: null, replay: { capture: true, tds: false, fx: '' }, replayVia: null, mode: null, sc: { customer: null, country: null, cards: [], runs: {}, traces: [] }, plinkKind: 'fixed', plinkTrace: null, plinkKey: '', methodKey: null, payment: null, actions: [], busy: false,
   };
   if (!API) state.country = 'CO';
   let cfg = null;
@@ -1113,6 +1146,121 @@
     $('#nrid-hint').textContent = N.hint; $('#nrid-go').textContent = N.go; $('#nrid-go').disabled = !API;
     $('.nrid-hint').hidden = !!k;
   }
+  // Save a card without a payment: Hosted Save Card Details Page (redirect) and the same page embedded with RapydToolkit.
+  const SC = {
+    es: { title: 'Guardar tarjeta sin pagar', desc: 'Para registrar la tarjeta del cliente sin cobrarle (alta de un medio de pago, una suscripción que empieza después). Rapyd aloja el formulario, así tus servidores no tocan datos de tarjeta (PCI), y la guarda en un customer (cus_…). Después cobras cuando quieras, con o sin el cliente presente.', ok: (c) => `En ${c} el sandbox guarda la tarjeta y luego la cobra. Al guardar, Rapyd la verifica con un pago de monto 0 (con 3DS si el banco lo pide).`, no: (c, list) => `En el sandbox de esta cuenta, ${c} no guarda tarjetas en esta página (Rapyd responde «Algo salió mal»; en Panamá la guarda, pero luego no la puede cobrar). Funciona en ${list}. Para producción, confírmalo con Rapyd.`, pageTitle: '1. Página de Rapyd (redirección)', pageDesc: 'Tu servidor crea la página con POST /v1/hosted/collect/card y lleva al cliente a redirect_url; al terminar vuelve a complete_url (o a cancel_url si sale). Es lo más simple: no integras nada en tu página.', pageBtn: 'Abrir página para guardar tarjeta', tkTitle: '2. Embebida en tu página (Rapyd Toolkit)', tkDesc: 'La misma página dentro de un iframe en tu sitio: new RapydToolkit({ id, page_type: "card_token" }). El cliente no sale de tu sitio y tu página recibe el evento onSaveCardDetailsSuccess con el customer y la tarjeta.', tkBtn: 'Mostrar formulario embebido', saveBtn: 'Guardar tarjeta', coTitle: '3. Mientras paga (Hosted Checkout Page)', coDesc: 'Para guardarla en la misma compra: la Hosted Checkout Page con un customer guarda la tarjeta del pago (Save Card Details with Rapyd Checkout). Este botón la abre con «Guardar tarjeta: Compras futuras»; en la pestaña de tarjetas aparece la casilla «Usar la tarjeta para pagos futuros».', coBtn: 'Probarlo en la Hosted Checkout Page', cardsTitle: 'Tarjetas guardadas del cliente', cardsNote: (cus) => `GET /v1/customers/${cus}/payment_methods. Cada botón cobra el monto del carrito con la tarjeta guardada (POST /v1/payments con customer y payment_method). Aplican la captura, el 3DS (solo con el cliente presente) y el FX de arriba.`, none: 'El cliente aún no tiene tarjetas guardadas: el guardado no terminó.', charge: { customer_present: 'Cobrar con el cliente presente', unscheduled: 'Cobro no programado (sin el cliente)', recurring: 'Cobro recurrente (sin el cliente)' }, run: (id, st) => `Pago ${id} · estado ${st}`, fail: 'Rapyd no hizo el cobro:', devCustomer: 'Crear el customer (POST /v1/customers)', devPage: 'Crear la página de guardar tarjeta', devCards: 'Listar las tarjetas del customer', devBrowser: 'En tu página (variante embebida)', devBefore: 'Pulsa uno de los botones para ver aquí las llamadas reales.', pickFirst: 'Elige arriba una forma de pago para ver aquí sus llamadas a la API.' },
+    en: { title: 'Save a card without paying', desc: 'To register the customer\'s card without charging it (adding a payment method, a subscription that starts later). Rapyd hosts the form, so your servers never touch card data (PCI), and saves it to a customer (cus_…). You charge it later whenever you want, with or without the customer present.', ok: (c) => `In ${c} the sandbox saves the card and then charges it. When saving, Rapyd verifies it with a zero-amount payment (with 3DS if the bank asks).`, no: (c, list) => `In this account's sandbox, ${c} does not save cards on this page (Rapyd answers "Something went wrong"; Panama saves it but cannot charge it later). It works in ${list}. For production, confirm with Rapyd.`, pageTitle: '1. Rapyd page (redirect)', pageDesc: 'Your server creates the page with POST /v1/hosted/collect/card and sends the customer to redirect_url; when done they come back to complete_url (or cancel_url if they leave). The simplest way: nothing to integrate in your page.', pageBtn: 'Open the save-card page', tkTitle: '2. Embedded in your page (Rapyd Toolkit)', tkDesc: 'The same page inside an iframe on your site: new RapydToolkit({ id, page_type: "card_token" }). The customer never leaves your site, and your page gets the onSaveCardDetailsSuccess event with the customer and the card.', tkBtn: 'Show the embedded form', saveBtn: 'Save card', coTitle: '3. While paying (Hosted Checkout Page)', coDesc: 'To save it in the same purchase: the Hosted Checkout Page with a customer saves the card used to pay (Save Card Details with Rapyd Checkout). This button opens it with "Save card: Future purchases"; the card tab shows a checkbox to use the card for future payments.', coBtn: 'Try it on the Hosted Checkout Page', cardsTitle: 'Customer\'s saved cards', cardsNote: (cus) => `GET /v1/customers/${cus}/payment_methods. Each button charges the cart amount to the saved card (POST /v1/payments with customer and payment_method). Capture, 3DS (only with the customer present) and FX above apply.`, none: 'The customer has no saved cards yet: saving did not finish.', charge: { customer_present: 'Charge with the customer present', unscheduled: 'Unscheduled charge (no customer)', recurring: 'Recurring charge (no customer)' }, run: (id, st) => `Payment ${id} · status ${st}`, fail: 'Rapyd did not make the charge:', devCustomer: 'Create the customer (POST /v1/customers)', devPage: 'Create the save-card page', devCards: 'List the customer\'s cards', devBrowser: 'In your page (embedded way)', devBefore: 'Click one of the buttons to see the real calls here.', pickFirst: 'Pick a way to pay above to see its API calls here.' },
+    pt: { title: 'Salvar cartão sem pagar', desc: 'Para registrar o cartão do cliente sem cobrar (cadastro de um meio de pagamento, uma assinatura que começa depois). A Rapyd hospeda o formulário, então seus servidores não tocam dados de cartão (PCI), e o salva em um customer (cus_…). Depois você cobra quando quiser, com ou sem o cliente presente.', ok: (c) => `Em ${c} o sandbox salva o cartão e depois o cobra. Ao salvar, a Rapyd o verifica com um pagamento de valor 0 (com 3DS se o banco pedir).`, no: (c, list) => `No sandbox desta conta, ${c} não salva cartões nesta página (a Rapyd responde «Algo deu errado»; no Panamá salva, mas depois não consegue cobrar). Funciona em ${list}. Para produção, confirme com a Rapyd.`, pageTitle: '1. Página da Rapyd (redirecionamento)', pageDesc: 'Seu servidor cria a página com POST /v1/hosted/collect/card e leva o cliente a redirect_url; ao terminar ele volta a complete_url (ou a cancel_url se sair). É o mais simples: nada a integrar na sua página.', pageBtn: 'Abrir página para salvar cartão', tkTitle: '2. Embutida na sua página (Rapyd Toolkit)', tkDesc: 'A mesma página dentro de um iframe no seu site: new RapydToolkit({ id, page_type: "card_token" }). O cliente não sai do seu site e sua página recebe o evento onSaveCardDetailsSuccess com o customer e o cartão.', tkBtn: 'Mostrar formulário embutido', saveBtn: 'Salvar cartão', coTitle: '3. Enquanto paga (Hosted Checkout Page)', coDesc: 'Para salvá-lo na mesma compra: a Hosted Checkout Page com um customer salva o cartão do pagamento (Save Card Details with Rapyd Checkout). Este botão a abre com «Salvar cartão: Compras futuras»; na aba de cartões aparece a caixa para usar o cartão em pagamentos futuros.', coBtn: 'Testar na Hosted Checkout Page', cardsTitle: 'Cartões salvos do cliente', cardsNote: (cus) => `GET /v1/customers/${cus}/payment_methods. Cada botão cobra o valor do carrinho no cartão salvo (POST /v1/payments com customer e payment_method). Valem a captura, o 3DS (só com o cliente presente) e o FX acima.`, none: 'O cliente ainda não tem cartões salvos: o salvamento não terminou.', charge: { customer_present: 'Cobrar com o cliente presente', unscheduled: 'Cobrança não programada (sem o cliente)', recurring: 'Cobrança recorrente (sem o cliente)' }, run: (id, st) => `Pagamento ${id} · status ${st}`, fail: 'A Rapyd não fez a cobrança:', devCustomer: 'Criar o customer (POST /v1/customers)', devPage: 'Criar a página de salvar cartão', devCards: 'Listar os cartões do customer', devBrowser: 'Na sua página (forma embutida)', devBefore: 'Clique em um dos botões para ver aqui as chamadas reais.', pickFirst: 'Escolha acima uma forma de pagamento para ver aqui suas chamadas à API.' },
+    he: { title: 'שמירת כרטיס בלי לשלם', desc: 'לרישום הכרטיס של הלקוח בלי לחייב אותו (הוספת אמצעי תשלום, מנוי שמתחיל מאוחר יותר). Rapyd מארחת את הטופס, כך שהשרתים שלכם לא נוגעים בנתוני כרטיס (PCI), ושומרת אותו ב-customer (cus_…). אחר כך מחייבים מתי שרוצים, עם הלקוח או בלעדיו.', ok: (c) => `ב-${c} ה-sandbox שומר את הכרטיס ואחר כך מחייב אותו. בשמירה, Rapyd מאמתת אותו בתשלום על סך 0 (עם 3DS אם הבנק מבקש).`, no: (c, list) => `ב-sandbox של החשבון הזה, ${c} לא שומרת כרטיסים בדף הזה (Rapyd עונה "משהו השתבש"; בפנמה הכרטיס נשמר אבל אי אפשר לחייב אותו). זה עובד ב-${list}. לייצור, אשרו מול Rapyd.`, pageTitle: '1. דף של Rapyd (הפניה)', pageDesc: 'השרת שלכם יוצר את הדף עם POST /v1/hosted/collect/card ומעביר את הלקוח ל-redirect_url; בסיום הוא חוזר ל-complete_url (או ל-cancel_url אם יצא). הכי פשוט: אין מה לשלב בדף שלכם.', pageBtn: 'פתיחת דף שמירת הכרטיס', tkTitle: '2. מוטמע בדף שלכם (Rapyd Toolkit)', tkDesc: 'אותו דף בתוך iframe באתר שלכם: new RapydToolkit({ id, page_type: "card_token" }). הלקוח לא יוצא מהאתר, והדף שלכם מקבל את האירוע onSaveCardDetailsSuccess עם ה-customer והכרטיס.', tkBtn: 'הצגת הטופס המוטמע', saveBtn: 'שמירת כרטיס', coTitle: '3. תוך כדי תשלום (Hosted Checkout Page)', coDesc: 'כדי לשמור אותו באותה רכישה: Hosted Checkout Page עם customer שומר את הכרטיס ששילם (Save Card Details with Rapyd Checkout). הכפתור פותח אותו עם "שמירת כרטיס: רכישות עתידיות"; בלשונית הכרטיסים מופיעה תיבת סימון לשימוש בכרטיס בתשלומים עתידיים.', coBtn: 'לנסות ב-Hosted Checkout Page', cardsTitle: 'הכרטיסים השמורים של הלקוח', cardsNote: (cus) => `GET /v1/customers/${cus}/payment_methods. כל כפתור מחייב את סכום העגלה בכרטיס השמור (POST /v1/payments עם customer ו-payment_method). חלים הגבייה, ה-3DS (רק עם הלקוח) וה-FX שלמעלה.`, none: 'ללקוח עדיין אין כרטיסים שמורים: השמירה לא הסתיימה.', charge: { customer_present: 'חיוב עם הלקוח', unscheduled: 'חיוב לא מתוזמן (בלי הלקוח)', recurring: 'חיוב חוזר (בלי הלקוח)' }, run: (id, st) => `תשלום ${id} · סטטוס ${st}`, fail: 'Rapyd לא ביצעה את החיוב:', devCustomer: 'יצירת ה-customer (POST /v1/customers)', devPage: 'יצירת דף שמירת הכרטיס', devCards: 'רשימת הכרטיסים של ה-customer', devBrowser: 'בדף שלכם (הדרך המוטמעת)', devBefore: 'לחצו על אחד הכפתורים כדי לראות כאן את הקריאות האמיתיות.', pickFirst: 'בחרו למעלה דרך תשלום כדי לראות כאן את קריאות ה-API שלה.' },
+  };
+  const SCT = () => SC[state.lang] || SC.es;
+  // Sandbox 10 Dec: the page saves and the card charges in these; PE, CR, GT, HN, SV answer "Something went wrong",
+  // PA saves a co_ card type whose charge ends in ERR.
+  const SAVE_PAGE_COUNTRIES = ['AR', 'BR', 'CL', 'CO', 'MX'];
+  const saveCardCode = (id) => `<script src="https://sandboxtoolkit.rapyd.net"><\/script>
+<div id="rapyd-toolkit"></div>
+
+<script>
+  const toolkit = new RapydToolkit({
+    id: "${id}",
+    page_type: "card_token",
+    button_text: "${SCT().saveBtn}",
+    button_color: "#000000",
+    close_on_complete: true,
+    wait_on_payment_redirect: true, // 3DS of the zero-amount check inside the iframe
+  });
+  toolkit.displayToolkit();
+
+  window.addEventListener("onSaveCardDetailsSuccess", (e) => saved(e.detail.customer, e.detail.payment_method));
+  window.addEventListener("onSaveCardDetailsFailure", (e) => showError(e.detail.error));
+<\/script>`;
+  function scReset() { state.sc = { customer: null, country: null, cards: [], runs: {}, traces: [], hpId: null }; try { sessionStorage.removeItem('scCustomer'); } catch {} }
+  function renderSaveCard() {
+    const S = SCT(), ok = SAVE_PAGE_COUNTRIES.includes(state.country);
+    if (state.sc.country && state.sc.country !== state.country) { scReset(); $('#sc-tk-wrap').hidden = true; }
+    $('#sc-title').textContent = S.title; $('#sc-desc').textContent = S.desc;
+    $('#sc-scope').textContent = ok ? S.ok(t('countries')[state.country]) : S.no(t('countries')[state.country], SAVE_PAGE_COUNTRIES.map((k) => t('countries')[k]).join(', '));
+    [['page', 'pageTitle', 'pageDesc', 'pageBtn'], ['tk', 'tkTitle', 'tkDesc', 'tkBtn'], ['co', 'coTitle', 'coDesc', 'coBtn']].forEach(([k, ti, de, bt]) => {
+      $(`#sc-${k}-title`).textContent = S[ti]; $(`#sc-${k}-desc`).textContent = S[de]; $(`#sc-${k}`).textContent = S[bt];
+      $(`#sc-${k}`).disabled = !API || (!ok && k !== 'co');
+    });
+    renderScCards();
+  }
+  function renderScCards() {
+    const box = $('#sc-cards'), S = SCT(), sc = state.sc;
+    if (!sc.customer) { box.hidden = true; return; }
+    box.hidden = false;
+    const cards = sc.cards.map((c) => `<div class="sc-card"><p style="margin:0"><strong>${esc(c.type)} •••• ${esc(c.last4)}</strong> · ${esc(c.expiration_month)}/${esc(c.expiration_year)} · <code>${esc(c.id)}</code></p>
+      <div class="seg">${Object.entries(S.charge).map(([it, label]) => `<button type="button" data-sc-charge="${esc(c.id)}" data-it="${it}"${state.busy ? ' disabled' : ''}>${esc(label)}</button>`).join('')}</div>
+      ${(sc.runs[c.id] || []).map((r) => `<p class="stored-run">${r.err ? `${esc(S.fail)} <code>${esc(r.err)}</code>` : esc(S.run(r.id, r.status))} · <em>${esc(S.charge[r.it])}</em></p>`
+        + (r.redirect ? `<p><a class="btn" href="${esc(r.redirect)}" data-sc-3ds="${esc(r.id)}">${esc(t('direct3dsBtn'))}</a></p>` : '')).join('')}</div>`).join('');
+    box.innerHTML = `<h4>${esc(S.cardsTitle)}</h4><p class="small-note">${esc(S.cardsNote(sc.customer))}</p>${cards || `<p class="small-note">${esc(S.none)}</p>`}`;
+    box.querySelectorAll('[data-sc-charge]').forEach((b) => b.addEventListener('click', () => scCharge(b.dataset.scCharge, b.dataset.it)));
+    box.querySelectorAll('[data-sc-3ds]').forEach((a) => a.addEventListener('click', () => { try { sessionStorage.setItem('pending3ds', a.dataset.sc3ds); sessionStorage.setItem('pendingMode', 'savecard'); } catch {} }));
+  }
+  async function scLoadCards() {
+    const sc = state.sc;
+    if (!sc.customer) return;
+    const r = await api(`/customers/${sc.customer}/cards?country=${state.country}`);
+    sc.cards = r.data.cards || [];
+    if (r.data.trace) { sc.traces = sc.traces.filter(([k]) => k !== SCT().devCards); sc.traces.push([SCT().devCards, r.data.trace]); }
+    renderScCards(); renderDev();
+  }
+  async function scCreatePage() {
+    hideMsg(); scReset();
+    const r = await api('/card-pages', { country: state.country, lang: state.lang });
+    const S = SCT();
+    if (r.data.customerTrace) state.sc.traces.push([S.devCustomer, r.data.customerTrace]);
+    if (r.data.trace) state.sc.traces.push([S.devPage, r.data.trace]);
+    renderDev();
+    if (!r.ok) { show('err', 'apiErr', () => ' ' + t('apiErrBody')); return null; }
+    Object.assign(state.sc, { customer: r.data.customer, country: state.country, hpId: r.data.id });
+    try { sessionStorage.setItem('scCustomer', `${state.country}|${r.data.customer}`); } catch {}
+    return r.data;
+  }
+  async function scCharge(card, it) {
+    const sc = state.sc;
+    state.busy = true; renderScCards();
+    const r = await api(`/customers/${sc.customer}/cards/${card}/charge`, { country: state.country, initiation_type: it, three_ds: state.threeDs, capture: state.capture, fx: state.fx || undefined });
+    state.busy = false;
+    const p = r.data.payment;
+    const err = !r.ok || !p?.id ? (r.data.trace?.response?.body?.status?.error_code || r.data.error || 'error') : p.status === 'ERR' ? (p.failure_code || 'ERR') : '';
+    (sc.runs[card] ||= []).unshift({ it, id: p?.id, status: p?.status, err, redirect: p?.status === 'ACT' && p.redirect_url ? p.redirect_url : '' });
+    if (p?.id) setPayment(p); // a new payment clears the previous one's operations
+    if (r.data.trace) { state.actions.unshift({ id: p?.id || '', label: `POST /v1/payments · ${SCT().charge[it]}`, trace: r.data.trace }); renderAction(); }
+    renderScCards();
+  }
+  $('#sc-page').addEventListener('click', async () => { const c = await scCreatePage(); if (c?.redirect_url) location.href = c.redirect_url; });
+  let rapydToolkitScript = null;
+  $('#sc-tk').addEventListener('click', async () => {
+    const c = await scCreatePage();
+    if (!c?.id) return;
+    // Both Rapyd scripts (Checkout Toolkit and this one) define the custom element "apple-spinner"; the second define throws. Keep the first.
+    if (!rapydToolkitScript) { const def = customElements.define.bind(customElements); customElements.define = (n, c, o) => (customElements.get(n) ? undefined : def(n, c, o)); }
+    rapydToolkitScript ||= new Promise((ok) => { const el = document.createElement('script'); el.src = 'https://sandboxtoolkit.rapyd.net'; el.onload = ok; el.onerror = ok; document.head.append(el); });
+    await rapydToolkitScript;
+    if (typeof RapydToolkit !== 'function') { show('err', 'noTk', () => ' ' + t('noTkBody')); return; }
+    const host = document.createElement('div'); host.id = 'rapyd-toolkit'; host.className = 'toolkit-host';
+    $('#rapyd-toolkit').replaceWith(host);
+    $('#sc-tk-wrap').hidden = false;
+    new RapydToolkit({ id: c.id, page_type: 'card_token', button_text: SCT().saveBtn, button_color: '#000000', close_on_complete: true, wait_on_payment_redirect: true }).displayToolkit();
+    logEvent('displayToolkit()', { id: c.id, page_type: 'card_token' });
+    renderScCards(); keepInView($('#sc-tk-wrap'));
+  });
+  $('#sc-co').addEventListener('click', async () => {
+    state.saveType = 'unscheduled';
+    const r = document.querySelector('input[name="pay"][value="link"]');
+    r.checked = true; r.dispatchEvent(new Event('change'));
+    await refresh(); keepInView(r.closest('.option'));
+  });
+  window.addEventListener('onSaveCardDetailsPending', (e) => logEvent('onSaveCardDetailsPending', e.detail));
+  window.addEventListener('onSaveCardDetailsFailure', (e) => { logEvent('onSaveCardDetailsFailure', e.detail, true); show('err', 'failTitle', () => ` ${e.detail?.error || t('failDefault')}`); });
+  window.addEventListener('onSaveCardDetailsSuccess', (e) => {
+    logEvent('onSaveCardDetailsSuccess', e.detail);
+    $('#sc-tk-wrap').hidden = true;
+    if (/^cus_/.test(e.detail?.customer || '')) state.sc.customer = e.detail.customer;
+    scLoadCards();
+  });
   // PAN + network_reference_id replays: a card type declares network_reference_id only in these countries (sandbox, 10 Dec).
   const NRID_COUNTRIES = ['AR', 'BR', 'CO', 'MX', 'PE'];
   // Options for the replayed charges (own capture, 3DS and FX) and the label of what each replay sent.
@@ -1403,6 +1551,14 @@
     const view = `${state.mode}|${state.methodKey}|${state.country}|${state.lang}|${state.capture}|${state.fx}`;
     box.dataset.view = view;
     const set = (html) => { if (box.dataset.view === view) box.innerHTML = html; };
+    if (!state.mode) { set(section(0, '', '', `<p>${esc(SCT().pickFirst)}</p>`)); return; }
+    if (state.mode === 'savecard') {
+      const tr = state.sc.traces;
+      set(tr.length ? tr.map(([title, x], i) => traceHtml(x, i * 2 + 1, title)).join('')
+        + (state.sc.hpId ? section(tr.length * 2 + 1, SCT().devBrowser, '', `<pre>${hlCode(saveCardCode(state.sc.hpId))}</pre>`) : '')
+        : section(0, '', '', `<p>${esc(SCT().devBefore)}</p>`));
+      return;
+    }
     if (state.mode === 'plink') {
       const url = PAYMENT_LINKS[state.country]?.url;
       const portal = url ? section(0, t('devPortal'), t('devPortalNote'), `<pre>${hlCode(`<a href="${url}" target="_blank">${t('plinkPortalBtn')}</a>`)}</pre>`) : '';
@@ -1584,6 +1740,7 @@
   $('#tk-modal').addEventListener('close', () => { if ($('#tk-modal-body').contains($('#toolkit-wrap'))) { document.querySelector('.option-body[data-for="one"]').append($('#toolkit-wrap')); unmountToolkit(); } });
   $('#tk-close').addEventListener('click', () => $('#tk-modal').close());
   $('#seq-close').addEventListener('click', () => $('#seq-modal').close());
+  document.querySelectorAll('[data-seq]').forEach((b) => b.addEventListener('click', () => openSeq(b.dataset.seq)));
   // Currencies the country's active methods charge in (live, GET /v1/payment_methods/countries/{country}): local and USD.
   const fxCurCache = new Map();
   async function renderFxCur() {
@@ -1773,7 +1930,7 @@
   async function renderApm() {
     const cats = await apmCategories();
     $('#opt-apm').hidden = !cats.length;
-    if (!cats.length && state.mode === 'apm') document.querySelector('input[name="pay"][value="link"]').click();
+    if (!cats.length && state.mode === 'apm') clearMode();
     const box = $('#apm-methods');
     box.replaceChildren(...cats.map((x) => {
       const b = document.createElement('button'); b.type = 'button';
@@ -1976,7 +2133,8 @@
   // Rapyd developer docs behind each integration (URLs checked on docs.rapyd.net, 9 Dec 2026).
   const D = 'https://docs.rapyd.net/en/';
   const DOCS = {
-    link: [['Hosted Checkout Page Integration', 'hosted-checkout-page-integration.html'], ['Create Checkout Page', 'create-checkout-page.html'], ['Retrieve Checkout Page', 'retrieve-checkout-page.html'], ['Payment Webhooks', 'payment-webhooks.html']],
+    savecard: [['Hosted Save Card Details Page', 'hosted-save-card-details-page.html'], ['Save Card Details with Rapyd Checkout', 'save-card-details-with-rapyd-checkout.html'], ['Create Card Token', 'create-card-token.html'], ['List Payment Methods of Customer', 'list-payment-methods-of-customer.html'], ['Create Payment', 'create-payment.html']],
+    link: [['Hosted Checkout Page Integration', 'hosted-checkout-page-integration.html'], ['Save Card Details with Rapyd Checkout', 'save-card-details-with-rapyd-checkout.html'], ['Create Checkout Page', 'create-checkout-page.html'], ['Retrieve Checkout Page', 'retrieve-checkout-page.html'], ['Payment Webhooks', 'payment-webhooks.html']],
     plink: [['Create Payment Link', 'create-payment-link.html'], ['Retrieve Payment', 'retrieve-payment.html'], ['Payment Webhooks', 'payment-webhooks.html']],
     one: [['Checkout Toolkit Integration', 'checkout-toolkit-integration.html'], ['Create Checkout Page', 'create-checkout-page.html'], ['List Payment Methods by Country', 'list-payment-methods-by-country.html'], ['Retrieve Checkout Page', 'retrieve-checkout-page.html'], ['Payment Webhooks', 'payment-webhooks.html']],
     wallets: [['Checkout Toolkit Integration', 'checkout-toolkit-integration.html'], ['Google Pay', 'google-pay-.html'], ['Activating Apple Pay', 'activating-apple-pay.html']],
@@ -2007,7 +2165,9 @@
     R: { g: 'rapyd', l: 'Rapyd API' },
     H: { g: 'rapyd', l: 'Hosted\nCheckout Page' },
     K: { g: 'rapyd', l: { es: 'Página previa\ndel Payment Link', en: 'Payment Link\npre-checkout page', pt: 'Página prévia\ndo Payment Link', he: 'דף מקדים של\nPayment Link' } },
-    P: { g: 'rapyd', l: { es: 'Rapyd API / Client Portal', en: 'Rapyd API / Client Portal', pt: 'Rapyd API / Client Portal', he: 'Rapyd API / Client Portal' } },
+    P: { g: 'rapyd', l: 'Rapyd\nClient Portal' },
+    M: { g: 'int', l: { es: 'Comercio\n(persona)', en: 'Merchant\n(staff)', pt: 'Comerciante\n(pessoa)', he: 'בית העסק\n(אדם)' } },
+    C: { g: 'rapyd', l: 'Save Card\nDetails Page' },
     T: { g: 'rapyd', l: 'Checkout Toolkit\n(iframe)' },
     X: { g: 'third', l: { es: 'Banco / 3DS /\npunto de pago', en: 'Bank / 3DS /\npayment point', pt: 'Banco / 3DS /\nponto de pagamento', he: 'בנק / 3DS /\nנקודת תשלום' } },
   };
@@ -2110,13 +2270,26 @@
       apmEnd(payCode),
       n(['S', 'R'], WEBHOOK_NOTE),
     ] },
-    plink: { a: ['B', 'F', 'S', 'P', 'K', 'H', 'R', 'X'], s: [
-      n(['S', 'P'], tx('Dos formas de crear el link: a mano en el Client Portal (sin código) o por API, abajo. Desde que el comprador lo abre, el flujo es el mismo.',
-        'Two ways to create the link: by hand in the Client Portal (no code) or by API, below. Once the buyer opens it, the flow is the same.',
-        'Duas formas de criar o link: à mão no Client Portal (sem código) ou por API, abaixo. Depois que o comprador o abre, o fluxo é o mesmo.',
-        'שתי דרכים ליצור את הקישור: ידנית ב-Client Portal (בלי קוד) או דרך API, למטה. מרגע שהקונה פותח אותו, הזרימה זהה.')),
-      m('S', 'P', 'POST /v1/hosted/collect/payments { amount, currency, country, amount_is_editable, checkout }', { c: 'int' }),
-      m('P', 'S', '{ id: hp_reuse_…, redirect_url: https://sbox.rapyd.ly/pay/… }', { dash: true, c: 'rapyd' }),
+    plinkPortal: { a: ['B', 'F', 'M', 'S', 'P', 'K', 'H', 'R', 'X'], s: [
+      m('M', 'P', tx('crea el link a mano: monto (fijo, editable o abierto), moneda y país', 'creates the link by hand: amount (fixed, editable or open), currency and country', 'cria o link à mão: valor (fixo, editável ou aberto), moeda e país', 'יוצר את הקישור ידנית: סכום (קבוע, ניתן לעריכה או פתוח), מטבע ומדינה'), { c: 'int' }),
+      m('P', 'M', 'https://sbox.rapyd.ly/pay/…', { dash: true, c: 'rapyd' }),
+      m('M', 'F', tx('lo pone en la tienda o lo comparte (chat, correo); sin código ni llamada a la API', 'puts it in the store or shares it (chat, email); no code, no API call', 'coloca na loja ou compartilha (chat, e-mail); sem código nem chamada à API', 'שם אותו בחנות או משתף (צ׳אט, מייל); בלי קוד ובלי קריאת API'), { c: 'int' }),
+      m('B', 'F', tx('pulsa «Abrir Payment Link» (o lo recibe por chat/correo)', 'clicks "Open Payment Link" (or gets it by chat/email)', 'clica «Abrir Payment Link» (ou recebe por chat/e-mail)', 'לוחץ «פתיחת Payment Link» (או מקבל בצ׳אט/מייל)'), { c: 'buyer' }),
+      m('F', 'K', tx('abre el link en otra pestaña', 'opens the link in a new tab', 'abre o link em outra aba', 'פותח את הקישור בלשונית חדשה'), { c: 'int' }),
+      m('K', 'H', tx('crea un checkout con el monto', 'creates a checkout with the amount', 'cria um checkout com o valor', 'יוצר checkout עם הסכום'), { c: 'rapyd' }),
+      m('B', 'H', tx('elige el medio y paga', 'picks the method and pays', 'escolhe o meio e paga', 'בוחר אמצעי ומשלם'), { c: 'buyer' }),
+      m('H', 'R', tx('crea el pago', 'creates the payment', 'cria o pagamento', 'יוצר את התשלום'), { c: 'rapyd' }),
+      m('R', 'S', 'webhook PAYMENT_SUCCEEDED / PAYMENT_COMPLETED', { hook: true }),
+      n(['B', 'S'], tx('Rapyd no le devuelve el ID del pago a la tienda: lo ves por webhook, en el Client Portal o con GET /v1/payments?merchant_reference_id=….',
+        'Rapyd does not send the payment ID back to the store: see it by webhook, in the Client Portal or with GET /v1/payments?merchant_reference_id=….',
+        'A Rapyd não devolve o ID do pagamento à loja: veja por webhook, no Client Portal ou com GET /v1/payments?merchant_reference_id=….',
+        'Rapyd לא מחזירה לחנות את מזהה התשלום: רואים אותו ב-webhook, ב-Client Portal או עם GET /v1/payments?merchant_reference_id=….')),
+      apmEnd(payCode),
+      n(['S', 'R'], WEBHOOK_NOTE),
+    ] },
+    plinkApi: { a: ['B', 'F', 'S', 'R', 'K', 'H', 'X'], s: [
+      m('S', 'R', 'POST /v1/hosted/collect/payments { amount, currency, country, amount_is_editable, checkout }', { c: 'int' }),
+      m('R', 'S', '{ id: hp_reuse_…, redirect_url: https://sbox.rapyd.ly/pay/… }', { dash: true, c: 'rapyd' }),
       m('S', 'B', tx('comparte el link (chat, correo) o lo muestra en la tienda', 'shares the link (chat, email) or shows it in the store', 'compartilha o link (chat, e-mail) ou mostra na loja', 'משתף את הקישור (צ׳אט, מייל) או מציג אותו בחנות'), { c: 'int' }),
       m('B', 'F', tx('pulsa «Abrir Payment Link» (o lo recibe por chat/correo)', 'clicks "Open Payment Link" (or gets it by chat/email)', 'clica «Abrir Payment Link» (ou recebe por chat/e-mail)', 'לוחץ «פתיחת Payment Link» (או מקבל בצ׳אט/מייל)'), { c: 'buyer' }),
       m('F', 'K', tx('abre el link en otra pestaña', 'opens the link in a new tab', 'abre o link em outra aba', 'פותח את הקישור בלשונית חדשה'), { c: 'int' }),
@@ -2130,6 +2303,29 @@
         'Rapyd לא מחזירה לחנות את מזהה התשלום: רואים אותו ב-webhook, ב-Client Portal או עם GET /v1/payments?merchant_reference_id=….')),
       apmEnd(payCode),
       n(['S', 'R'], WEBHOOK_NOTE),
+    ] },
+    savecard: { a: ['B', 'F', 'S', 'R', 'C', 'X'], s: [
+      m('B', 'F', tx('pulsa «Abrir página para guardar tarjeta» o «Mostrar formulario embebido»', 'clicks "Open the save-card page" or "Show the embedded form"', 'clica «Abrir página para salvar cartão» ou «Mostrar formulário embutido»', 'לוחץ "פתיחת דף שמירת הכרטיס" או "הצגת הטופס המוטמע"'), { c: 'buyer' }),
+      m('F', 'S', tx('pide la página', 'asks for the page', 'pede a página', 'מבקש את הדף'), { c: 'int' }),
+      m('S', 'R', 'POST /v1/customers { name, email }', { c: 'int' }),
+      m('R', 'S', '{ id: cus_… }', { dash: true }),
+      m('S', 'R', 'POST /v1/hosted/collect/card { country, customer, language, complete_url, cancel_url }', { c: 'int' }),
+      m('R', 'S', '{ id: hp_card_…, redirect_url }', { dash: true }),
+      alt(tx('Cómo se muestra', 'How it is shown', 'Como é mostrada', 'איך זה מוצג'), [
+        { t: tx('1. Redirección', '1. Redirect', '1. Redirecionamento', '1. הפניה'), s: [m('F', 'C', 'window.location = redirect_url', { c: 'int' })] },
+        { t: tx('2. Embebida', '2. Embedded', '2. Embutida', '2. מוטמע'), s: [m('F', 'C', "new RapydToolkit({ id, page_type: 'card_token', wait_on_payment_redirect: true })\ntoolkit.displayToolkit()", { c: 'int' })] },
+      ]),
+      m('B', 'C', tx('escribe la tarjeta y pulsa «Guardar»', 'types the card and clicks "Save"', 'digita o cartão e clica «Salvar»', 'מקליד את הכרטיס ולוחץ "שמירה"'), { c: 'buyer' }),
+      m('C', 'X', tx('verificación con pago de monto 0 (3DS si el banco lo pide)', 'check with a zero-amount payment (3DS if the bank asks)', 'verificação com pagamento de valor 0 (3DS se o banco pedir)', 'אימות בתשלום על סך 0 (3DS אם הבנק מבקש)'), { c: 'rapyd' }),
+      alt(tx('Cómo vuelve', 'How it comes back', 'Como volta', 'איך זה חוזר'), [
+        { t: tx('1. Redirección', '1. Redirect', '1. Redirecionamento', '1. הפניה'), s: [m('C', 'F', tx('complete_url (o cancel_url si sale)', 'complete_url (or cancel_url if they leave)', 'complete_url (ou cancel_url se sair)', 'complete_url (או cancel_url אם יצא)'), { c: 'rapyd' })] },
+        { t: tx('2. Embebida', '2. Embedded', '2. Embutida', '2. מוטמע'), s: [m('C', 'F', 'onSaveCardDetailsSuccess { customer, payment_method: card_… }', { c: 'rapyd' })] },
+      ]),
+      m('S', 'R', 'GET /v1/customers/{cus}/payment_methods', { c: 'int' }),
+      m('R', 'S', '[{ id: card_…, type, last4 }]', { dash: true }),
+      n(['S', 'R'], tx('Después, cuando quieras: POST /v1/payments { amount, customer, payment_method: card_…, initiation_type }. Con el cliente presente puede pedir 3DS; sin él (unscheduled, recurring) no hay CVV ni 3DS.', 'Later, whenever you want: POST /v1/payments { amount, customer, payment_method: card_…, initiation_type }. With the customer present it can ask for 3DS; without them (unscheduled, recurring) there is no CVV or 3DS.', 'Depois, quando quiser: POST /v1/payments { amount, customer, payment_method: card_…, initiation_type }. Com o cliente presente pode pedir 3DS; sem ele (unscheduled, recurring) não há CVV nem 3DS.', 'אחר כך, מתי שרוצים: POST /v1/payments { amount, customer, payment_method: card_…, initiation_type }. עם הלקוח אפשר לבקש 3DS; בלעדיו (unscheduled, recurring) אין CVV ואין 3DS.')),
+      m('S', 'R', 'POST /v1/payments { customer, payment_method: card_…, initiation_type }', { c: 'int' }),
+      m('R', 'S', '{ id: payment_…, status: CLO | ACT + redirect_url (3DS) }', { dash: true }),
     ] },
     one: { a: ['B', 'F', 'S', 'R', 'T', 'X'], s: [
       m('B', 'F', tx('marca un medio (círculo) y pulsa «Pagar»', 'selects a method (radio) and clicks "Pay"', 'marca um meio (círculo) e clica «Pagar»', 'בוחר אמצעי (עיגול) ולוחץ «לתשלום»'), { c: 'buyer' }),
@@ -2287,7 +2483,7 @@
   }
   function openSeq(key) {
     const ui = SEQ_UI[state.lang] || SEQ_UI.es, d = $('#seq-modal');
-    $('#seq-title').textContent = `${ui.title} · ${t({ link: 'optLink', plink: 'optPlink', one: 'optOne', wallets: 'optWallets', per: 'optPer', direct: 'optDirect', apm: 'optApm' }[key])}`;
+    $('#seq-title').textContent = `${ui.title} · ${{ plinkPortal: `${t('optPlink')} (Client Portal)`, plinkApi: `${t('optPlink')} (API)`, savecard: SCT().title }[key] || t({ link: 'optLink', one: 'optOne', wallets: 'optWallets', per: 'optPer', direct: 'optDirect', apm: 'optApm' }[key])}`;
     $('#seq-close').setAttribute('aria-label', ui.close);
     const L = ui.legend, sw = (c, dash) => `<svg width="26" height="10" aria-hidden="true"><line x1="0" x2="26" y1="5" y2="5" stroke="${c}" stroke-width="2"${dash ? ' stroke-dasharray="5 3"' : ''}/></svg>`;
     $('#seq-legend').innerHTML = [[SEQ_COL.int, L[0]], [SEQ_COL.rapyd, L[1]], [SEQ_COL.hook, L[2], true], [SEQ_COL.sandbox, L[3]], [SEQ_COL.prod, L[4]]]
@@ -2313,6 +2509,7 @@
       if (!sb) { sb = document.createElement('button'); sb.type = 'button'; sb.className = 'seq-btn'; sb.addEventListener('click', () => openSeq(r.value)); d.after(sb); }
       sb.textContent = (SEQ_UI[state.lang] || SEQ_UI.es).btn;
     });
+    document.querySelectorAll('[data-seq]').forEach((b) => { b.textContent = (SEQ_UI[state.lang] || SEQ_UI.es).btn; });
   }
   // One hint open at a time; a click elsewhere or Escape closes it.
   document.addEventListener('click', (e) => document.querySelectorAll('details.hint[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
@@ -2368,7 +2565,7 @@
     // Hidden until Google Pay / Apple Pay are enabled and the domain is verified (PENDIENTES): no button that fails.
     wRadio.closest('.option').hidden = true; // wallets live in the per-method list (same Toolkit, buttons-only)
     $('#wallets-desc').textContent = wallets.length ? `${t('optWalletsDesc')} (${wallets.join(', ')})` : t('noWallets')(t('countries')[state.country]);
-    if (!wallets.length && state.mode === 'wallets') document.querySelector('input[name="pay"][value="link"]').click();
+    if (!wallets.length && state.mode === 'wallets') clearMode();
     // A created link belongs to its country, language, FX and kind: any change hides it until it is created again.
     if (state.plinkKey !== plinkKey()) { $('#plink-out').hidden = true; state.plinkTrace = null; }
     $('#plink-desc').textContent = t('optPlinkDesc');
@@ -2401,8 +2598,15 @@
     await renderMethods(); // the Checkout Toolkit by category mounts under a button, so the buttons must exist first
     await renderApm();
     if (state.mode === 'link') prepareLink();
+    renderSaveCard();
     if (state.mode === 'wallets') mountToolkit('card', true, false); // buttons-only fails ("Algo salió mal") when the checkout has several categories
     else if (state.mode === 'per' && state.methodKey) mountMethod(state.methodKey, false);
+  }
+  // Back to "nothing chosen" when the chosen option does not exist in the new country.
+  function clearMode() {
+    document.querySelectorAll('input[name="pay"]').forEach((r) => { r.checked = false; });
+    document.querySelectorAll('.option-body').forEach((b) => { b.hidden = true; });
+    state.mode = null; unmountToolkit(); renderDev();
   }
   function changeCountry(k) {
     apm.key = null; state.apmTrace = null; $('#apm-result').hidden = true;
@@ -2426,6 +2630,7 @@
     if (r.value === 'link') prepareLink();
     if (r.value === 'direct' && !API) show('err', 'noApi', () => ' ' + t('noApiBody'));
     if (r.value === 'apm') renderApm();
+    if (r.value === 'savecard') renderSaveCard();
   }));
 
   // ---- Direct card payment through the Worker
@@ -2519,7 +2724,7 @@
   if (back && pendingCapture === 'false') state.capture = false; // the result explains why a link payment was charged anyway
   try { const pr = sessionStorage.getItem('pendingReplay'); sessionStorage.removeItem('pendingReplay'); if (back && /^(token|pan)$/.test(pr || '')) state.replayVia = pr; } catch {}
   try { const ps = sessionStorage.getItem('pendingSave'); sessionStorage.removeItem('pendingSave'); if (back && /^(recurring|unscheduled)$/.test(ps || '')) state.saveType = ps; } catch {}
-  if (back && /^(apm|direct|one|per|link)$/.test(pendingMode || '')) {
+  if (back && /^(apm|direct|one|per|link|savecard)$/.test(pendingMode || '')) {
     // Reopen the option that paid before the first render, so the page and the technical view show this payment only.
     const radio = document.querySelector(`input[name="pay"][value="${pendingMode}"]`);
     radio.checked = true; radio.dispatchEvent(new Event('change'));
@@ -2542,7 +2747,16 @@
   else if (estado === 'error') show('err', 'retErr', () => ' ' + t('retErrBody'));
   else if (estado === 'cancelado') show('info', 'retCancel', () => ' ' + t('retCancelBody'));
   }
-  if (!back) showReturn();
+  let scSaved = null;
+  try { scSaved = sessionStorage.getItem('scCustomer'); } catch {}
+  const [scCountry, scCus] = (scSaved || '').split('|');
+  if (/^cus_[0-9a-f]{32}$/.test(scCus || '') && scCountry === state.country && (estado === 'tarjeta' || (estado === 'cancelado' && !back) || (back && pendingMode === 'savecard'))) {
+    Object.assign(state.sc, { customer: scCus, country: scCountry });
+    const radio = document.querySelector('input[name="pay"][value="savecard"]');
+    if (!radio.checked) { radio.checked = true; radio.dispatchEvent(new Event('change')); }
+    scLoadCards().then(() => keepInView($('#sc-cards')));
+  }
+  if (!back && estado !== 'tarjeta') showReturn();
 
   $('#restart').addEventListener('click', () => { location.href = `${location.pathname}?lang=${state.lang}&country=${state.country}`; });
   const ready = fetch('config.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((c) => { if (c?.langs) cfg = c; }).catch(() => {});

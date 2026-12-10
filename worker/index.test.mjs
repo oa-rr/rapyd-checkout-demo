@@ -416,3 +416,62 @@ test('currencies: active methods of a country without a currency filter, grouped
   assert.deepEqual(out.currencies, { PEN: { card: 1, ewallet: 1 }, USD: { card: 1 } });
   assert.equal(out.local, 'PEN');
 });
+
+const CUS = 'cus_' + 'c'.repeat(32), CARD = 'card_' + 'd'.repeat(32), OTHER = 'card_' + 'e'.repeat(32);
+test('Hosted Save Card Details Page: a customer, then POST /v1/hosted/collect/card with return URLs', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, body: init.body && JSON.parse(init.body) });
+    const data = url.includes('/v1/customers') ? { id: CUS } : { id: 'hp_card_' + 'f'.repeat(32), redirect_url: 'https://sandboxhosted.rapyd.net/collect/card?token=hp_card_x', status: 'NEW' };
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
+  };
+  const out = await (await call('/card-pages', { method: 'POST', body: JSON.stringify({ country: 'MX', lang: 'en' }) })).json();
+  assert.equal(out.customer, CUS);
+  assert.match(out.id, /^hp_card_/);
+  assert.match(out.redirect_url, /^https:\/\/sandboxhosted\.rapyd\.net\//);
+  const page = sent.at(-1);
+  assert.match(page.url, /\/v1\/hosted\/collect\/card$/);
+  assert.equal(page.body.customer, CUS);
+  assert.equal(page.body.country, 'MX');
+  assert.equal(page.body.language, 'en');
+  assert.match(page.body.complete_url, /estado=tarjeta/);
+  assert.match(page.body.cancel_url, /estado=cancelado/);
+  assert.match(page.body.complete_payment_url, /estado=tarjeta/);
+  assert.ok(out.customerTrace && out.trace);
+});
+
+test('saved cards of a customer: only card_ methods, and malformed ids never reach Rapyd', async () => {
+  globalThis.fetch = async () => { throw new Error('must not call Rapyd'); };
+  assert.equal((await call('/customers/cus_bad/cards?country=MX')).status, 404);
+  const urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(url);
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: [
+      { id: CARD, type: 'mx_visa_card', category: 'card', last4: '1111', name: 'John Doe', expiration_month: '12', expiration_year: '30', fingerprint_token: 'secret' },
+      { id: 'other_1', type: 'x', category: 'ewallet' }] }));
+  };
+  const out = await (await call(`/customers/${CUS}/cards?country=MX`)).json();
+  assert.match(urls.at(-1), new RegExp(`/v1/customers/${CUS}/payment_methods`));
+  assert.deepEqual(out.cards, [{ id: CARD, type: 'mx_visa_card', last4: '1111', name: 'John Doe', expiration_month: '12', expiration_year: '30' }]);
+});
+
+test('charge a saved card: only a card of that customer, with the cart amount and the chosen initiation', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    if (required(url)) return required(url);
+    sent.push({ url, method: init.method, body: init.body && JSON.parse(init.body) });
+    const data = url.includes('/payment_methods') ? [{ id: CARD, type: 'mx_visa_card', category: 'card', last4: '1111' }] : { id: 'payment_' + 'a'.repeat(32), status: 'CLO' };
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
+  };
+  const bad = await call(`/customers/${CUS}/cards/${OTHER}/charge`, { method: 'POST', body: JSON.stringify({ country: 'MX', initiation_type: 'unscheduled' }) });
+  assert.equal(bad.status, 400);
+  assert.equal(sent.some((x) => /\/v1\/payments$/.test(x.url)), false);
+  const res = await call(`/customers/${CUS}/cards/${CARD}/charge`, { method: 'POST', body: JSON.stringify({ country: 'MX', initiation_type: 'customer_present', three_ds: true }) });
+  assert.equal(res.status, 200);
+  const p = sent.find((x) => /\/v1\/payments$/.test(x.url)).body;
+  assert.equal(p.customer, CUS);
+  assert.equal(p.payment_method, CARD);
+  assert.equal(p.initiation_type, 'customer_present');
+  assert.equal(p.amount, COUNTRIES.MX.total);
+  assert.equal(p.payment_method_options['3d_required'], true);
+});
