@@ -1270,18 +1270,23 @@
   }
   let mountSeq = 0;
   // Rapyd's iframe focuses its first field once loaded and the browser scrolls to it, hiding the chosen button:
-  // put the button at the top now and pull it back if the page jumps past it in the next seconds.
+  // put the button at the top now and pull it back if the page jumps past it in the next seconds. The guard stops at the
+  // shopper's first wheel, touch, key or click: from then on every scroll is theirs and must never be undone.
   const currentOption = () => document.querySelector('input[name="pay"]:checked')?.closest('.option');
+  const USER_INPUT = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
   function keepInView(el) {
     if (!el) return;
     el.scrollIntoView({ block: 'start', behavior: 'smooth' });
     const until = Date.now() + 6000;
+    let t;
+    const stop = () => { clearTimeout(t); removeEventListener('scroll', onScroll); USER_INPUT.forEach((e) => removeEventListener(e, stop, true)); };
     const fix = () => {
-      if (Date.now() > until || !el.isConnected) return removeEventListener('scroll', onScroll);
+      if (Date.now() > until || !el.isConnected) return stop();
       if (el.getBoundingClientRect().top < 60) el.scrollIntoView({ block: 'start' }); // 60: under the sticky header
     };
-    let t; const onScroll = () => { clearTimeout(t); t = setTimeout(fix, 120); };
+    const onScroll = () => { clearTimeout(t); t = setTimeout(fix, 120); };
     addEventListener('scroll', onScroll, { passive: true });
+    USER_INPUT.forEach((e) => addEventListener(e, stop, { capture: true, passive: true }));
   }
   const mountMethod = (key) => key === 'wallets' ? mountToolkit('card', true) : mountToolkit(key);
   async function mountToolkit(kind, wallets = false) {
