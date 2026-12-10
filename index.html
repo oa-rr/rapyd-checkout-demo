@@ -1998,6 +1998,8 @@
     if (p.redirect_url) {
       show('info', 'direct3ds', () => ' ' + t('direct3dsBody'));
       $('#direct-3ds').href = p.redirect_url; $('#direct-next').hidden = false;
+      // The message and its button may sit below the form on a phone: bring them into view.
+      requestAnimationFrame(() => msgEl.scrollIntoView({ block: 'start', behavior: 'smooth' }));
       try { sessionStorage.setItem('pending3ds', p.id); sessionStorage.setItem('pendingMode', 'direct'); sessionStorage.setItem('pendingSave', saveType()); } catch {}
     } else {
       $('#direct-next').hidden = true;
