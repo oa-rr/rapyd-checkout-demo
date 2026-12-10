@@ -91,25 +91,29 @@ async function rapyd(env, method, path, payload) {
 // Live from Rapyd, kept 10 minutes so a method enabled or disabled in the sandbox shows up soon.
 const FRESH_MS = 10 * 60 * 1000;
 const fresh = (cache, key) => { const e = cache.get(key); return e && Date.now() - e.at < FRESH_MS ? e.value : null; };
-const methodsCache = new Map();
-async function methodsFor(env, country) {
-  const hit = fresh(methodsCache, country);
+// Two tiers: this isolate's memory, then Cloudflare's cache of the data center (shared by every isolate there,
+// free), so a cold isolate doesn't wait ~1 s for Rapyd. Only successful answers are kept.
+async function shared(map, key, load, ok) {
+  const hit = fresh(map, key);
   if (hit) return hit;
-  const r = await rapyd(env, 'get', `/v1/payment_methods/countries/${country.toLowerCase()}?currency=${COUNTRIES[country].currency}`);
-  if (!r.ok) return { list: [], trace: r.trace, error: true };
-  const value = { list: r.data.filter((m) => m.status === 1), trace: r.trace };
-  methodsCache.set(country, { at: Date.now(), value });
+  const c = globalThis.caches?.default, url = `https://rapyd-meta.internal/${encodeURIComponent(key)}`;
+  const got = c && await c.match(url).catch(() => null);
+  if (got) { const value = await got.json(); map.set(key, { at: Date.now(), value }); return value; }
+  const value = await load();
+  if (ok(value)) {
+    map.set(key, { at: Date.now(), value });
+    await c?.put(url, new Response(JSON.stringify(value), { headers: { 'cache-control': `max-age=${FRESH_MS / 1000}` } })).catch(() => {});
+  }
   return value;
 }
+const methodsCache = new Map();
+const methodsFor = (env, country) => shared(methodsCache, `m:${country}`, async () => {
+  const r = await rapyd(env, 'get', `/v1/payment_methods/countries/${country.toLowerCase()}?currency=${COUNTRIES[country].currency}`);
+  return r.ok ? { list: r.data.filter((m) => m.status === 1), trace: r.trace } : { list: [], trace: r.trace, error: true };
+}, (v) => !v.error);
 
 const requiredCache = new Map();
-async function requiredFieldsFor(env, type) {
-  const hit = fresh(requiredCache, type);
-  if (hit) return hit;
-  const r = await rapyd(env, 'get', `/v1/payment_methods/${type}/required_fields`);
-  if (r.ok) requiredCache.set(type, { at: Date.now(), value: r });
-  return r;
-}
+const requiredFieldsFor = (env, type) => shared(requiredCache, `r:${type}`, () => rapyd(env, 'get', `/v1/payment_methods/${type}/required_fields`), (r) => r.ok);
 
 // Same rule as scripts/generate-config.mjs, so the page form and the payment use one type:
 // Visa first, cancelable (voidable) before not, credit before others.

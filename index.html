@@ -6,6 +6,8 @@
 <title>LATAM SE Store · Pago</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='black' rx='16'/><text x='16' y='21.5' font-size='14' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800'>SE</text></svg>">
 <meta name="api-base" content="https://rapyd-checkout-demo-api.store-demo-se.workers.dev">
+<link rel="preconnect" href="https://rapyd-checkout-demo-api.store-demo-se.workers.dev" crossorigin>
+<link rel="preconnect" href="https://sandboxcheckout.rapyd.net">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1094,6 +1096,14 @@
     const save = saveType() && (kind === 'link' || kind === 'all' || (kind === 'card' && state.methodKey !== 'wallets')) ? saveType() : undefined;
     const key = `co|${state.country}|${state.lang}|${state.capture}|${tds}|${save}|${fxOn() ? state.fx : ''}|${kind}`;
     if (cache.has(key)) return cache.get(key);
+    // The promise is cached at once, so a click right after a hover (warmCheckout) reuses the request already running.
+    const pending = loadCheckout(kind, tds, save);
+    cache.set(key, pending);
+    const out = await pending;
+    if (out.error) cache.delete(key);
+    return out;
+  }
+  async function loadCheckout(kind, tds, save) {
     let out;
     if (API) {
       const r = await api('/checkout', { country: state.country, lang: state.lang, capture: state.capture, three_ds: tds, save, fx: fxOn() ? state.fx : undefined, category: kind === 'link' || kind === 'all' ? null : kind });
@@ -1103,7 +1113,6 @@
       const c = kind === 'link' ? L.hosted : kind === 'all' ? L.all : L.methods.find((m) => m.key === kind);
       out = c ? { id: c.id, url: c.url, trace: c.trace, recorded: true } : { error: true };
     } else out = { error: true, noApi: true };
-    if (!out.error) cache.set(key, out);
     return out;
   }
 
@@ -1363,6 +1372,8 @@
         box.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === b)));
         state.methodKey = x.key; resetTrail(); renderDev(); mountMethod(x.key);
       });
+      // Hover or focus starts creating the checkout, so the click finds it ready. Not card/wallets: their key depends on the click.
+      if (API && x.key !== 'card' && x.key !== 'wallets') ['pointerenter', 'focus'].forEach((e) => b.addEventListener(e, () => getCheckout(x.key), { once: true, passive: true }));
       return b;
     }));
   }
@@ -1761,6 +1772,9 @@
   document.querySelectorAll('[data-fx]').forEach((b) => b.addEventListener('click', () => { state.fx = b.dataset.fx || null; refresh(); }));
   document.addEventListener('click', (e) => { const d = $('#country'); if (d.open && !d.contains(e.target)) d.open = false; });
 
+  // Same for the one-button Toolkit: its checkout is created while the pointer is on the option.
+  ['pointerenter', 'focusin'].forEach((e) => document.querySelector('input[name="pay"][value="one"]').closest('.option')
+    .addEventListener(e, () => { if (API && state.mode !== 'one') getCheckout('all'); }, { passive: true }));
   document.querySelectorAll('input[name="pay"]').forEach((r) => r.addEventListener('change', () => {
     state.mode = r.value; state.methodKey = null; resetTrail();
     document.querySelectorAll('.option-body').forEach((b) => b.hidden = b.dataset.for !== r.value);
