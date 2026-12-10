@@ -342,3 +342,25 @@ test('the response trace shows payment_method_data.network_reference_id (what th
   const { trace } = await res.json();
   assert.deepEqual(trace.response.body.data.payment_method_data, { last4: '1111', network_reference_id: '507150', next_action: 'not_applicable' });
 });
+
+test('no-save card payment uses a card type that declares network_reference_id (as CO: restricted co_visa_m_card; SV here because other tests cache CO) and says the no-CVV charge applies', async () => {
+  const sent = [];
+  const rf = (fields) => new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { fields: fields.map((name) => ({ name, is_required: name !== 'network_reference_id' })), payment_method_options: [], payment_options: [] } }));
+  globalThis.fetch = async (url, init) => {
+    if (url.includes('/sv_credit_visa_card/required_fields')) return rf(['number', 'expiration_month', 'expiration_year', 'cvv', 'name']);
+    if (url.includes('/sv_visa_m_card/required_fields')) return rf(['number', 'expiration_month', 'expiration_year', 'cvv', 'name', 'network_reference_id']);
+    if (url.includes('payment_methods')) return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: [
+      { type: 'sv_visa_m_card', category: 'card', status: 1, is_restricted: true },
+      { type: 'sv_credit_visa_card', category: 'card', status: 1, is_restricted: false, is_cancelable: true }] }));
+    sent.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { id: 'payment_' + 'c'.repeat(32), status: 'CLO', payment_method_type: 'sv_visa_m_card' } }));
+  };
+  const card = { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' };
+  const res = await (await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'SV', type: 'sv_credit_visa_card', card }) })).json();
+  assert.equal(sent.at(-1).payment_method.type, 'sv_visa_m_card');
+  assert.equal(res.pan_replay, true);
+  // Saving the card keeps the type the page asked for (the PAN replay does not apply there).
+  const saved = await (await call('/payments', { method: 'POST', body: JSON.stringify({ country: 'SV', type: 'sv_credit_visa_card', card, save: 'recurring' }) })).json();
+  assert.equal(sent.at(-1).payment_method.type, 'sv_credit_visa_card');
+  assert.equal(saved.pan_replay, undefined);
+});

@@ -296,10 +296,19 @@ export default {
       if (keys.length > 5 || keys.some((k) => CARD_BASE.includes(k) || !/^[a-z_]{1,40}$/.test(k) || typeof extra[k] !== 'string' || extra[k].length > 64)) return json({ error: 'bad_fields' }, 400, origin);
       const r = await methodsFor(env, country);
       const cards = r.list.filter((x) => x.category === 'card');
-      const type = cards.some((x) => x.type === q.type) ? q.type : defaultCardType(cards);
+      let type = cards.some((x) => x.type === q.type) ? q.type : defaultCardType(cards);
       if (!type) return json({ error: 'no_card_method' }, 502, origin);
-      const rf = await requiredFieldsFor(env, type);
+      let rf = await requiredFieldsFor(env, type);
       if (!rf.ok) return json({ trace: rf.trace, error: 'rapyd' }, 502, origin);
+      // Without saving, a PCI merchant charges the PAN again with network_reference_id: use a Visa type whose required_fields
+      // declare it (types that don't reject it: UNKNOWN_PAYMENT_METHOD_FIELD). CO: only the restricted co_visa_m_card / _r_ (10 Dec).
+      const declaresNrid = (d) => (d?.fields || []).some((f) => f.name === 'network_reference_id');
+      if (!SAVE_TYPES.includes(q.save) && !nrid && !declaresNrid(rf.data)) {
+        for (const c of cards.filter((x) => /visa/.test(x.type) && x.type !== type)) {
+          const o = await requiredFieldsFor(env, c.type);
+          if (o.ok && declaresNrid(o.data)) { type = c.type; rf = o; break; }
+        }
+      }
       const save = SAVE_TYPES.includes(q.save) && canSaveCard(rf.data) ? q.save : null;
       let customer;
       if (save || rf.data.payment_options?.some((o) => o.name === 'customer' && o.is_required)) {
@@ -320,7 +329,8 @@ export default {
           ...((rf.data.fields || []).some((f) => f.name === 'recurrence_type') ? { payment_method: { ...built.payment_method, fields: { ...built.payment_method.fields, recurrence_type: save } } } : {}) } : {}) };
       if (body.missing) return json({ error: 'missing_fields', missing: body.missing }, 400, origin);
       const p = await rapyd(env, 'post', '/v1/payments', body);
-      return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
+      return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd',
+        pan_replay: !save && declaresNrid(rf.data) ? true : undefined }, p.ok ? 200 : 502, origin);
     }
 
     // Sandbox only: simulate the third party completing a pending APM payment. Params depend on the category

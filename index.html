@@ -1002,7 +1002,7 @@
         unscheduled: ['Compras futuras', 'Para qué: pagos sueltos más adelante, cuando el cliente vuelve (CIT) o un cobro no programado del comercio, como una recarga (MIT). Cómo: elige Compras futuras y paga con tarjeta; la página crea un cliente (recurrence_type: unscheduled). En la Hosted Checkout Page y el Checkout Toolkit, Rapyd muestra la casilla «Usar la tarjeta para pagos futuros» y el comprador decide. En la API directa no hay página de Rapyd: tu formulario debe pedir ese permiso y, si el comprador acepta, enviar save_payment_method: true; esta demo lo envía como si hubiera aceptado. Después del pago aparecen «Compra con cliente presente» y «Cobro no programado sin el cliente».'] },
       noCvv: {
         token: ['Pagos sin CVV con token de Rapyd', 'Para qué: volver a cobrar una tarjeta que Rapyd guardó, sin pedir el CVV. Cómo: paga con Suscripción o Compras futuras; Rapyd devuelve un token (payment_method card_…) en el cliente y los botones de cobro envían ese token con initiation_type, sin CVV y sin el número de la tarjeta. En el sandbox funciona en Argentina, Brasil, Chile, Colombia y México.'],
-        nrid: ['Pagos sin CVV sin token de Rapyd (network_reference_id)', 'Para qué: comercios con certificación PCI que guardan el número de la tarjeta (PAN) ellos mismos. Cómo: con No guardar, paga con «Create Payment API – tarjeta»; el primer pago va con PAN y CVV y Rapyd devuelve payment_method_data.network_reference_id. Debajo del resultado aparece «Comercio PCI», que cobra el PAN con ese network_reference_id en lugar del CVV. En el sandbox funciona en Argentina, Brasil y México; en producción, Rapyd debe activar esta función en la cuenta.'] },
+        nrid: ['Pagos sin CVV sin token de Rapyd (network_reference_id)', 'Para qué: comercios con certificación PCI que guardan el número de la tarjeta (PAN) ellos mismos. Cómo: con No guardar, paga con «Create Payment API – tarjeta»; el primer pago va con PAN y CVV y Rapyd devuelve payment_method_data.network_reference_id. Debajo del resultado aparece «Replicar con PAN, sin token de Rapyd», que cobra el PAN con ese network_reference_id en lugar del CVV. En el sandbox funciona en Argentina, Brasil, Colombia, México y Perú (con o sin 3DS en el primer pago); en producción, Rapyd debe activar esta función en la cuenta.'] },
       scope: "Dónde se prueba: Create Payment API – tarjeta, Hosted Checkout Page, Checkout Toolkit – modal y Checkout Toolkit por categoría → Tarjeta. En Checkout Toolkit – billeteras digitales (Google Pay y Apple Pay) esta demo no lo envía.",
       title: 'Replicar escenario de tarjeta almacenada',
       intro: (card, cus) => `Rapyd guardó la tarjeta ${card} en el cliente ${cus}. Cada botón crea un pago nuevo (POST /v1/payments) con esa tarjeta, sin volver a pedir sus datos.`,
@@ -1020,7 +1020,7 @@
         unscheduled: ['Future purchases', 'What for: later one-off payments, when the customer comes back (CIT) or an unscheduled merchant charge such as a top-up (MIT). How: choose Future purchases and pay by card; the page creates a customer (recurrence_type: unscheduled). On the Hosted Checkout Page and the Checkout Toolkit, Rapyd shows the "use the card for future payments" box and the buyer decides. The direct API has no Rapyd page: your form must ask for that consent and, if the buyer agrees, send save_payment_method: true; this demo sends it as if they agreed. After the payment, "Purchase with the customer present" and "Unscheduled charge without the customer" appear.'] },
       noCvv: {
         token: ['Payments without CVV, with a Rapyd token', 'What for: charging again a card Rapyd saved, without asking for the CVV. How: pay with Subscription or Future purchases; Rapyd returns a token (payment_method card_…) on the customer, and the charge buttons send that token with initiation_type, with no CVV and no card number. In the sandbox it works in Argentina, Brazil, Chile, Colombia and Mexico.'],
-        nrid: ['Payments without CVV, without a Rapyd token (network_reference_id)', 'What for: PCI-certified merchants that store the card number (PAN) themselves. How: with Don\'t save, pay with "Create Payment API – card"; the first payment sends PAN and CVV and Rapyd returns payment_method_data.network_reference_id. Below the result, "PCI merchant" appears and charges the PAN with that network_reference_id instead of the CVV. In the sandbox it works in Argentina, Brazil and Mexico; in production, Rapyd must enable this feature on the account.'] },
+        nrid: ['Payments without CVV, without a Rapyd token (network_reference_id)', 'What for: PCI-certified merchants that store the card number (PAN) themselves. How: with Don\'t save, pay with "Create Payment API – card"; the first payment sends PAN and CVV and Rapyd returns payment_method_data.network_reference_id. Below the result, "Replay with the PAN, no Rapyd token" appears and charges the PAN with that network_reference_id instead of the CVV. In the sandbox it works in Argentina, Brazil, Colombia, Mexico and Peru (with or without 3DS on the first payment); in production, Rapyd must enable this feature on the account.'] },
       scope: "Where to try it: Create Payment API – card, Hosted Checkout Page, Checkout Toolkit – modal and Checkout Toolkit by category → Card. In Checkout Toolkit – digital wallets (Google Pay and Apple Pay) this demo does not send it.",
       title: 'Replay the stored-card scenario',
       intro: (card, cus) => `Rapyd saved card ${card} on customer ${cus}. Each button creates a new payment (POST /v1/payments) with that card, without asking for its details again.`,
@@ -1038,7 +1038,7 @@
         unscheduled: ['Compras futuras', 'Para quê: pagamentos avulsos depois, quando o cliente volta (CIT) ou uma cobrança não programada do lojista, como uma recarga (MIT). Como: escolha Compras futuras e pague com cartão; a página cria um cliente (recurrence_type: unscheduled). Na Hosted Checkout Page e no Checkout Toolkit, a Rapyd mostra a caixa «usar o cartão para pagamentos futuros» e o comprador decide. Na API direta não há página da Rapyd: o seu formulário deve pedir essa permissão e, se o comprador aceitar, enviar save_payment_method: true; esta demo envia como se ele tivesse aceitado. Depois do pagamento aparecem «Compra com o cliente presente» e «Cobrança não programada sem o cliente».'] },
       noCvv: {
         token: ['Pagamentos sem CVV com token da Rapyd', 'Para quê: cobrar de novo um cartão que a Rapyd salvou, sem pedir o CVV. Como: pague com Assinatura ou Compras futuras; a Rapyd devolve um token (payment_method card_…) no cliente e os botões de cobrança enviam esse token com initiation_type, sem CVV e sem o número do cartão. No sandbox funciona na Argentina, Brasil, Chile, Colômbia e México.'],
-        nrid: ['Pagamentos sem CVV sem token da Rapyd (network_reference_id)', 'Para quê: lojistas com certificação PCI que guardam o número do cartão (PAN). Como: com Não salvar, pague com «Create Payment API – cartão»; o primeiro pagamento vai com PAN e CVV e a Rapyd devolve payment_method_data.network_reference_id. Abaixo do resultado aparece «Lojista PCI», que cobra o PAN com esse network_reference_id no lugar do CVV. No sandbox funciona na Argentina, Brasil e México; em produção, a Rapyd precisa ativar essa função na conta.'] },
+        nrid: ['Pagamentos sem CVV sem token da Rapyd (network_reference_id)', 'Para quê: lojistas com certificação PCI que guardam o número do cartão (PAN). Como: com Não salvar, pague com «Create Payment API – cartão»; o primeiro pagamento vai com PAN e CVV e a Rapyd devolve payment_method_data.network_reference_id. Abaixo do resultado aparece «Repetir com PAN, sem token da Rapyd», que cobra o PAN com esse network_reference_id no lugar do CVV. No sandbox funciona na Argentina, Brasil, Colômbia, México e Peru (com ou sem 3DS no primeiro pagamento); em produção, a Rapyd precisa ativar essa função na conta.'] },
       scope: "Onde testar: Create Payment API – cartão, Hosted Checkout Page, Checkout Toolkit – modal e Checkout Toolkit por categoria → Cartão. Em Checkout Toolkit – carteiras digitais (Google Pay e Apple Pay) esta demo não envia.",
       title: 'Repetir o cenário de cartão salvo',
       intro: (card, cus) => `A Rapyd salvou o cartão ${card} no cliente ${cus}. Cada botão cria um novo pagamento (POST /v1/payments) com esse cartão, sem pedir os dados de novo.`,
@@ -1056,7 +1056,7 @@
         unscheduled: ['רכישות עתידיות', 'למה: תשלומים בודדים בהמשך, כשהלקוח חוזר (CIT) או חיוב לא מתוזמן של בית העסק, כמו טעינה (MIT). איך: בחרו רכישות עתידיות ושלמו בכרטיס; הדף יוצר לקוח (recurrence_type: unscheduled). ב-Hosted Checkout Page וב-Checkout Toolkit, Rapyd מציגה תיבה לשימוש בכרטיס בתשלומים עתידיים והקונה מחליט. ב-API הישיר אין דף של Rapyd: הטופס שלכם צריך לבקש את ההסכמה, ואם הקונה מסכים, לשלוח save_payment_method: true; הדמו שולח זאת כאילו הקונה הסכים. אחרי התשלום מופיעים כפתורי רכישה עם לקוח נוכח וחיוב לא מתוזמן בלי הלקוח.'] },
       noCvv: {
         token: ['תשלומים בלי CVV עם טוקן של Rapyd', 'למה: לחייב שוב כרטיס ש-Rapyd שמרה, בלי לבקש CVV. איך: שלמו עם מנוי או רכישות עתידיות; Rapyd מחזירה טוקן (payment_method card_…) בלקוח, וכפתורי החיוב שולחים את הטוקן עם initiation_type, בלי CVV ובלי מספר הכרטיס. ב-sandbox זה עובד בארגנטינה, ברזיל, צ׳ילה, קולומביה ומקסיקו.'],
-        nrid: ['תשלומים בלי CVV בלי טוקן של Rapyd (network_reference_id)', 'למה: בתי עסק עם הסמכת PCI ששומרים בעצמם את מספר הכרטיס (PAN). איך: עם לא לשמור, שלמו ב-Create Payment API – כרטיס; התשלום הראשון נשלח עם PAN ו-CVV ו-Rapyd מחזירה payment_method_data.network_reference_id. מתחת לתוצאה מופיע בית עסק PCI, שמחייב את ה-PAN עם network_reference_id במקום CVV. ב-sandbox זה עובד בארגנטינה, ברזיל ומקסיקו; בייצור, Rapyd צריכה להפעיל את התכונה בחשבון.'] },
+        nrid: ['תשלומים בלי CVV בלי טוקן של Rapyd (network_reference_id)', 'למה: בתי עסק עם הסמכת PCI ששומרים בעצמם את מספר הכרטיס (PAN). איך: עם לא לשמור, שלמו ב-Create Payment API – כרטיס; התשלום הראשון נשלח עם PAN ו-CVV ו-Rapyd מחזירה payment_method_data.network_reference_id. מתחת לתוצאה מופיע «הפעלה חוזרת עם PAN», שמחייב את ה-PAN עם network_reference_id במקום CVV. ב-sandbox זה עובד בארגנטינה, ברזיל, קולומביה, מקסיקו ופרו (עם או בלי 3DS בתשלום הראשון); בייצור, Rapyd צריכה להפעיל את התכונה בחשבון.'] },
       scope: "איפה לנסות: Create Payment API – כרטיס, Hosted Checkout Page, Checkout Toolkit – מודאל ו-Checkout Toolkit לפי קטגוריה → כרטיס. ב-Checkout Toolkit – ארנקים דיגיטליים (Google Pay ו-Apple Pay) הדמו לא שולח זאת.",
       title: 'הפעלה חוזרת של תרחיש כרטיס שמור',
       intro: (card, cus) => `Rapyd שמרה את הכרטיס ${card} על הלקוח ${cus}. כל כפתור יוצר תשלום חדש (POST /v1/payments) עם הכרטיס הזה, בלי לבקש שוב את פרטיו.`,
@@ -1086,8 +1086,8 @@
     $('#nrid-hint').textContent = N.hint; $('#nrid-go').textContent = N.go; $('#nrid-go').disabled = !API;
     $('.nrid-hint').hidden = !!k;
   }
-  // PAN + network_reference_id replays: sandbox card types declare network_reference_id only in these countries (tested 9 Dec).
-  const NRID_COUNTRIES = ['AR', 'BR', 'MX'];
+  // PAN + network_reference_id replays: a card type declares network_reference_id only in these countries (sandbox, 10 Dec).
+  const NRID_COUNTRIES = ['AR', 'BR', 'CO', 'MX', 'PE'];
   // Options for the replayed charges (own capture, 3DS and FX) and the label of what each replay sent.
   const REPLAY = {
     es: { token: 'replicado con token de Rapyd', pan: 'replicado con PAN',
@@ -1116,7 +1116,7 @@
   }
   const replayBody = () => ({ capture: state.replay.capture, fx: state.replay.fx || undefined });
   const runLine = (r, via, S) => `<p class="stored-run">${r.err ? `${esc(S.fail)} <code>${esc(r.err)}</code>` : `${esc(S.run(r.id, r.status))} · <em>${esc(RV()[via])}</em>`}</p>`
-    + (r.redirect ? `<p><a class="btn" href="${esc(r.redirect)}" data-go3ds="${esc(r.id)}" data-via="${via}">${esc(t('direct3dsBtn'))}</a></p>` : '');
+    + (r.redirect ? `<p><a class="btn" href="${esc(r.redirect)}" ${via === 'pan' ? 'target="_blank"' : `data-go3ds="${esc(r.id)}"`} data-via="${via}">${esc(t('direct3dsBtn'))}</a></p>` : '');
   function renderStored() {
     const box = $('#stored'), p = state.payment, S = SV();
     const paid = p?.id && (p.status === 'CLO' || state.capturedHere) && !p.refunded; // a capture here keeps the payment object as it was
@@ -1166,30 +1166,30 @@
   // (docs: creating-a-card-payment-with-a-network-reference-id). The card stays in this page's memory only.
   const NRID = {
     es: { title: 'Replicar con PAN, sin token de Rapyd (comercio PCI)',
-      hint: '¿Cobrar sin CVV y sin token de Rapyd? Elige «No guardar» y 3DS «No solicitar», paga con «Create Payment API – tarjeta» en Argentina, Brasil o México y, debajo del resultado, aparecen los cobros con PAN + network_reference_id.', go: 'Llevarme ahí',
+      hint: '¿Cobrar sin CVV y sin token de Rapyd? Elige «No guardar», paga con «Create Payment API – tarjeta» (con o sin 3DS) en Argentina, Brasil, Colombia, México o Perú y, debajo del resultado, aparecen los cobros con PAN + network_reference_id.', go: 'Llevarme ahí',
       intro: (n) => `El primer pago se hizo con el número completo de la tarjeta (PAN) y el CVV, y Rapyd devolvió network_reference_id ${n}. Un comercio con certificación PCI guarda el PAN (nunca el CVV) y en los cobros siguientes manda el PAN con ese network_reference_id en lugar del CVV. Sin token de Rapyd y sin cliente. Siempre se usa el network_reference_id del primer pago.`,
-      unsupported: (c) => `En el sandbox, el tipo de tarjeta de ${c} no incluye el campo network_reference_id, así que este cobro no se puede enviar. Funciona en el sandbox de Argentina, Brasil y México; para producción en ${c}, confírmalo con Rapyd.`,
+      unsupported: (c) => `En el sandbox, el tipo de tarjeta de ${c} no incluye el campo network_reference_id, así que este cobro no se puede enviar. Funciona en el sandbox de Argentina, Brasil, Colombia, México y Perú; para producción en ${c}, confírmalo con Rapyd.`,
       unscheduled: ['Cobro no programado sin CVV', 'El comercio cobra un monto suelto que el cliente autorizó antes (MIT).'],
       recurring: ['Cuota de suscripción sin CVV', 'El comercio cobra la cuota periódica, sin el cliente (MIT).'],
       customer_present: ['Compra del cliente sin CVV', 'El cliente vuelve y paga; el comercio manda el PAN guardado sin pedirle el CVV (CIT).'] },
     en: { title: 'Replay with the PAN, no Rapyd token (PCI merchant)',
-      hint: 'Charge without CVV and without a Rapyd token? Pick "Don\'t save" and 3DS "Do not request", pay with "Create Payment API – card" in Argentina, Brazil or Mexico, and the PAN + network_reference_id charges appear under the result.', go: 'Take me there',
+      hint: 'Charge without CVV and without a Rapyd token? Pick "Don\'t save", pay with "Create Payment API – card" (with or without 3DS) in Argentina, Brazil, Colombia, Mexico or Peru, and the PAN + network_reference_id charges appear under the result.', go: 'Take me there',
       intro: (n) => `The first payment used the full card number (PAN) and the CVV, and Rapyd returned network_reference_id ${n}. A PCI-certified merchant stores the PAN (never the CVV) and sends it on later charges with that network_reference_id instead of the CVV. No Rapyd token and no customer. Always the first payment's network_reference_id.`,
-      unsupported: (c) => `In the sandbox, the card type of ${c} does not include the network_reference_id field, so this charge can't be sent. It works in the sandbox of Argentina, Brazil and Mexico; for production in ${c}, confirm with Rapyd.`,
+      unsupported: (c) => `In the sandbox, the card type of ${c} does not include the network_reference_id field, so this charge can't be sent. It works in the sandbox of Argentina, Brazil, Colombia, Mexico and Peru; for production in ${c}, confirm with Rapyd.`,
       unscheduled: ['Unscheduled charge without CVV', 'The merchant charges a one-off amount the customer authorized earlier (MIT).'],
       recurring: ['Subscription fee without CVV', 'The merchant charges the periodic fee, without the customer (MIT).'],
       customer_present: ['Customer purchase without CVV', 'The customer comes back and pays; the merchant sends the stored PAN without asking for the CVV (CIT).'] },
     pt: { title: 'Repetir com PAN, sem token da Rapyd (lojista PCI)',
-      hint: 'Cobrar sem CVV e sem token da Rapyd? Escolha «Não salvar» e 3DS «Não solicitar», pague com «Create Payment API – cartão» na Argentina, Brasil ou México e, abaixo do resultado, aparecem as cobranças com PAN + network_reference_id.', go: 'Levar-me lá',
+      hint: 'Cobrar sem CVV e sem token da Rapyd? Escolha «Não salvar», pague com «Create Payment API – cartão» (com ou sem 3DS) na Argentina, Brasil, Colômbia, México ou Peru e, abaixo do resultado, aparecem as cobranças com PAN + network_reference_id.', go: 'Levar-me lá',
       intro: (n) => `O primeiro pagamento usou o número completo do cartão (PAN) e o CVV, e a Rapyd devolveu network_reference_id ${n}. Um lojista com certificação PCI guarda o PAN (nunca o CVV) e nas cobranças seguintes envia o PAN com esse network_reference_id no lugar do CVV. Sem token da Rapyd e sem cliente. Sempre o network_reference_id do primeiro pagamento.`,
-      unsupported: (c) => `No sandbox, o tipo de cartão de ${c} não inclui o campo network_reference_id, então esta cobrança não pode ser enviada. Funciona no sandbox da Argentina, Brasil e México; para produção em ${c}, confirme com a Rapyd.`,
+      unsupported: (c) => `No sandbox, o tipo de cartão de ${c} não inclui o campo network_reference_id, então esta cobrança não pode ser enviada. Funciona no sandbox da Argentina, Brasil, Colômbia, México e Peru; para produção em ${c}, confirme com a Rapyd.`,
       unscheduled: ['Cobrança não programada sem CVV', 'O lojista cobra um valor avulso que o cliente autorizou antes (MIT).'],
       recurring: ['Parcela da assinatura sem CVV', 'O lojista cobra a parcela periódica, sem o cliente (MIT).'],
       customer_present: ['Compra do cliente sem CVV', 'O cliente volta e paga; o lojista envia o PAN guardado sem pedir o CVV (CIT).'] },
     he: { title: 'הפעלה חוזרת עם PAN, בלי טוקן של Rapyd (בית עסק PCI)',
-      hint: 'לחייב בלי CVV ובלי טוקן של Rapyd? בחרו «לא לשמור» ו-3DS «לא לבקש», שלמו עם «Create Payment API – כרטיס» בארגנטינה, ברזיל או מקסיקו, ומתחת לתוצאה יופיעו החיובים עם PAN + network_reference_id.', go: 'קחו אותי לשם',
+      hint: 'לחייב בלי CVV ובלי טוקן של Rapyd? בחרו «לא לשמור», שלמו עם «Create Payment API – כרטיס» (עם או בלי 3DS) בארגנטינה, ברזיל, קולומביה, מקסיקו או פרו, ומתחת לתוצאה יופיעו החיובים עם PAN + network_reference_id.', go: 'קחו אותי לשם',
       intro: (n) => `התשלום הראשון בוצע עם מספר הכרטיס המלא (PAN) ועם ה-CVV, ו-Rapyd החזירה network_reference_id ${n}. בית עסק עם הסמכת PCI שומר את ה-PAN (אף פעם לא את ה-CVV) ובחיובים הבאים שולח אותו עם ה-network_reference_id הזה במקום ה-CVV. בלי טוקן של Rapyd ובלי לקוח. תמיד עם ה-network_reference_id של התשלום הראשון.`,
-      unsupported: (c) => `ב-sandbox, סוג הכרטיס של ${c} לא כולל את השדה network_reference_id, ולכן אי אפשר לשלוח את החיוב הזה. זה עובד ב-sandbox של ארגנטינה, ברזיל ומקסיקו; לייצור ב-${c}, אמתו מול Rapyd.`,
+      unsupported: (c) => `ב-sandbox, סוג הכרטיס של ${c} לא כולל את השדה network_reference_id, ולכן אי אפשר לשלוח את החיוב הזה. זה עובד ב-sandbox של ארגנטינה, ברזיל, קולומביה, מקסיקו ופרו; לייצור ב-${c}, אמתו מול Rapyd.`,
       unscheduled: ['חיוב לא מתוזמן ללא CVV', 'בית העסק גובה סכום חד-פעמי שהלקוח אישר מראש (MIT).'],
       recurring: ['תשלום מנוי ללא CVV', 'בית העסק גובה את התשלום התקופתי, בלי הלקוח (MIT).'],
       customer_present: ['רכישת לקוח ללא CVV', 'הלקוח חוזר ומשלם; בית העסק שולח את ה-PAN השמור בלי לבקש ממנו CVV (CIT).'] },
@@ -1199,8 +1199,7 @@
     const raw = state.rawCard;
     const paid = p?.id && (p.status === 'CLO' || state.capturedHere) && !p.refunded;
     if (!API || state.mode !== 'direct' || !raw || raw.for !== p?.id || !paid || $('#next').hidden) { box.hidden = true; return; }
-    const declared = (cardInfo()?.required?.fields || []).some((f) => f.name === 'network_reference_id');
-    if (!declared || !raw.nrid) { box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.unsupported(t('countries')[state.country]))}</p>`; box.hidden = false; return; }
+    if (!raw.ok || !raw.nrid) { box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.unsupported(t('countries')[state.country]))}</p>`; box.hidden = false; return; }
     const its = ['unscheduled', 'recurring', 'customer_present'];
     box.innerHTML = `<h4>${esc(N.title)}</h4><p class="setting-note"><code>${esc(raw.for)} → payment_method_data.network_reference_id: ${esc(raw.nrid)}</code></p>${$('#stored').hidden ? replayOpts() : ''}
       <div class="stored-actions">${its.map((it) => `<div>
@@ -1283,10 +1282,7 @@
         const part = (key, types) => ({ key, types, names: [...new Set(types.map((x) => x.name))] });
         out.list.splice(out.list.indexOf(br), 1, part('bank_redirect:pse', br.types.filter(isPse)), part('bank_redirect:other', br.types.filter((x) => !isPse(x))));
       }
-      // Peru: Rapyd's wallet page lists Yape twice plus "Yape recurrence" (restricted here); the button opens only the
-      // one-time Yape that completes end to end (worker ONE_TIME_WALLETS), like Colombia's one-time Nequi.
-      const ew = out.list.find((m) => m.key === 'ewallet'), once = ew?.types.filter((x) => x.type === 'pe_yape_dir_ewallet') || [];
-      if (once.length) out.list.splice(out.list.indexOf(ew), 1, { key: 'ewallet:once', types: once, names: ['Yape'] });
+      // Peru: the wallet button opens every Yape option Rapyd lists (one-time, OTP and recurrence; owner, 10 Dec).
     } else if (cfgLang()) {
       out = { trace: cfg.methods_trace, list: cfgLang().methods.map((m) => ({ key: m.key, names: m.names || (m.examples || '').split(', '), logos: [] })) };
     } else return { error: true, noApi: true };
@@ -2368,7 +2364,7 @@
     e.preventDefault();
     const f = new FormData(e.target);
     const [mm, yy] = String(f.get('exp')).split('/').map((x) => x.trim());
-    const card = { number: String(f.get('number')).replace(/\D/g, ''), expiration_month: mm || '', expiration_year: yy || '', cvv: String(f.get('cvv')).trim(), name: $('#card-form [name="name"]').closest('label').hidden ? '' : String(f.get('name')).trim() };
+    const card = { number: String(f.get('number')).replace(/\D/g, ''), expiration_month: mm || '', expiration_year: yy || '', cvv: String(f.get('cvv')).trim(), name: String(f.get('name')).trim() /* sent even when hidden: the no-save PAN flow may switch to a type that requires it (co_visa_m_card); the Worker drops undeclared fields */ };
     const el = e.target.elements;
     [[el.number, card.number, 'number'], [el.exp, card.expiration_month, 'expiration_month'], [el.exp, card.expiration_year, 'expiration_year'], [el.cvv, card.cvv, 'cvv'], [el.name, card.name, 'name']]
       .reduce((done, [input, v, n]) => { if (done.has(input)) return done; if (!checkField(input, v, n)) done.add(input); return done; }, new Set());
@@ -2383,7 +2379,7 @@
     btn.removeAttribute('aria-disabled');
     state.directTrace = { trace: r.data.trace, payment: r.data.payment };
     const nrid = r.data.payment?.payment_method_data?.network_reference_id;
-    state.rawCard = r.data.payment?.id ? { for: r.data.payment.id, type: cardInfo()?.required?.type, card: { ...card, cvv: undefined }, extra, nrid: nrid ? String(nrid) : null, runs: [] } : null;
+    state.rawCard = r.data.payment?.id ? { for: r.data.payment.id, type: r.data.payment.payment_method_type || cardInfo()?.required?.type, ok: !!r.data.pan_replay, card: { ...card, cvv: undefined }, extra, nrid: nrid ? String(nrid) : null, runs: [] } : null;
     renderDev();
     const p = r.data.payment;
     logEvent('POST /api/pagos → POST /v1/payments', p ? { id: p.id, status: p.status, captured: p.captured } : { error: r.data.error }, !r.ok);
@@ -2391,6 +2387,8 @@
     if (p.redirect_url) {
       show('info', 'direct3ds', () => ' ' + t('direct3dsBody'));
       $('#direct-3ds').href = p.redirect_url; $('#direct-next').hidden = false;
+      // Not saving: 3DS opens in a new tab so this page keeps the PAN in memory for the no-CVV charges (never stored).
+      if (state.rawCard?.ok) $('#direct-3ds').target = '_blank'; else $('#direct-3ds').removeAttribute('target');
       msgEl.after($('#direct-next')); // the button goes right under its message, not at the end of the form
       // The message may sit below the form on a phone: bring it into view.
       requestAnimationFrame(() => msgEl.scrollIntoView({ block: 'start', behavior: 'smooth' }));
@@ -2404,9 +2402,29 @@
 
   document.querySelectorAll('[data-tds]').forEach((b) => b.addEventListener('click', () => { state.threeDs = b.dataset.tds === 'true'; refresh(); }));
   document.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', () => { state.saveType = b.dataset.save; refresh(); }));
+  // Back from a 3DS tab of the PAN flow: Rapyd's record says how the first payment or a no-CVV charge ended.
+  async function refreshPan() {
+    const raw = state.rawCard, p = state.payment;
+    if (!raw?.ok || state.busy) return;
+    if (p?.id === raw.for && p.status === 'ACT' && p.redirect_url) {
+      const r = await api(`/payments/${p.id}`).catch(() => ({ ok: false, data: {} }));
+      const q = r.data.payment;
+      if (q?.id === p.id && q.status !== 'ACT') {
+        $('#direct-next').hidden = true; setPayment(q);
+        if (q.status === 'CLO') show('ok', 'okTitle', () => ` ID: ${q.id} · ${t('status')}: ${q.status}`);
+        else show('err', 'failTitle', () => ` ${q.failure_message || t('failDefault')} ID: ${q.id} · ${t('status')}: ${q.status}`);
+      }
+    }
+    for (const run of raw.runs.filter((x) => x.redirect && x.status === 'ACT')) {
+      const r = await api(`/payments/${run.id}`).catch(() => ({ ok: false, data: {} }));
+      if (r.data.payment?.status && r.data.payment.status !== 'ACT') { run.status = r.data.payment.status; run.redirect = null; }
+    }
+    renderNrid();
+  }
+  window.addEventListener('focus', refreshPan);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPan(); });
   $('#nrid-go').addEventListener('click', async () => {
-    // The first payment must be paid here: a 3DS round trip reloads the page, and the PAN is never kept in the browser.
-    state.saveType = ''; state.threeDs = false;
+    state.saveType = '';
     if (!NRID_COUNTRIES.includes(state.country)) await changeCountry('MX'); else await refresh();
     const r = document.querySelector('input[name="pay"][value="direct"]');
     if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change')); }
