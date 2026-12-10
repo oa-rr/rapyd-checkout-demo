@@ -1373,7 +1373,10 @@
     if (!API || !v) return [];
     const m = await getMethods();
     if (m.error) return [];
-    return m.list.filter((x) => v[x.key]).map((x) => {
+    // getMethods splits Colombia's banks into bank_redirect:pse and :other (one Toolkit each); here they are one PSE button again.
+    const list = [];
+    for (const x of m.list) { const k = x.key.split(':')[0], prev = list.find((y) => y.key === k); if (prev) prev.types = [...prev.types, ...(x.types || [])]; else list.push({ ...x, key: k, types: [...(x.types || [])] }); }
+    return list.filter((x) => v[x.key]).map((x) => {
       const seen = new Set(), isPse = state.country === 'CO' && x.key === 'bank_redirect';
       const types = (x.types || []).filter((y) => v[x.key].includes(y.type))
         .filter((y) => { const k = nameKey(y.name); if (seen.has(k)) return false; seen.add(k); return true; })
