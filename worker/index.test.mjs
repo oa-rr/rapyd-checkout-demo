@@ -600,3 +600,19 @@ test('webhook: a valid Rapyd signature is stored by the ids it carries; a bad on
   assert.equal((await worker.fetch(new Request('https://w.example/webhooks?ids=', { headers: { origin: 'https://oa-rr.github.io' } }), e)).status, 400);
   assert.deepEqual(webhookIds({ data: { id: 'sub_1', payment: { id: PAY }, invoice: 'in_2', x: 'nope' } }).sort(), ['in_2', PAY, 'sub_1'].sort());
 });
+
+test('GET /webhooks/sent lists Rapyd webhooks with only type, status and attempt codes', async () => {
+  const PAY = 'payment_' + 'b'.repeat(32);
+  let asked;
+  globalThis.fetch = async (url) => {
+    asked = url;
+    return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: [{ id: 'wh_1', type: 'PAYMENT_COMPLETED', status: 'ERR', created_at: 1, data: { id: PAY, customer_email: 'x@y.z' }, attempts: [{ http_status_code: '401', http_response_body: 'secret body' }] }] }));
+  };
+  const res = await worker.fetch(new Request('https://w.example/webhooks/sent', { headers: { origin: 'https://oa-rr.github.io' } }), { RAPYD_ACCESS_KEY: 'rak_test', RAPYD_SECRET_KEY: 'rsk_test' });
+  const text = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(asked, /\/v1\/webhooks\?limit=100&from_created_at=\d+$/);
+  const w = JSON.parse(text).webhooks[0];
+  assert.deepEqual([w.type, w.status, w.object[0], w.attempts[0]], ['PAYMENT_COMPLETED', 'ERR', PAY, '401']);
+  assert.ok(!text.includes('x@y.z') && !text.includes('secret body') && !text.includes('rsk_test'));
+});

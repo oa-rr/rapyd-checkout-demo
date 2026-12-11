@@ -477,6 +477,18 @@ export default {
       return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
     }
 
+    // Webhooks Rapyd generated for this account (List Webhooks), whether or not a URL is set in the Client Portal.
+    // Only type, status and attempt codes leave the worker; never the payload or the destination's response.
+    if (url.pathname === '/webhooks/sent' && req.method === 'GET') {
+      const from = Number(q.from) > 0 ? Math.floor(Number(q.from)) : Math.floor(Date.now() / 1000) - 86400;
+      const type = /^[A-Z_]{3,60}$/.test(q.type || '') ? `&type=${q.type}` : '';
+      const r = await rapyd(env, 'get', `/v1/webhooks?limit=100&from_created_at=${from}${type}`);
+      const list = Array.isArray(r.data) ? r.data : [];
+      const webhooks = list.map((w) => ({ id: w.id, type: w.type, status: w.status, created_at: w.created_at,
+        object: webhookIds(w).slice(0, 3), attempts: (w.attempts || []).map((a) => a.http_status_code ?? null) })).sort((a, b) => b.created_at - a.created_at);
+      return json({ webhooks, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+
     // Webhooks the page's own objects received (stored by POST /webhooks/rapyd).
     if (url.pathname === '/webhooks' && req.method === 'GET') {
       const ids = String(q.ids || '').split(',').filter((x) => ID_RE.test(x)).slice(0, 20);
