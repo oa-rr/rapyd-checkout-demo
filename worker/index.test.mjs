@@ -793,3 +793,11 @@ test('GET /webhooks: when the store fails the page still gets a JSON answer it m
   assert.equal(r.headers.get('access-control-allow-origin'), 'https://oa-rr.github.io');
   assert.equal((await r.json()).error, 'store');
 });
+
+// 11 Dec: Rapyd's save-card page failed (card_abstraction_error_description) and the page said «El pago no se completó» with the payment explanation.
+test('page: a failed save card says Rapyd did not save the card, with Rapyd\'s reason, in the four languages, and no payment explanation', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /addEventListener\('onSaveCardDetailsFailure', \(e\) => \{[^\n]*show\('err', \(\) => t\('scFailTitle'\), \(\) => ` \$\{t\('scFailWhy'\)\}/);
+  for (const s of ['Rapyd no guardó la tarjeta.', 'Rapyd did not save the card.', 'A Rapyd não salvou o cartão.', 'Rapyd לא שמרה את הכרטיס.']) assert.ok(html.includes(`scFailTitle: '${s}'`), s);
+  assert.equal(html.match(/scFailWhy: '/g)?.length, 4);
+});

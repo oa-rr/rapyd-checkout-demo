@@ -851,7 +851,7 @@
       fPay: 'Pagos', fPayText: 'Tarjetas, banca en línea, billeteras, efectivo y transferencias con Rapyd.',
       footer: 'Tienda de demostración. Datos de cliente ficticios.', payBtn: 'Pagar ahora',
       okTitle: '¡Pago aprobado! Gracias por tu compra.', authTitle: 'Autorización aprobada (sin capturar).', pendTitle: 'Pago creado, pendiente de completar.',
-      failTitle: 'El pago no se completó.', failDefault: 'Rapyd rechazó el pago. Prueba con otro medio o con otra tarjeta de prueba.',
+      scFailTitle: 'Rapyd no guardó la tarjeta.', scFailWhy: 'Motivo que envió Rapyd:', failTitle: 'El pago no se completó.', failDefault: 'Rapyd rechazó el pago. Prueba con otro medio o con otra tarjeta de prueba.',
       pendingTitle: 'Pago pendiente.', pendingBody: 'Completa el pago con las instrucciones mostradas.',
       expTitle: 'El pago expiró.', expBody: 'Elige de nuevo un medio de pago para intentarlo otra vez.', status: 'Estado', code: 'Código',
       retOk: 'Rapyd te devolvió a la URL de éxito.', retOkBody: 'Esa URL no confirma el pago: confírmalo con GET /v1/payments/{id} o con el webhook.',
@@ -895,7 +895,7 @@
       fPay: 'Payments', fPayText: 'Cards, online banking, wallets, cash and bank transfers with Rapyd.',
       footer: 'Demo store. Fictional customer data.', payBtn: 'Pay now',
       okTitle: 'Payment approved! Thanks for your order.', authTitle: 'Authorization approved (not captured).', pendTitle: 'Payment created, waiting to be completed.',
-      failTitle: 'The payment did not go through.', failDefault: 'Rapyd declined the payment. Try another method or another test card.',
+      scFailTitle: 'Rapyd did not save the card.', scFailWhy: 'Reason Rapyd sent:', failTitle: 'The payment did not go through.', failDefault: 'Rapyd declined the payment. Try another method or another test card.',
       pendingTitle: 'Payment pending.', pendingBody: 'Complete the payment with the instructions shown.',
       expTitle: 'The payment expired.', expBody: 'Choose a payment method again to retry.', status: 'Status', code: 'Code',
       retOk: 'Rapyd sent you back to the success URL.', retOkBody: 'That URL does not confirm the payment: confirm it with GET /v1/payments/{id} or the webhook.',
@@ -939,7 +939,7 @@
       fPay: 'Pagamentos', fPayText: 'Cartões, banco on-line, carteiras, dinheiro e transferências com a Rapyd.',
       footer: 'Loja de demonstração. Dados de cliente fictícios.', payBtn: 'Pagar agora',
       okTitle: 'Pagamento aprovado! Obrigado pela compra.', authTitle: 'Autorização aprovada (não capturada).', pendTitle: 'Pagamento criado, aguardando conclusão.',
-      failTitle: 'O pagamento não foi concluído.', failDefault: 'A Rapyd recusou o pagamento. Tente outro meio ou outro cartão de teste.',
+      scFailTitle: 'A Rapyd não salvou o cartão.', scFailWhy: 'Motivo enviado pela Rapyd:', failTitle: 'O pagamento não foi concluído.', failDefault: 'A Rapyd recusou o pagamento. Tente outro meio ou outro cartão de teste.',
       pendingTitle: 'Pagamento pendente.', pendingBody: 'Conclua o pagamento com as instruções exibidas.',
       expTitle: 'O pagamento expirou.', expBody: 'Escolha novamente um meio de pagamento para tentar outra vez.', status: 'Status', code: 'Código',
       retOk: 'A Rapyd devolveu você à URL de sucesso.', retOkBody: 'Essa URL não confirma o pagamento: confirme com GET /v1/payments/{id} ou com o webhook.',
@@ -983,7 +983,7 @@
       fPay: 'תשלומים', fPayText: 'כרטיסים, בנקאות מקוונת, ארנקים, מזומן והעברות בנקאיות עם Rapyd.',
       footer: 'חנות הדגמה. נתוני הלקוח בדויים.', payBtn: 'לתשלום עכשיו',
       okTitle: 'התשלום אושר! תודה על ההזמנה.', authTitle: 'ההרשאה אושרה (הסכום טרם נגבה).', pendTitle: 'התשלום נוצר וממתין להשלמה.',
-      failTitle: 'התשלום לא עבר.', failDefault: 'Rapyd דחתה את התשלום. נסו אמצעי אחר או כרטיס בדיקה אחר.',
+      scFailTitle: 'Rapyd לא שמרה את הכרטיס.', scFailWhy: 'הסיבה ש-Rapyd שלחה:', failTitle: 'התשלום לא עבר.', failDefault: 'Rapyd דחתה את התשלום. נסו אמצעי אחר או כרטיס בדיקה אחר.',
       pendingTitle: 'התשלום ממתין.', pendingBody: 'השלימו את התשלום לפי ההוראות המוצגות.',
       expTitle: 'תוקף התשלום פג.', expBody: 'בחרו שוב אמצעי תשלום כדי לנסות שוב.', status: 'סטטוס', code: 'קוד',
       retOk: 'Rapyd החזירה אתכם לכתובת ההצלחה.', retOkBody: 'הכתובת הזו לא מאשרת את התשלום: אשרו אותו עם GET /v1/payments/{id} או עם ה-webhook.',
@@ -1605,7 +1605,7 @@
     await refresh(); keepInView($('#hosted-btn'));
   });
   window.addEventListener('onSaveCardDetailsPending', (e) => logEvent('onSaveCardDetailsPending', e.detail, false, { code: `window.addEventListener("onSaveCardDetailsPending", (e) => console.log(e.detail));` }));
-  window.addEventListener('onSaveCardDetailsFailure', (e) => { logEvent('onSaveCardDetailsFailure', e.detail, true, { code: `window.addEventListener("onSaveCardDetailsFailure", (e) => console.log(e.detail));` }); show('err', 'failTitle', () => ` ${e.detail?.error || t('failDefault')}`); });
+  window.addEventListener('onSaveCardDetailsFailure', (e) => { logEvent('onSaveCardDetailsFailure', e.detail, true, { code: `window.addEventListener("onSaveCardDetailsFailure", (e) => console.log(e.detail));` }); show('err', () => t('scFailTitle'), () => ` ${t('scFailWhy')} ${e.detail?.error || '—'}`); });
   window.addEventListener('onSaveCardDetailsSuccess', (e) => {
     logEvent('onSaveCardDetailsSuccess', e.detail, false, { code: `window.addEventListener("onSaveCardDetailsSuccess", (e) => console.log(e.detail));` });
     if ($('#sc-modal').open) { state.scSaved = true; $('#sc-modal').close(); }

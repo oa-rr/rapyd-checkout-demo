@@ -240,7 +240,7 @@ async function runCase(flow, c) {
         if (t3 && await t3.locator('input').count().catch(() => 0)) { await threeDs(t3).catch(() => {}); await sleep(3000); }
         await sleep(1500);
       }
-      if (!(await page.locator('[data-sc-charge]').count())) { rec.msg = 'card not saved'; return await finish(rec, page, errs, ext); }
+      if (!(await page.locator('[data-sc-charge]').count())) { rec.msg = 'card not saved'; rec.frames = page.frames().map((x) => x.url().slice(0, 90)); rec.text = (await page.locator('.option-body[data-for="savecard"]').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${c}-${browserName}-savecard.png`, fullPage: true }); return await finish(rec, page, errs, ext); }
       await page.locator('[data-sc-charge][data-it="unscheduled"]').first().click();
       await sleep(9000);
       rec.charge = (await page.locator('.option-body[data-for="savecard"]').innerText()).match(/payment_\w+[^\n]*(CLO|ACT|ERR)/)?.[0] || '';
