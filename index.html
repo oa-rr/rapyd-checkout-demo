@@ -2209,7 +2209,7 @@
       b.setAttribute('aria-pressed', String(state.mode === 'per' && state.methodKey === x.key));
       b.append(...content(x));
       b.addEventListener('click', () => {
-        box.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === b)));
+        box.querySelectorAll(':scope > button').forEach((y) => y.setAttribute('aria-pressed', String(y === b)));
         state.methodKey = x.key; resetTrail(); renderDev(); mountMethod(x.key);
       });
       warm(b, x);
@@ -2314,7 +2314,7 @@
       const l1 = document.createElement('span'); l1.className = 'm-label'; l1.textContent = x.label;
       const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = x.types.slice(0, 3).map((y) => y.name).join(', ') + (x.types.length > 3 ? ` +${x.types.length - 3}` : '');
       txt.append(l1, l2); b.append(logos, txt);
-      b.addEventListener('click', () => { apm.key = x.key; resetTrail(); box.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); openApm(x); });
+      b.addEventListener('click', () => { apm.key = x.key; resetTrail(); box.querySelectorAll(':scope > button').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); openApm(x); });
       return b;
     }));
     const cur = cats.find((x) => x.key === apm.key);
