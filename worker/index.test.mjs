@@ -712,7 +712,6 @@ test('page: one ordered timeline keeps every request (with its trace), Toolkit e
   assert.match(page, /function mergeHooks\(list\)[\s\S]*?events\.sort\(\(a, b\) => a\.at - b\.at\)/);
   assert.match(page, /function goRapyd\(url\) \{ logNav\(url\); location\.href = url; \}/);
   assert.doesNotMatch(page, /function resetTrail\(\) \{ events\.length = 0/);
-  assert.doesNotMatch(page, /<a id="plink-btn"[^>]*target="_blank"/);
   const src = page.slice(page.indexOf('  const TL = {'), page.indexOf('\n  };\n', page.indexOf('  const TL = {')) + 5);
   const TL = new Function(`${src}; return TL;`)();
   const shape = (L) => JSON.stringify([Object.keys(L).sort(), Object.keys(L.kinds), Object.keys(L.req), Object.keys(L.notes).sort()]);
@@ -740,4 +739,22 @@ test('page: a reload and "Run another test" start the timeline from zero; nothin
   assert.match(page, /performance\.getEntriesByType\('navigation'\)\[0\]\?\.type === 'reload'\) sessionStorage\.removeItem\('devTrail'\)/);
   assert.match(page, /function saveTrail\(\) \{\n\s*if \(saveTrail\.off\) return;/);
   assert.match(page, /\$\('#restart'\)\.addEventListener\('click', \(\) => \{ saveTrail\.off = true; try \{ sessionStorage\.removeItem\('devTrail'\)/);
+});
+
+test('page: the Payment Link opens in another tab (Rapyd sends the buyer back to the link, not to the store) and the timeline says why', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /<a id="plink-btn" class="btn" href="#" target="_blank" rel="noopener">/);
+  assert.match(page, /key: a\.id === 'plink-btn' \? 'navPlink' : 'navPortal'/);
+  assert.equal((page.match(/navPlink: '/g) || []).length, 4);
+});
+
+test('webhooks: a Payment Link payment is found by the merchant_reference_id the demo gave the link (store-link-<ms>)', () => {
+  assert.ok(webhookIds({ data: { id: 'payment_abc123', merchant_reference_id: 'store-link-1797001642803' } }).includes('store-link-1797001642803'));
+  assert.ok(!webhookIds({ data: { merchant_reference_id: 'store-link-1; drop' } }).length);
+});
+
+test('page: the Payment Link\'s webhooks reach the timeline: the page asks for them by the link\'s merchant_reference_id', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /state\.plinkRef = r\.data\.ref;/);
+  assert.match(page, /state\.sc\?\.customer, state\.plinkRef\]\.filter\(\(v\) => \/\^\(\[a-z_\]\+_\[0-9a-f\]\{20,\}\|store-link-\\d\{10,16\}\)\$\/\.test/);
 });

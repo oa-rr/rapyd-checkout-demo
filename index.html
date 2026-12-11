@@ -578,7 +578,7 @@
                   <button type="button" class="btn" id="plink-create"><span data-i18n="plinkCreate"></span></button>
                   <div class="plink-out" id="plink-out" hidden>
                     <p><span class="code" id="plink-url"></span> <button type="button" class="link-btn" id="plink-copy"></button></p>
-                    <a id="plink-btn" class="btn" href="#"><span data-i18n="plinkBtn"></span></a>
+                    <a id="plink-btn" class="btn" href="#" target="_blank" rel="noopener"><span data-i18n="plinkBtn"></span></a>
                   </div>
                   </div>
                   <p class="small-note" id="plink-next"></p>
@@ -1096,6 +1096,7 @@
         tdsMsg: 'Rapyd terminó el 3DS y cargó tu complete_payment_url dentro del iframe. Esa página avisa a la tuya con postMessage; tu página cierra el modal y consulta el pago (GET /v1/payments/{id}).',
         tdsCloseUser: 'El comprador cerró el modal antes de terminar el 3DS. El pago sigue pendiente (ACT) hasta que se complete o venza.',
         navOut: 'Tu página navega en esta pestaña a la página de Rapyd (redirect_url). Al terminar, Rapyd devuelve al comprador a la URL de retorno que tu servidor envió al crear el pago o la página.',
+        navPlink: 'Tras pagar un Payment Link, Rapyd no devuelve al comprador a la tienda: el último botón de Rapyd lo lleva de nuevo al link. Por eso la demo lo abre en otra pestaña y esta sigue recibiendo los webhooks. En tu integración normalmente envías el link al comprador (correo, WhatsApp); no necesitas abrirlo desde tu página.',
         navPortal: 'Este Payment Link lo creó el Client Portal, que define su propia URL de retorno. Por eso se abre en otra pestaña: esta queda abierta con la línea de tiempo.',
         navBackOk: 'Rapyd devolvió al comprador a tu URL de éxito. Esa URL no confirma el pago: confírmalo con GET /v1/payments/{id} o con el webhook.',
         navBackErr: 'Rapyd devolvió al comprador a tu URL de error: el pago no se completó.',
@@ -1158,6 +1159,7 @@
         tdsMsg: 'Rapyd finished 3DS and loaded your complete_payment_url inside the iframe. That page tells yours with postMessage; your page closes the modal and reads the payment (GET /v1/payments/{id}).',
         tdsCloseUser: 'The buyer closed the modal before finishing 3DS. The payment stays pending (ACT) until it is completed or expires.',
         navOut: "Your page navigates in this tab to Rapyd's page (redirect_url). When done, Rapyd sends the buyer back to the return URL your server sent when it created the payment or the page.",
+        navPlink: 'After paying a Payment Link, Rapyd does not send the buyer back to the store: Rapyd\'s last button takes them back to the link. That is why the demo opens it in another tab, and this one keeps receiving the webhooks. In your integration you usually send the link to the buyer (email, WhatsApp); you do not need to open it from your page.',
         navPortal: 'This Payment Link was created in the Client Portal, which sets its own return URL. That is why it opens in another tab: this one stays open with the timeline.',
         navBackOk: 'Rapyd sent the buyer back to your success URL. That URL does not confirm the payment: confirm it with GET /v1/payments/{id} or the webhook.',
         navBackErr: 'Rapyd sent the buyer back to your error URL: the payment was not completed.',
@@ -1220,6 +1222,7 @@
         tdsMsg: 'A Rapyd terminou o 3DS e carregou seu complete_payment_url dentro do iframe. Essa página avisa a sua com postMessage; sua página fecha o modal e consulta o pagamento (GET /v1/payments/{id}).',
         tdsCloseUser: 'O comprador fechou o modal antes de terminar o 3DS. O pagamento continua pendente (ACT) até ser concluído ou vencer.',
         navOut: 'Sua página navega nesta aba para a página da Rapyd (redirect_url). Ao terminar, a Rapyd devolve o comprador à URL de retorno que seu servidor enviou ao criar o pagamento ou a página.',
+        navPlink: 'Depois de pagar um Payment Link, a Rapyd não devolve o comprador à loja: o último botão da Rapyd o leva de volta ao link. Por isso a demo o abre em outra aba, e esta continua recebendo os webhooks. Na sua integração você normalmente envia o link ao comprador (e-mail, WhatsApp); não precisa abri-lo pela sua página.',
         navPortal: 'Este Payment Link foi criado no Client Portal, que define sua própria URL de retorno. Por isso abre em outra aba: esta fica aberta com a linha do tempo.',
         navBackOk: 'A Rapyd devolveu o comprador à sua URL de sucesso. Essa URL não confirma o pagamento: confirme com GET /v1/payments/{id} ou com o webhook.',
         navBackErr: 'A Rapyd devolveu o comprador à sua URL de erro: o pagamento não foi concluído.',
@@ -1282,6 +1285,7 @@
         tdsMsg: 'Rapyd סיימה את ה-3DS וטענה את complete_payment_url שלכם בתוך ה-iframe. הדף הזה מודיע לדף שלכם עם postMessage; הדף שלכם סוגר את החלון ושולף את התשלום (GET /v1/payments/{id}).',
         tdsCloseUser: 'הקונה סגר את החלון לפני שסיים את ה-3DS. התשלום נשאר ממתין (ACT) עד שיושלם או שיפוג תוקפו.',
         navOut: 'הדף שלכם עובר בלשונית הזו לדף של Rapyd ‏(redirect_url). בסיום, Rapyd מחזירה את הקונה לכתובת החזרה שהשרת שלכם שלח כשיצר את התשלום או את הדף.',
+        navPlink: 'אחרי תשלום ב-Payment Link, Rapyd לא מחזירה את הקונה לחנות: הכפתור האחרון של Rapyd מחזיר אותו לקישור. לכן הדמו פותח אותו בלשונית אחרת, והלשונית הזו ממשיכה לקבל את ה-webhooks. באינטגרציה שלכם בדרך כלל שולחים את הקישור לקונה (דוא"ל, WhatsApp); אין צורך לפתוח אותו מהדף שלכם.',
         navPortal: 'את ה-Payment Link הזה יצר ה-Client Portal, שקובע כתובת חזרה משלו. לכן הוא נפתח בלשונית אחרת: הלשונית הזו נשארת פתוחה עם ציר הזמן.',
         navBackOk: 'Rapyd החזירה את הקונה לכתובת ההצלחה שלכם. הכתובת הזו לא מאשרת את התשלום: אשרו אותו עם GET /v1/payments/{id} או עם ה-webhook.',
         navBackErr: 'Rapyd החזירה את הקונה לכתובת השגיאה שלכם: התשלום לא הושלם.',
@@ -1856,7 +1860,7 @@
 
   // ---- Webhooks of this page's own objects, read from the Worker every few seconds while the technical view is open.
   const hookIds = () => [state.payment?.id, state.checkoutId, state.gp.group?.id, ...(state.gp.group?.payments || []).map((p) => p.id),
-    state.sub.data?.subscription?.id, state.sub.customer, state.sc?.customer].filter((v) => /^[a-z_]+_[0-9a-f]{20,}$/.test(v || '')).slice(0, 20);
+    state.sub.data?.subscription?.id, state.sub.customer, state.sc?.customer, state.plinkRef].filter((v) => /^([a-z_]+_[0-9a-f]{20,}|store-link-\d{10,16})$/.test(v || '')).slice(0, 20);
   let hooks = [], sent = [], hooksKey = '', hooksFrom = 0, hooksTick = 0;
   function renderHooks() {
     const box = $('#dev-hooks'), x = X(), ids = hookIds();
@@ -2489,6 +2493,7 @@
     b.disabled = false; state.plinkTrace = r.data.trace || null;
     if (!r.ok || !/^https:\/\//.test(r.data.redirect_url || '')) { show('err', 'apiErr', () => ' ' + t('apiErrBody')); renderDev(); return; }
     hideMsg(); state.plinkKey = plinkKey();
+    state.plinkRef = r.data.ref; // its payments carry it: their webhooks are found by it
     $('#plink-url').textContent = r.data.redirect_url; $('#plink-btn').href = r.data.redirect_url; $('#plink-out').hidden = false;
     renderDev();
   });
@@ -3549,7 +3554,7 @@
     const host = a && new URL(a.href).hostname;
     if (!a || e.defaultPrevented || host === location.hostname || /^docs\./.test(host)) return;
     // Same tab: any outside page is a payment step (Rapyd, a bank, a 3DS page). New tab: only Rapyd's (rapyd.net, rapyd.ly).
-    if (a.target === '_blank') { if (/(^|\.)rapyd\.(net|ly)$/.test(host)) logEvent('window.open(url)', { url: a.href }, false, { kind: 'nav', key: 'navPortal', code: `<a href="${a.href}" target="_blank">…</a>` }); }
+    if (a.target === '_blank') { if (/(^|\.)rapyd\.(net|ly)$/.test(host)) logEvent('window.open(url)', { url: a.href }, false, { kind: 'nav', key: a.id === 'plink-btn' ? 'navPlink' : 'navPortal', code: `<a href="${a.href}" target="_blank">…</a>` }); }
     else logNav(a.href);
   });
   // Back from a 3DS tab of the PAN flow: Rapyd's record says how the first payment or a no-CVV charge ended.

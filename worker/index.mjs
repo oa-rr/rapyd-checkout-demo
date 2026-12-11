@@ -180,7 +180,8 @@ export const cartAmount = (v, C) => { const n = Number(v); return Number.isFinit
 // Splits the cart for a group payment: two parts (40 % / 60 %), or three, rounded to whole units, summing to the total.
 export const splitTotal = (total, n) => { const a = Array.from({ length: n }, (_, i) => Math.floor(total * (n === 2 ? [0.4, 0.6] : [0.3, 0.3, 0.4])[i])); a[n - 1] = total - a.slice(0, -1).reduce((x, y) => x + y, 0); return a; };
 // The Rapyd object ids a webhook carries (top level of data and one level down), so the page finds the events of its own payment.
-const ID_RE = /^(payment|checkout|sub|in|gp|cus|hp_card|hp_reuse|refund|card|plan|product)_[0-9a-zA-Z]+$/;
+// store-link-<ms>: the merchant_reference_id /payment-links gives a link; its payments carry it (their webhooks have no hp_reuse id).
+const ID_RE = /^((payment|checkout|sub|in|gp|cus|hp_card|hp_reuse|refund|card|plan|product)_[0-9a-zA-Z]+|store-link-\d{10,16})$/;
 export function webhookIds(ev) {
   const out = new Set();
   const take = (v) => { if (typeof v === 'string' && ID_RE.test(v)) out.add(v); };
@@ -331,13 +332,14 @@ export default {
     // editable (cart amount the shopper may change) or open (no amount: the shopper types it).
     if (url.pathname === '/payment-links' && req.method === 'POST') {
       const kind = ['fixed', 'editable', 'open'].includes(q.kind) ? q.kind : 'fixed';
+      const ref = `store-link-${Date.now()}`;
       const { amount, ...money } = fxFields(q.fx, C);
       const r = await rapyd(env, 'post', '/v1/hosted/collect/payments', {
         ...money, ...(kind === 'open' ? {} : { amount }), amount_is_editable: kind !== 'fixed',
-        country, language: lang, merchant_reference_id: `store-link-${Date.now()}`,
+        country, language: lang, merchant_reference_id: ref,
         checkout: { complete_payment_url: back('exito'), error_payment_url: back('error') },
       });
-      return json({ id: r.data?.id, redirect_url: r.data?.redirect_url, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+      return json({ id: r.data?.id, ref, redirect_url: r.data?.redirect_url, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }
 
     // Direct APM payment (bank redirect, e-wallet, cash): the merchant's own UI, fields from required_fields.
