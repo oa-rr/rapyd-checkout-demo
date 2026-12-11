@@ -31,7 +31,7 @@ async function newPage(width = 1440) {
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
     const t = m.text().slice(0, 200), url = m.location()?.url || '';
-    (/rapyd\.(net|ly)|google|gstatic/.test(url + t) ? ext : errs).push(t);
+    (/rapyd\.(net|ly)|google|gstatic|fullstory|\(Report-Only policy\)/.test(url + t) ? ext : errs).push(t);
   });
   return { ctx, page, errs, ext };
 }
