@@ -343,6 +343,16 @@ test('the response trace shows payment_method_data.network_reference_id (what th
   assert.deepEqual(trace.response.body.data.payment_method_data, { last4: '1111', network_reference_id: '507150', next_action: 'not_applicable' });
 });
 
+test('the response trace carries Rapyd\'s whole response (lists and every field), only fingerprints removed', async () => {
+  const list = Array.from({ length: 94 }, (_, i) => ({ type: `co_m${i}`, category: 'card', status: 1, image: 'x', fingerprint: 'fp' }));
+  globalThis.fetch = async () => new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: list }));
+  const res = await call('/methods?country=HN&lang=es'); // a country no other test caches
+  const { trace } = await res.json();
+  const data = (Array.isArray(trace) ? trace[0] : trace).response.body.data;
+  assert.equal(data.length, 94);
+  assert.deepEqual(data[93], { type: 'co_m93', category: 'card', status: 1, image: 'x' });
+});
+
 test('no-save card payment uses a card type that declares network_reference_id (as CO: restricted co_visa_m_card; SV here because other tests cache CO) and says the no-CVV charge applies', async () => {
   const sent = [];
   const rf = (fields) => new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { fields: fields.map((name) => ({ name, is_required: name !== 'network_reference_id' })), payment_method_options: [], payment_options: [] } }));

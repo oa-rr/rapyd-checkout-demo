@@ -21,7 +21,7 @@ test('traceOf() never exposes the access key or the signature', () => {
   const text = JSON.stringify(tr);
   assert.ok(!text.includes('SECRETISH123') && !text.includes('SIG123'));
   assert.equal(tr.request.headers.access_key, 'rak_••••');
-  assert.deepEqual(tr.response.body.data, { id: 'checkout_1', redirect_url: 'u' });
+  assert.deepEqual(tr.response.body.data, { id: 'checkout_1', redirect_url: 'u', merchant_website: 'x' }); // whole response
 });
 
 test('traceOf() masks card number and CVV', () => {
@@ -48,4 +48,11 @@ test('activeCards keeps only active, unrestricted card types, grouped by brand',
   assert.equal(out[0].image, 'https://i/co_credit_visa_card.png');
   const w = activeCards([m('co_credit_visa_card', { supported_digital_wallet_providers: ['google_pay'] }), m('co_debit_visa_card', { supported_digital_wallet_providers: ['apple_pay', 'google_pay'] })]);
   assert.deepEqual(w[0].wallets, ['google_pay', 'apple_pay']);
+});
+
+test('traceOf keeps Rapyd\'s whole response (lists included), only fingerprints removed', () => {
+  const list = Array.from({ length: 94 }, (_, i) => ({ type: `co_m${i}`, fields: [], fingerprint_token: 'x' }));
+  const t = traceOf({ method: 'get', path: '/v1/x', headers: { access_key: 'rak_123456' }, status: 200, json: { status: { status: 'SUCCESS' }, data: list } });
+  assert.equal(t.response.body.data.length, 94);
+  assert.deepEqual(t.response.body.data[0], { type: 'co_m0', fields: [] });
 });

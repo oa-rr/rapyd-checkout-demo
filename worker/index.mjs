@@ -58,12 +58,9 @@ export function buildStoredPayment(first, initiation, urls, required, { capture 
 // CR, GT, HN, PA, PE, SV fail with ERROR_SANDBOX_PAYMENT_METHOD_TYPE_NOT_FOUND, in the API and the checkout page).
 export const canSaveCard = (required) => (required?.payment_options || []).some((o) => o.name === 'initiation_type');
 export const cardFirst = (list) => CATEGORIES.filter((c) => list.some((x) => x.category === c));
-const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'original_amount', 'currency', 'currency_code', 'country',
-  'language', 'merchant_reference_id', 'payment_method_type', 'payment_method_type_categories', 'captured', 'paid', 'refunded',
-  'refunded_amount', 'payment', 'metadata', 'failure_code', 'failure_message', 'auth_code', 'complete_payment_url', 'error_payment_url'];
-
-// Card data Rapyd returns: network_reference_id is what a no-CVV PAN charge reuses (fingerprints stay out).
-const PMD_SHOWN = ['last4', 'network_reference_id', 'next_action'];
+// The technical view shows Rapyd's whole response; only card fingerprints stay out (they identify the card across merchants' payments).
+const shownResponse = (v) => Array.isArray(v) ? v.map(shownResponse) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.entries(v).filter(([k]) => !/fingerprint/i.test(k)).map(([k, x]) => [k, shownResponse(x)])) : v;
 
 export async function sign({ method, path, salt, timestamp, accessKey, secretKey, body }) {
   const enc = new TextEncoder();
@@ -95,9 +92,7 @@ async function rapyd(env, method, path, payload) {
   const trace = {
     request: { method: method.toUpperCase(), url: BASE_URL + path,
       headers: { ...headers, access_key: headers.access_key.slice(0, 4) + '••••', signature: '•••• (HMAC-SHA256)' }, body: maskBody(payload) || null },
-    response: { status: res.status, body: { status: json?.status,
-      data: Array.isArray(data) ? `[${data.length} items]` : { ...Object.fromEntries(SHOWN.filter((k) => data?.[k] !== undefined).map((k) => [k, data[k]])),
-        ...(data?.payment_method_data ? { payment_method_data: Object.fromEntries(PMD_SHOWN.filter((k) => data.payment_method_data[k] !== undefined).map((k) => [k, data.payment_method_data[k]])) } : {}) } } },
+    response: { status: res.status, body: { status: json?.status, data: shownResponse(data) } },
   };
   return { ok: res.ok && json?.status?.status === 'SUCCESS', data, trace };
 }
@@ -486,6 +481,7 @@ export default {
       const list = Array.isArray(r.data) ? r.data : [];
       const webhooks = list.map((w) => ({ id: w.token || w.id, type: w.type, status: w.status, created_at: w.created_at,
         object: webhookIds(w).slice(0, 3), attempts: (w.attempts || []).map((a) => a.http_status_code ?? null) })).sort((a, b) => b.created_at - a.created_at);
+      if (r.ok) r.trace.response.body.data = webhooks; // the same fields the page gets, not every event's payload
       return json({ webhooks, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }
 

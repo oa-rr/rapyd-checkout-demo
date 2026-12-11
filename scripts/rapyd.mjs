@@ -10,10 +10,9 @@ export function sign({ method, path, salt, timestamp, accessKey, secretKey, body
   return Buffer.from(hex, 'utf8').toString('base64');
 }
 
-// Fields of a response worth showing in the demo's technical panel.
-const SHOWN = ['id', 'status', 'redirect_url', 'page_expiration', 'amount', 'currency', 'country', 'language',
-  'merchant_reference_id', 'payment_method_type_categories', 'payment_method_types_include', 'complete_payment_url', 'error_payment_url',
-  'original_amount', 'currency_code', 'payment_method_type', 'captured', 'paid', 'failure_code', 'failure_message'];
+// The technical panel shows Rapyd's whole response; only card fingerprints stay out.
+const shownResponse = (v) => Array.isArray(v) ? v.map(shownResponse) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.entries(v).filter(([k]) => !/fingerprint/i.test(k)).map(([k, x]) => [k, shownResponse(x)])) : v;
 
 // Card data is masked in traces even for public test cards: the panel shows how a PCI merchant should log.
 function maskCard(payload) {
@@ -33,7 +32,7 @@ export function traceOf({ method, path, headers, payload, status, json }) {
     },
     response: {
       status,
-      body: { status: json?.status, data: Array.isArray(data) ? `[${data.length} items]` : Object.fromEntries(SHOWN.filter((k) => data?.[k] !== undefined).map((k) => [k, data[k]])) },
+      body: { status: json?.status, data: shownResponse(data) },
     },
   };
 }
