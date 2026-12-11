@@ -362,6 +362,13 @@
   .dev .ev { border-left: 3px solid #8EE3A6; padding-left: 10px; margin-top: 10px; }
   .dev .ev.err { border-color: #FF8A8A; }
   .dev .ev time { color: #9A9A9A; margin-right: 8px; }
+  .dev .tl-kind { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #9A9A9A; border: 1px solid #444; border-radius: 4px; padding: 0 4px; margin-right: 8px; }
+  .dev .tl-sep { margin: 18px 0 4px; padding-top: 10px; border-top: 1px solid #444; font-weight: 700; color: #fff; }
+  .dev .tl-req { margin: 8px 0 4px; overflow-wrap: anywhere; }
+  /* Code, URLs and API names read left to right in every language (Hebrew included); long names wrap. */
+  .dev pre, .dev .url, .dev .tl-req, .dev .ev strong { direction: ltr; unicode-bidi: isolate; text-align: left; overflow-wrap: anywhere; }
+  [dir="rtl"] .dev .ev strong { display: inline-block; }
+  .dev .ev details > summary { cursor: pointer; color: #B9B9B9; margin-bottom: 6px; }
   .dev-toggle { position: fixed; right: 16px; bottom: 16px; z-index: 5; background: var(--black); color: var(--white); border: 2px solid var(--white); outline: 1px solid var(--black); padding: 10px 14px; font-weight: 700; font-size: .85rem; }
   @media (max-width: 900px) {
     body.dev-on { display: block; }
@@ -571,7 +578,7 @@
                   <button type="button" class="btn" id="plink-create"><span data-i18n="plinkCreate"></span></button>
                   <div class="plink-out" id="plink-out" hidden>
                     <p><span class="code" id="plink-url"></span> <button type="button" class="link-btn" id="plink-copy"></button></p>
-                    <a id="plink-btn" class="btn" href="#" target="_blank" rel="noopener"><span data-i18n="plinkBtn"></span></a>
+                    <a id="plink-btn" class="btn" href="#"><span data-i18n="plinkBtn"></span></a>
                   </div>
                   </div>
                   <p class="small-note" id="plink-next"></p>
@@ -847,12 +854,12 @@
       failTitle: 'El pago no se completó.', failDefault: 'Rapyd rechazó el pago. Prueba con otro medio o con otra tarjeta de prueba.',
       pendingTitle: 'Pago pendiente.', pendingBody: 'Completa el pago con las instrucciones mostradas.',
       expTitle: 'El pago expiró.', expBody: 'Elige de nuevo un medio de pago para intentarlo otra vez.', status: 'Estado', code: 'Código',
-      retOk: '¡Pago recibido desde la Hosted Checkout Page!', retOkBody: 'Volviste desde la página de pago de Rapyd.',
-      retErr: 'El pago en la Hosted Checkout Page no se completó.', retErrBody: 'Intenta de nuevo o elige otra opción.',
+      retOk: 'Rapyd te devolvió a la URL de éxito.', retOkBody: 'Esa URL no confirma el pago: confírmalo con GET /v1/payments/{id} o con el webhook.',
+      retErr: 'Rapyd te devolvió a la URL de error: el pago no se completó.', retErrBody: 'Intenta de nuevo o elige otra opción.',
       retCancel: 'Cancelaste el pago en la página de Rapyd.', retCancelBody: 'Puedes elegir otra opción.',
       apiErr: 'Rapyd no respondió como se esperaba.', apiErrBody: 'Revisa la respuesta en la vista técnica e intenta de nuevo.',
       noTk: 'No se pudo cargar el Checkout Toolkit de Rapyd.', noTkBody: 'Revisa tu conexión y recarga la página.',
-      devTitle: 'Vista técnica', devClose: 'Ocultar', devClear: 'Limpiar eventos', devEvents: 'Eventos (en vivo)', devEventsNote: 'Lo que el Toolkit emite en window mientras pagas.', devNoEvents: 'Aún no hay eventos.',
+      devTitle: 'Vista técnica', devClose: 'Ocultar', devClear: 'Limpiar eventos', devEvents: 'Línea de tiempo', devEventsNote: 'Todo lo que pasa, en orden: el código que ejecuta tu página, las peticiones de tu servidor a Rapyd, los eventos del Toolkit, los modales, las redirecciones y los webhooks. Se conserva al ir a Rapyd y volver, en esta pestaña; solo «Limpiar eventos» la borra.', devNoEvents: 'Aún no hay eventos.',
       devServer: 'Tu servidor → Rapyd', devServerNote: 'Lo ejecuta tu servidor (aquí, un Cloudflare Worker del sandbox) en el momento. Las llaves viven solo ahí; el navegador nunca las ve.',
       devServerNoteCfg: 'Lo ejecutó GitHub Actions hoy. Las llaves viven solo en el servidor; el navegador nunca las ve.',
       devResp: 'Respuesta de Rapyd', devBrowser: 'Navegador', devBrowserLink: 'El botón solo redirige a redirect_url. Al terminar, Rapyd vuelve a complete_payment_url o error_payment_url.',
@@ -891,12 +898,12 @@
       failTitle: 'The payment did not go through.', failDefault: 'Rapyd declined the payment. Try another method or another test card.',
       pendingTitle: 'Payment pending.', pendingBody: 'Complete the payment with the instructions shown.',
       expTitle: 'The payment expired.', expBody: 'Choose a payment method again to retry.', status: 'Status', code: 'Code',
-      retOk: 'Payment received from the Hosted Checkout Page!', retOkBody: 'You came back from the Rapyd payment page.',
-      retErr: 'The Hosted Checkout Page payment did not go through.', retErrBody: 'Try again or choose another option.',
+      retOk: 'Rapyd sent you back to the success URL.', retOkBody: 'That URL does not confirm the payment: confirm it with GET /v1/payments/{id} or the webhook.',
+      retErr: 'Rapyd sent you back to the error URL: the payment did not go through.', retErrBody: 'Try again or choose another option.',
       retCancel: 'You cancelled the payment on the Rapyd page.', retCancelBody: 'You can choose another option.',
       apiErr: 'Rapyd did not respond as expected.', apiErrBody: 'Check the response in the technical view and try again.',
       noTk: 'Rapyd Checkout Toolkit failed to load.', noTkBody: 'Check your connection and reload the page.',
-      devTitle: 'Technical view', devClose: 'Hide', devClear: 'Clear events', devEvents: 'Events (live)', devEventsNote: 'What the Toolkit emits on window while you pay.', devNoEvents: 'No events yet.',
+      devTitle: 'Technical view', devClose: 'Hide', devClear: 'Clear events', devEvents: 'Timeline', devEventsNote: 'Everything that happens, in order: the code your page runs, your server\'s requests to Rapyd, Toolkit events, modals, redirects and webhooks. It survives going to Rapyd and back, in this tab; only "Clear events" erases it.', devNoEvents: 'No events yet.',
       devServer: 'Your server → Rapyd', devServerNote: 'Run by your server (here, a sandbox Cloudflare Worker) right now. Keys live only there; the browser never sees them.',
       devServerNoteCfg: 'Run by GitHub Actions today. Keys live only on the server; the browser never sees them.',
       devResp: 'Rapyd response', devBrowser: 'Browser', devBrowserLink: 'The button just redirects to redirect_url. When done, Rapyd returns to complete_payment_url or error_payment_url.',
@@ -935,12 +942,12 @@
       failTitle: 'O pagamento não foi concluído.', failDefault: 'A Rapyd recusou o pagamento. Tente outro meio ou outro cartão de teste.',
       pendingTitle: 'Pagamento pendente.', pendingBody: 'Conclua o pagamento com as instruções exibidas.',
       expTitle: 'O pagamento expirou.', expBody: 'Escolha novamente um meio de pagamento para tentar outra vez.', status: 'Status', code: 'Código',
-      retOk: 'Pagamento recebido pela Hosted Checkout Page!', retOkBody: 'Você voltou da página de pagamento da Rapyd.',
-      retErr: 'O pagamento na Hosted Checkout Page não foi concluído.', retErrBody: 'Tente novamente ou escolha outra opção.',
+      retOk: 'A Rapyd devolveu você à URL de sucesso.', retOkBody: 'Essa URL não confirma o pagamento: confirme com GET /v1/payments/{id} ou com o webhook.',
+      retErr: 'A Rapyd devolveu você à URL de erro: o pagamento não foi concluído.', retErrBody: 'Tente novamente ou escolha outra opção.',
       retCancel: 'Você cancelou o pagamento na página da Rapyd.', retCancelBody: 'Você pode escolher outra opção.',
       apiErr: 'A Rapyd não respondeu como esperado.', apiErrBody: 'Veja a resposta na visão técnica e tente novamente.',
       noTk: 'Não foi possível carregar o Checkout Toolkit da Rapyd.', noTkBody: 'Verifique sua conexão e recarregue a página.',
-      devTitle: 'Visão técnica', devClose: 'Ocultar', devClear: 'Limpar eventos', devEvents: 'Eventos (ao vivo)', devEventsNote: 'O que o Toolkit emite em window enquanto você paga.', devNoEvents: 'Ainda não há eventos.',
+      devTitle: 'Visão técnica', devClose: 'Ocultar', devClear: 'Limpar eventos', devEvents: 'Linha do tempo', devEventsNote: 'Tudo o que acontece, em ordem: o código que sua página executa, as requisições do seu servidor à Rapyd, os eventos do Toolkit, os modais, os redirecionamentos e os webhooks. Ela se mantém ao ir à Rapyd e voltar, nesta aba; só «Limpar eventos» a apaga.', devNoEvents: 'Ainda não há eventos.',
       devServer: 'Seu servidor → Rapyd', devServerNote: 'Executado pelo seu servidor (aqui, um Cloudflare Worker do sandbox) na hora. As chaves ficam só lá; o navegador nunca as vê.',
       devServerNoteCfg: 'Executado pelo GitHub Actions hoje. As chaves ficam só no servidor; o navegador nunca as vê.',
       devResp: 'Resposta da Rapyd', devBrowser: 'Navegador', devBrowserLink: 'O botão apenas redireciona para redirect_url. Ao terminar, a Rapyd volta para complete_payment_url ou error_payment_url.',
@@ -979,12 +986,12 @@
       failTitle: 'התשלום לא עבר.', failDefault: 'Rapyd דחתה את התשלום. נסו אמצעי אחר או כרטיס בדיקה אחר.',
       pendingTitle: 'התשלום ממתין.', pendingBody: 'השלימו את התשלום לפי ההוראות המוצגות.',
       expTitle: 'תוקף התשלום פג.', expBody: 'בחרו שוב אמצעי תשלום כדי לנסות שוב.', status: 'סטטוס', code: 'קוד',
-      retOk: 'התשלום דרך ה-Hosted Checkout Page התקבל!', retOkBody: 'חזרתם מדף התשלום של Rapyd.',
-      retErr: 'התשלום דרך ה-Hosted Checkout Page לא עבר.', retErrBody: 'נסו שוב או בחרו אפשרות אחרת.',
+      retOk: 'Rapyd החזירה אתכם לכתובת ההצלחה.', retOkBody: 'הכתובת הזו לא מאשרת את התשלום: אשרו אותו עם GET /v1/payments/{id} או עם ה-webhook.',
+      retErr: 'Rapyd החזירה אתכם לכתובת השגיאה: התשלום לא עבר.', retErrBody: 'נסו שוב או בחרו אפשרות אחרת.',
       retCancel: 'ביטלתם את התשלום בדף של Rapyd.', retCancelBody: 'אפשר לבחור אפשרות אחרת.',
       apiErr: 'Rapyd לא הגיבה כמצופה.', apiErrBody: 'בדקו את התגובה בתצוגה הטכנית ונסו שוב.',
       noTk: 'טעינת ה-Checkout Toolkit של Rapyd נכשלה.', noTkBody: 'בדקו את החיבור וטענו מחדש את הדף.',
-      devTitle: 'תצוגה טכנית', devClose: 'הסתרה', devClear: 'ניקוי אירועים', devEvents: 'אירועים (בזמן אמת)', devEventsNote: 'מה שה-Toolkit משדר על window בזמן התשלום.', devNoEvents: 'אין עדיין אירועים.',
+      devTitle: 'תצוגה טכנית', devClose: 'הסתרה', devClear: 'ניקוי אירועים', devEvents: 'ציר זמן', devEventsNote: 'כל מה שקורה, לפי הסדר: הקוד שהדף שלכם מריץ, הבקשות של השרת שלכם ל-Rapyd, אירועי ה-Toolkit, החלונות, ההפניות וה-webhooks. ציר הזמן נשמר במעבר ל-Rapyd ובחזרה, בלשונית הזו; רק «ניקוי אירועים» מוחק אותו.', devNoEvents: 'אין עדיין אירועים.',
       devServer: 'השרת שלכם → Rapyd', devServerNote: 'מבוצע עכשיו על ידי השרת שלכם (כאן, Cloudflare Worker של ה-sandbox). המפתחות נמצאים רק שם; הדפדפן אף פעם לא רואה אותם.',
       devServerNoteCfg: 'מבוצע כיום על ידי GitHub Actions. המפתחות נמצאים רק בשרת; הדפדפן אף פעם לא רואה אותם.',
       devResp: 'התגובה של Rapyd', devBrowser: 'דפדפן', devBrowserLink: 'הכפתור רק מפנה ל-redirect_url. בסיום, Rapyd חוזרת ל-complete_payment_url או ל-error_payment_url.',
@@ -1029,7 +1036,259 @@
   if (!API) state.country = 'CO';
   let cfg = null;
   const cache = new Map();
-  const events = [];
+  // Technical-view timeline: survives the trips to Rapyd and back (sessionStorage, this tab); only «Clear» empties it.
+  const events = (() => { try { return JSON.parse(sessionStorage.getItem('devTrail')) || []; } catch { return []; } })();
+  // Timeline texts. req: by "METHOD /path" (first match wins, specific first); notes: by entry key.
+  const TL = {
+    es: {
+      kinds: { req: 'Petición', ev: 'Evento', ui: 'Página', nav: 'Navegación', hook: 'Webhook' },
+      sep: 'Opción elegida', showReq: 'Ver petición y respuesta', showCode: 'Ver código y datos', showData: 'Ver datos',
+      thenMount: 'después: new RapydCheckoutToolkit({ id, … }).displayCheckout() dentro del modal',
+      thenMountSc: 'después: new RapydToolkit({ id, page_type: "card_token", … }).displayToolkit() dentro del modal',
+      reqOther: 'Tu servidor llama a la API de Rapyd.',
+      req: {
+        '^POST /v1/checkout$': 'Tu servidor crea la página de checkout. Rapyd devuelve id (lo usa el Toolkit) y redirect_url (lo usa la Hosted Checkout Page). La demo la crea al elegir la opción o el medio, antes del clic, para que abra al instante.',
+        '^GET /v1/checkout/': 'Tu servidor consulta el checkout para obtener el pago que se hizo con él.',
+        '^POST /v1/checkout/subscriptions$': 'Tu servidor crea la página de suscripción con el plan y el cliente. Rapyd devuelve redirect_url.',
+        '^POST /v1/payments$': 'Tu servidor crea el pago. Si el banco pide 3DS o el medio es de redirección, Rapyd devuelve redirect_url y el pago queda pendiente (ACT).',
+        '^GET /v1/payments/group_payments/': 'Tu servidor consulta el pago grupal y el estado de cada pago.',
+        '^POST /v1/payments/group_payments$': 'Tu servidor crea el pago grupal: un pago por persona, todos para la misma compra.',
+        '^DELETE /v1/payments/group_payments/': 'Tu servidor cancela el pago grupal. Rapyd lo permite solo si sus pagos siguen pendientes (ACT) o fallaron (ERR).',
+        '^GET /v1/payments/subscriptions': 'Tu servidor consulta la suscripción y su estado.',
+        '^DELETE /v1/payments/subscriptions/': 'Tu servidor cancela la suscripción: Rapyd deja de cobrar los próximos ciclos.',
+        '^POST /v1/payments/completePayment$': 'Solo en el sandbox: tu servidor simula que el comprador terminó de pagar (efectivo, banco o billetera).',
+        '^POST /v1/payments/[^/]+/capture$': 'Tu servidor captura el pago autorizado: Rapyd cobra el monto enviado (todo o una parte).',
+        '^GET /v1/payments$': 'Tu servidor lista los pagos del cliente.',
+        '^GET /v1/payments/': 'Tu servidor consulta el estado actual del pago. Este es el dato confiable: la URL de retorno y los eventos del navegador no confirman el pago.',
+        '^DELETE /v1/payments/': 'Tu servidor anula el pago autorizado: Rapyd libera el monto reservado en la tarjeta.',
+        '^POST /v1/refunds/group_payments$': 'Tu servidor reembolsa todos los pagos del pago grupal.',
+        '^POST /v1/refunds$': 'Tu servidor reembolsa el pago.',
+        '^POST /v1/customers$': 'Tu servidor crea el cliente (customer) de Rapyd con nombre, correo y teléfono, para asociarlo al pago o a la tarjeta guardada.',
+        '^GET /v1/customers/[^/]+/payment_methods$': 'Tu servidor lista las tarjetas guardadas del cliente (tokens card_…).',
+        '^GET /v1/payment_methods/countries/': 'Tu servidor consulta los medios de pago activos del país.',
+        '^GET /v1/payment_methods/[^/]+/required_fields$': 'Tu servidor consulta los campos que exige este medio de pago, para pedir solo esos.',
+        '^GET /v1/fx_rates$': 'Tu servidor consulta la tasa de cambio que aplicará Rapyd, con el mismo par de monedas, monto y fixed_side del pago.',
+        '^POST /v1/hosted/collect/card$': 'Tu servidor crea la página para guardar la tarjeta. Rapyd devuelve id (lo usa el Toolkit) y redirect_url (la página de Rapyd).',
+        '^POST /v1/hosted/collect/payments$': 'Tu servidor crea el Payment Link. Rapyd devuelve redirect_url: la URL que compartes con el comprador.',
+        '^POST /v1/products$': 'Tu servidor crea el producto (tipo services) que cobra la suscripción.',
+        '^POST /v1/plans$': 'Tu servidor crea el plan mensual del producto, con el precio del carrito.',
+        '^GET /v1/invoices$': 'Tu servidor consulta las facturas de la suscripción.',
+      },
+      notes: {
+        displayCheckout: 'Tu página monta el Checkout Toolkit con el id del checkout. Rapyd muestra el formulario en un iframe dentro de tu página; tu página no ve los datos de la tarjeta.',
+        displayToolkit: 'Tu página monta el Toolkit para guardar la tarjeta con el id de la página (page_type: card_token). Rapyd muestra el formulario en un iframe; tu página no ve los datos de la tarjeta.',
+        onLoading: 'El Toolkit avisa en window si está cargando (true) o ya terminó de cargar (false).',
+        onCheckoutPaymentSuccess: 'El Toolkit avisa en window que Rapyd creó el pago. Revisa status: CLO es pagado; ACT es pendiente (por ejemplo, efectivo o 3DS).',
+        onCheckoutPaymentPending: 'El Toolkit avisa en window que el pago quedó pendiente (ACT): el comprador aún debe completarlo.',
+        onCheckoutPaymentFailure: 'El Toolkit avisa en window que el pago falló. El motivo viene en error.',
+        onCheckoutPaymentExpired: 'El Toolkit avisa en window que la página de checkout venció y ya no acepta pagos.',
+        onSaveCardDetailsSuccess: 'El Toolkit avisa en window que Rapyd guardó la tarjeta. Trae el cliente (customer) al que quedó asociada.',
+        onSaveCardDetailsPending: 'El Toolkit avisa en window que guardar la tarjeta quedó pendiente; el detalle indica qué falta.',
+        onSaveCardDetailsFailure: 'El Toolkit avisa en window que Rapyd no guardó la tarjeta. El motivo viene en error.',
+        tkOpen: 'Tu página abre un modal (<dialog>) para mostrar dentro el Checkout Toolkit (ver displayCheckout() más abajo).',
+        tkCloseResult: 'El Toolkit avisó el resultado: tu página cierra el modal y muestra el resultado en la página.',
+        tkCloseUser: 'El comprador cerró el modal (× o Esc) antes de que el Toolkit avisara un resultado. Tu página desmonta el Toolkit.',
+        scOpen: 'Tu página abre un modal (<dialog>) para mostrar dentro el Toolkit de guardar tarjeta (ver displayToolkit() más abajo).',
+        scCloseOk: 'Rapyd guardó la tarjeta: tu página cierra el modal.',
+        scCloseUser: 'El comprador cerró el modal (× o Esc) antes de guardar la tarjeta.',
+        tdsOpen: 'La API devolvió redirect_url para el 3DS. En este flujo tu página no navega a esa URL: la carga en un iframe dentro de un modal (<dialog>), para no perder la tarjeta que la demo tiene solo en memoria.',
+        tdsMsg: 'Rapyd terminó el 3DS y cargó tu complete_payment_url dentro del iframe. Esa página avisa a la tuya con postMessage; tu página cierra el modal y consulta el pago (GET /v1/payments/{id}).',
+        tdsCloseUser: 'El comprador cerró el modal antes de terminar el 3DS. El pago sigue pendiente (ACT) hasta que se complete o venza.',
+        navOut: 'Tu página navega en esta pestaña a la página de Rapyd (redirect_url). Al terminar, Rapyd devuelve al comprador a la URL de retorno que tu servidor envió al crear el pago o la página.',
+        navPortal: 'Este Payment Link lo creó el Client Portal, que define su propia URL de retorno. Por eso se abre en otra pestaña: esta queda abierta con la línea de tiempo.',
+        navBackOk: 'Rapyd devolvió al comprador a tu URL de éxito. Esa URL no confirma el pago: confírmalo con GET /v1/payments/{id} o con el webhook.',
+        navBackErr: 'Rapyd devolvió al comprador a tu URL de error: el pago no se completó.',
+        navBackOther: 'Rapyd devolvió al comprador a tu página (por ejemplo, porque canceló).',
+        hook: 'Rapyd envió este webhook a tu servidor, y la firma se verificó. Llega por separado de la respuesta de la API, a veces segundos después.',
+      },
+    },
+    en: {
+      kinds: { req: 'Request', ev: 'Event', ui: 'Page', nav: 'Navigation', hook: 'Webhook' },
+      sep: 'Option picked', showReq: 'Show request and response', showCode: 'Show code and data', showData: 'Show data',
+      thenMount: 'then: new RapydCheckoutToolkit({ id, … }).displayCheckout() inside the modal',
+      thenMountSc: 'then: new RapydToolkit({ id, page_type: "card_token", … }).displayToolkit() inside the modal',
+      reqOther: 'Your server calls the Rapyd API.',
+      req: {
+        '^POST /v1/checkout$': 'Your server creates the checkout page. Rapyd returns id (used by the Toolkit) and redirect_url (used by the Hosted Checkout Page). The demo creates it when you pick the option or method, before the click, so it opens instantly.',
+        '^GET /v1/checkout/': 'Your server reads the checkout to get the payment made with it.',
+        '^POST /v1/checkout/subscriptions$': 'Your server creates the subscription page with the plan and the customer. Rapyd returns redirect_url.',
+        '^POST /v1/payments$': 'Your server creates the payment. If the bank asks for 3DS or the method redirects, Rapyd returns redirect_url and the payment stays pending (ACT).',
+        '^GET /v1/payments/group_payments/': 'Your server reads the group payment and the status of each payment.',
+        '^POST /v1/payments/group_payments$': 'Your server creates the group payment: one payment per person, all for the same purchase.',
+        '^DELETE /v1/payments/group_payments/': 'Your server cancels the group payment. Rapyd allows it only while its payments are pending (ACT) or failed (ERR).',
+        '^GET /v1/payments/subscriptions': 'Your server reads the subscription and its status.',
+        '^DELETE /v1/payments/subscriptions/': 'Your server cancels the subscription: Rapyd stops charging the next cycles.',
+        '^POST /v1/payments/completePayment$': 'Sandbox only: your server simulates that the buyer finished paying (cash, bank or wallet).',
+        '^POST /v1/payments/[^/]+/capture$': 'Your server captures the authorized payment: Rapyd charges the amount sent (all or part).',
+        '^GET /v1/payments$': "Your server lists the customer's payments.",
+        '^GET /v1/payments/': "Your server reads the payment's current status. This is the reliable data: the return URL and browser events do not confirm the payment.",
+        '^DELETE /v1/payments/': 'Your server cancels the authorized payment: Rapyd releases the amount held on the card.',
+        '^POST /v1/refunds/group_payments$': 'Your server refunds every payment of the group payment.',
+        '^POST /v1/refunds$': 'Your server refunds the payment.',
+        '^POST /v1/customers$': 'Your server creates the Rapyd customer with name, email and phone, to link it to the payment or the saved card.',
+        '^GET /v1/customers/[^/]+/payment_methods$': "Your server lists the customer's saved cards (card_… tokens).",
+        '^GET /v1/payment_methods/countries/': "Your server reads the country's active payment methods.",
+        '^GET /v1/payment_methods/[^/]+/required_fields$': 'Your server reads the fields this payment method requires, to ask only for those.',
+        '^GET /v1/fx_rates$': "Your server reads the exchange rate Rapyd will apply, with the payment's currency pair, amount and fixed_side.",
+        '^POST /v1/hosted/collect/card$': "Your server creates the save-card page. Rapyd returns id (used by the Toolkit) and redirect_url (Rapyd's page).",
+        '^POST /v1/hosted/collect/payments$': 'Your server creates the Payment Link. Rapyd returns redirect_url: the URL you share with the buyer.',
+        '^POST /v1/products$': 'Your server creates the product (type services) the subscription charges for.',
+        '^POST /v1/plans$': "Your server creates the product's monthly plan, at the cart price.",
+        '^GET /v1/invoices$': "Your server reads the subscription's invoices.",
+      },
+      notes: {
+        displayCheckout: 'Your page mounts the Checkout Toolkit with the checkout id. Rapyd shows the form in an iframe inside your page; your page never sees the card data.',
+        displayToolkit: 'Your page mounts the save-card Toolkit with the page id (page_type: card_token). Rapyd shows the form in an iframe; your page never sees the card data.',
+        onLoading: 'The Toolkit reports on window whether it is loading (true) or done loading (false).',
+        onCheckoutPaymentSuccess: 'The Toolkit reports on window that Rapyd created the payment. Check status: CLO is paid; ACT is pending (for example, cash or 3DS).',
+        onCheckoutPaymentPending: 'The Toolkit reports on window that the payment is pending (ACT): the buyer still has to complete it.',
+        onCheckoutPaymentFailure: 'The Toolkit reports on window that the payment failed. The reason is in error.',
+        onCheckoutPaymentExpired: 'The Toolkit reports on window that the checkout page expired and no longer accepts payments.',
+        onSaveCardDetailsSuccess: 'The Toolkit reports on window that Rapyd saved the card. It carries the customer the card belongs to.',
+        onSaveCardDetailsPending: 'The Toolkit reports on window that saving the card is pending; the detail says what is missing.',
+        onSaveCardDetailsFailure: 'The Toolkit reports on window that Rapyd did not save the card. The reason is in error.',
+        tkOpen: 'Your page opens a modal (<dialog>) to show the Checkout Toolkit inside it (see displayCheckout() below).',
+        tkCloseResult: 'The Toolkit reported the result: your page closes the modal and shows the result on the page.',
+        tkCloseUser: 'The buyer closed the modal (× or Esc) before the Toolkit reported a result. Your page unmounts the Toolkit.',
+        scOpen: 'Your page opens a modal (<dialog>) to show the save-card Toolkit inside it (see displayToolkit() below).',
+        scCloseOk: 'Rapyd saved the card: your page closes the modal.',
+        scCloseUser: 'The buyer closed the modal (× or Esc) before saving the card.',
+        tdsOpen: 'The API returned redirect_url for 3DS. In this flow your page does not navigate to that URL: it loads it in an iframe inside a modal (<dialog>), so the card the demo keeps only in memory is not lost.',
+        tdsMsg: 'Rapyd finished 3DS and loaded your complete_payment_url inside the iframe. That page tells yours with postMessage; your page closes the modal and reads the payment (GET /v1/payments/{id}).',
+        tdsCloseUser: 'The buyer closed the modal before finishing 3DS. The payment stays pending (ACT) until it is completed or expires.',
+        navOut: "Your page navigates in this tab to Rapyd's page (redirect_url). When done, Rapyd sends the buyer back to the return URL your server sent when it created the payment or the page.",
+        navPortal: 'This Payment Link was created in the Client Portal, which sets its own return URL. That is why it opens in another tab: this one stays open with the timeline.',
+        navBackOk: 'Rapyd sent the buyer back to your success URL. That URL does not confirm the payment: confirm it with GET /v1/payments/{id} or the webhook.',
+        navBackErr: 'Rapyd sent the buyer back to your error URL: the payment was not completed.',
+        navBackOther: 'Rapyd sent the buyer back to your page (for example, after canceling).',
+        hook: 'Rapyd sent this webhook to your server, and its signature was verified. It arrives separately from the API response, sometimes seconds later.',
+      },
+    },
+    pt: {
+      kinds: { req: 'Requisição', ev: 'Evento', ui: 'Página', nav: 'Navegação', hook: 'Webhook' },
+      sep: 'Opção escolhida', showReq: 'Ver requisição e resposta', showCode: 'Ver código e dados', showData: 'Ver dados',
+      thenMount: 'depois: new RapydCheckoutToolkit({ id, … }).displayCheckout() dentro do modal',
+      thenMountSc: 'depois: new RapydToolkit({ id, page_type: "card_token", … }).displayToolkit() dentro do modal',
+      reqOther: 'Seu servidor chama a API da Rapyd.',
+      req: {
+        '^POST /v1/checkout$': 'Seu servidor cria a página de checkout. A Rapyd devolve id (usado pelo Toolkit) e redirect_url (usado pela Hosted Checkout Page). A demo a cria ao escolher a opção ou o meio, antes do clique, para que abra na hora.',
+        '^GET /v1/checkout/': 'Seu servidor consulta o checkout para obter o pagamento feito com ele.',
+        '^POST /v1/checkout/subscriptions$': 'Seu servidor cria a página de assinatura com o plano e o cliente. A Rapyd devolve redirect_url.',
+        '^POST /v1/payments$': 'Seu servidor cria o pagamento. Se o banco pedir 3DS ou o meio for de redirecionamento, a Rapyd devolve redirect_url e o pagamento fica pendente (ACT).',
+        '^GET /v1/payments/group_payments/': 'Seu servidor consulta o pagamento em grupo e o status de cada pagamento.',
+        '^POST /v1/payments/group_payments$': 'Seu servidor cria o pagamento em grupo: um pagamento por pessoa, todos para a mesma compra.',
+        '^DELETE /v1/payments/group_payments/': 'Seu servidor cancela o pagamento em grupo. A Rapyd só permite enquanto seus pagamentos estão pendentes (ACT) ou falharam (ERR).',
+        '^GET /v1/payments/subscriptions': 'Seu servidor consulta a assinatura e seu status.',
+        '^DELETE /v1/payments/subscriptions/': 'Seu servidor cancela a assinatura: a Rapyd deixa de cobrar os próximos ciclos.',
+        '^POST /v1/payments/completePayment$': 'Só no sandbox: seu servidor simula que o comprador terminou de pagar (dinheiro, banco ou carteira).',
+        '^POST /v1/payments/[^/]+/capture$': 'Seu servidor captura o pagamento autorizado: a Rapyd cobra o valor enviado (todo ou uma parte).',
+        '^GET /v1/payments$': 'Seu servidor lista os pagamentos do cliente.',
+        '^GET /v1/payments/': 'Seu servidor consulta o status atual do pagamento. Este é o dado confiável: a URL de retorno e os eventos do navegador não confirmam o pagamento.',
+        '^DELETE /v1/payments/': 'Seu servidor anula o pagamento autorizado: a Rapyd libera o valor reservado no cartão.',
+        '^POST /v1/refunds/group_payments$': 'Seu servidor reembolsa todos os pagamentos do pagamento em grupo.',
+        '^POST /v1/refunds$': 'Seu servidor reembolsa o pagamento.',
+        '^POST /v1/customers$': 'Seu servidor cria o cliente (customer) da Rapyd com nome, e-mail e telefone, para associá-lo ao pagamento ou ao cartão salvo.',
+        '^GET /v1/customers/[^/]+/payment_methods$': 'Seu servidor lista os cartões salvos do cliente (tokens card_…).',
+        '^GET /v1/payment_methods/countries/': 'Seu servidor consulta os meios de pagamento ativos do país.',
+        '^GET /v1/payment_methods/[^/]+/required_fields$': 'Seu servidor consulta os campos que este meio de pagamento exige, para pedir só esses.',
+        '^GET /v1/fx_rates$': 'Seu servidor consulta a taxa de câmbio que a Rapyd vai aplicar, com o mesmo par de moedas, valor e fixed_side do pagamento.',
+        '^POST /v1/hosted/collect/card$': 'Seu servidor cria a página para salvar o cartão. A Rapyd devolve id (usado pelo Toolkit) e redirect_url (a página da Rapyd).',
+        '^POST /v1/hosted/collect/payments$': 'Seu servidor cria o Payment Link. A Rapyd devolve redirect_url: a URL que você compartilha com o comprador.',
+        '^POST /v1/products$': 'Seu servidor cria o produto (tipo services) que a assinatura cobra.',
+        '^POST /v1/plans$': 'Seu servidor cria o plano mensal do produto, com o preço do carrinho.',
+        '^GET /v1/invoices$': 'Seu servidor consulta as faturas da assinatura.',
+      },
+      notes: {
+        displayCheckout: 'Sua página monta o Checkout Toolkit com o id do checkout. A Rapyd mostra o formulário em um iframe dentro da sua página; sua página não vê os dados do cartão.',
+        displayToolkit: 'Sua página monta o Toolkit para salvar o cartão com o id da página (page_type: card_token). A Rapyd mostra o formulário em um iframe; sua página não vê os dados do cartão.',
+        onLoading: 'O Toolkit avisa em window se está carregando (true) ou já terminou de carregar (false).',
+        onCheckoutPaymentSuccess: 'O Toolkit avisa em window que a Rapyd criou o pagamento. Veja status: CLO é pago; ACT é pendente (por exemplo, dinheiro ou 3DS).',
+        onCheckoutPaymentPending: 'O Toolkit avisa em window que o pagamento ficou pendente (ACT): o comprador ainda precisa concluí-lo.',
+        onCheckoutPaymentFailure: 'O Toolkit avisa em window que o pagamento falhou. O motivo vem em error.',
+        onCheckoutPaymentExpired: 'O Toolkit avisa em window que a página de checkout venceu e não aceita mais pagamentos.',
+        onSaveCardDetailsSuccess: 'O Toolkit avisa em window que a Rapyd salvou o cartão. Traz o cliente (customer) ao qual ele ficou associado.',
+        onSaveCardDetailsPending: 'O Toolkit avisa em window que salvar o cartão ficou pendente; o detalhe indica o que falta.',
+        onSaveCardDetailsFailure: 'O Toolkit avisa em window que a Rapyd não salvou o cartão. O motivo vem em error.',
+        tkOpen: 'Sua página abre um modal (<dialog>) para mostrar dentro dele o Checkout Toolkit (veja displayCheckout() abaixo).',
+        tkCloseResult: 'O Toolkit avisou o resultado: sua página fecha o modal e mostra o resultado na página.',
+        tkCloseUser: 'O comprador fechou o modal (× ou Esc) antes de o Toolkit avisar um resultado. Sua página desmonta o Toolkit.',
+        scOpen: 'Sua página abre um modal (<dialog>) para mostrar dentro dele o Toolkit de salvar cartão (veja displayToolkit() abaixo).',
+        scCloseOk: 'A Rapyd salvou o cartão: sua página fecha o modal.',
+        scCloseUser: 'O comprador fechou o modal (× ou Esc) antes de salvar o cartão.',
+        tdsOpen: 'A API devolveu redirect_url para o 3DS. Neste fluxo sua página não navega para essa URL: ela a carrega em um iframe dentro de um modal (<dialog>), para não perder o cartão que a demo guarda só na memória.',
+        tdsMsg: 'A Rapyd terminou o 3DS e carregou seu complete_payment_url dentro do iframe. Essa página avisa a sua com postMessage; sua página fecha o modal e consulta o pagamento (GET /v1/payments/{id}).',
+        tdsCloseUser: 'O comprador fechou o modal antes de terminar o 3DS. O pagamento continua pendente (ACT) até ser concluído ou vencer.',
+        navOut: 'Sua página navega nesta aba para a página da Rapyd (redirect_url). Ao terminar, a Rapyd devolve o comprador à URL de retorno que seu servidor enviou ao criar o pagamento ou a página.',
+        navPortal: 'Este Payment Link foi criado no Client Portal, que define sua própria URL de retorno. Por isso abre em outra aba: esta fica aberta com a linha do tempo.',
+        navBackOk: 'A Rapyd devolveu o comprador à sua URL de sucesso. Essa URL não confirma o pagamento: confirme com GET /v1/payments/{id} ou com o webhook.',
+        navBackErr: 'A Rapyd devolveu o comprador à sua URL de erro: o pagamento não foi concluído.',
+        navBackOther: 'A Rapyd devolveu o comprador à sua página (por exemplo, porque ele cancelou).',
+        hook: 'A Rapyd enviou este webhook ao seu servidor, e a assinatura foi verificada. Chega separado da resposta da API, às vezes segundos depois.',
+      },
+    },
+    he: {
+      kinds: { req: 'בקשה', ev: 'אירוע', ui: 'דף', nav: 'ניווט', hook: 'Webhook' },
+      sep: 'האפשרות שנבחרה', showReq: 'הצגת הבקשה והתגובה', showCode: 'הצגת קוד ונתונים', showData: 'הצגת נתונים',
+      thenMount: 'אחר כך: new RapydCheckoutToolkit({ id, … }).displayCheckout() בתוך החלון',
+      thenMountSc: 'אחר כך: new RapydToolkit({ id, page_type: "card_token", … }).displayToolkit() בתוך החלון',
+      reqOther: 'השרת שלכם קורא ל-API של Rapyd.',
+      req: {
+        '^POST /v1/checkout$': 'השרת שלכם יוצר את דף התשלום (checkout). Rapyd מחזירה id (בשימוש ה-Toolkit) ו-redirect_url (בשימוש ה-Hosted Checkout Page). ההדגמה יוצרת אותו כשבוחרים את האפשרות או את אמצעי התשלום, לפני הלחיצה, כדי שייפתח מיד.',
+        '^GET /v1/checkout/': 'השרת שלכם שולף את ה-checkout כדי לקבל את התשלום שבוצע דרכו.',
+        '^POST /v1/checkout/subscriptions$': 'השרת שלכם יוצר את דף המנוי עם התוכנית והלקוח. Rapyd מחזירה redirect_url.',
+        '^POST /v1/payments$': 'השרת שלכם יוצר את התשלום. אם הבנק מבקש 3DS או שאמצעי התשלום מפנה לדף אחר, Rapyd מחזירה redirect_url והתשלום נשאר ממתין (ACT).',
+        '^GET /v1/payments/group_payments/': 'השרת שלכם שולף את התשלום הקבוצתי ואת הסטטוס של כל תשלום.',
+        '^POST /v1/payments/group_payments$': 'השרת שלכם יוצר את התשלום הקבוצתי: תשלום אחד לכל אדם, כולם לאותה רכישה.',
+        '^DELETE /v1/payments/group_payments/': 'השרת שלכם מבטל את התשלום הקבוצתי. Rapyd מאפשרת זאת רק כשהתשלומים עדיין ממתינים (ACT) או נכשלו (ERR).',
+        '^GET /v1/payments/subscriptions': 'השרת שלכם שולף את המנוי ואת הסטטוס שלו.',
+        '^DELETE /v1/payments/subscriptions/': 'השרת שלכם מבטל את המנוי: Rapyd מפסיקה לחייב את המחזורים הבאים.',
+        '^POST /v1/payments/completePayment$': 'רק ב-sandbox: השרת שלכם מדמה שהקונה סיים לשלם (מזומן, בנק או ארנק).',
+        '^POST /v1/payments/[^/]+/capture$': 'השרת שלכם גובה את התשלום המאושר: Rapyd מחייבת את הסכום שנשלח (כולו או חלקו).',
+        '^GET /v1/payments$': 'השרת שלכם מציג את רשימת התשלומים של הלקוח.',
+        '^GET /v1/payments/': 'השרת שלכם שולף את הסטטוס הנוכחי של התשלום. זה הנתון האמין: כתובת החזרה ואירועי הדפדפן לא מאשרים את התשלום.',
+        '^DELETE /v1/payments/': 'השרת שלכם מבטל את התשלום המאושר: Rapyd משחררת את הסכום שהוקפא בכרטיס.',
+        '^POST /v1/refunds/group_payments$': 'השרת שלכם מחזיר את כל התשלומים של התשלום הקבוצתי.',
+        '^POST /v1/refunds$': 'השרת שלכם מחזיר את התשלום.',
+        '^POST /v1/customers$': 'השרת שלכם יוצר את הלקוח (customer) ב-Rapyd עם שם, אימייל וטלפון, כדי לקשר אותו לתשלום או לכרטיס השמור.',
+        '^GET /v1/customers/[^/]+/payment_methods$': 'השרת שלכם מציג את הכרטיסים השמורים של הלקוח (אסימוני card_…).',
+        '^GET /v1/payment_methods/countries/': 'השרת שלכם שולף את אמצעי התשלום הפעילים במדינה.',
+        '^GET /v1/payment_methods/[^/]+/required_fields$': 'השרת שלכם שולף את השדות שאמצעי התשלום הזה דורש, כדי לבקש רק אותם.',
+        '^GET /v1/fx_rates$': 'השרת שלכם שולף את שער החליפין ש-Rapyd תחיל, עם אותו צמד מטבעות, סכום ו-fixed_side של התשלום.',
+        '^POST /v1/hosted/collect/card$': 'השרת שלכם יוצר את הדף לשמירת הכרטיס. Rapyd מחזירה id (בשימוש ה-Toolkit) ו-redirect_url (הדף של Rapyd).',
+        '^POST /v1/hosted/collect/payments$': 'השרת שלכם יוצר את ה-Payment Link. Rapyd מחזירה redirect_url: הכתובת שאתם משתפים עם הקונה.',
+        '^POST /v1/products$': 'השרת שלכם יוצר את המוצר (מסוג services) שהמנוי גובה עליו.',
+        '^POST /v1/plans$': 'השרת שלכם יוצר את התוכנית החודשית של המוצר, במחיר העגלה.',
+        '^GET /v1/invoices$': 'השרת שלכם שולף את החשבוניות של המנוי.',
+      },
+      notes: {
+        displayCheckout: 'הדף שלכם טוען את ה-Checkout Toolkit עם ה-id של ה-checkout. Rapyd מציגה את הטופס ב-iframe בתוך הדף שלכם; הדף שלכם לא רואה את פרטי הכרטיס.',
+        displayToolkit: 'הדף שלכם טוען את ה-Toolkit לשמירת הכרטיס עם ה-id של הדף (page_type: card_token). Rapyd מציגה את הטופס ב-iframe; הדף שלכם לא רואה את פרטי הכרטיס.',
+        onLoading: 'ה-Toolkit מודיע ב-window אם הוא בטעינה (true) או שהטעינה הסתיימה (false).',
+        onCheckoutPaymentSuccess: 'ה-Toolkit מודיע ב-window ש-Rapyd יצרה את התשלום. בדקו את status: ‏CLO פירושו שולם; ACT פירושו ממתין (למשל מזומן או 3DS).',
+        onCheckoutPaymentPending: 'ה-Toolkit מודיע ב-window שהתשלום ממתין (ACT): הקונה עוד צריך להשלים אותו.',
+        onCheckoutPaymentFailure: 'ה-Toolkit מודיע ב-window שהתשלום נכשל. הסיבה מופיעה ב-error.',
+        onCheckoutPaymentExpired: 'ה-Toolkit מודיע ב-window שדף התשלום פג תוקף ולא מקבל עוד תשלומים.',
+        onSaveCardDetailsSuccess: 'ה-Toolkit מודיע ב-window ש-Rapyd שמרה את הכרטיס. האירוע כולל את הלקוח (customer) שהכרטיס שייך לו.',
+        onSaveCardDetailsPending: 'ה-Toolkit מודיע ב-window ששמירת הכרטיס ממתינה; הפרטים מציינים מה חסר.',
+        onSaveCardDetailsFailure: 'ה-Toolkit מודיע ב-window ש-Rapyd לא שמרה את הכרטיס. הסיבה מופיעה ב-error.',
+        tkOpen: 'הדף שלכם פותח חלון (<dialog>) כדי להציג בתוכו את ה-Checkout Toolkit (ראו displayCheckout() בהמשך).',
+        tkCloseResult: 'ה-Toolkit הודיע על התוצאה: הדף שלכם סוגר את החלון ומציג את התוצאה בדף.',
+        tkCloseUser: 'הקונה סגר את החלון (× או Esc) לפני שה-Toolkit הודיע על תוצאה. הדף שלכם מסיר את ה-Toolkit.',
+        scOpen: 'הדף שלכם פותח חלון (<dialog>) כדי להציג בתוכו את ה-Toolkit לשמירת הכרטיס (ראו displayToolkit() בהמשך).',
+        scCloseOk: 'Rapyd שמרה את הכרטיס: הדף שלכם סוגר את החלון.',
+        scCloseUser: 'הקונה סגר את החלון (× או Esc) לפני ששמר את הכרטיס.',
+        tdsOpen: 'ה-API החזיר redirect_url עבור ה-3DS. בתהליך הזה הדף שלכם לא עובר לכתובת הזו: הוא טוען אותה ב-iframe בתוך חלון (<dialog>), כדי לא לאבד את הכרטיס שההדגמה שומרת רק בזיכרון.',
+        tdsMsg: 'Rapyd סיימה את ה-3DS וטענה את complete_payment_url שלכם בתוך ה-iframe. הדף הזה מודיע לדף שלכם עם postMessage; הדף שלכם סוגר את החלון ושולף את התשלום (GET /v1/payments/{id}).',
+        tdsCloseUser: 'הקונה סגר את החלון לפני שסיים את ה-3DS. התשלום נשאר ממתין (ACT) עד שיושלם או שיפוג תוקפו.',
+        navOut: 'הדף שלכם עובר בלשונית הזו לדף של Rapyd ‏(redirect_url). בסיום, Rapyd מחזירה את הקונה לכתובת החזרה שהשרת שלכם שלח כשיצר את התשלום או את הדף.',
+        navPortal: 'את ה-Payment Link הזה יצר ה-Client Portal, שקובע כתובת חזרה משלו. לכן הוא נפתח בלשונית אחרת: הלשונית הזו נשארת פתוחה עם ציר הזמן.',
+        navBackOk: 'Rapyd החזירה את הקונה לכתובת ההצלחה שלכם. הכתובת הזו לא מאשרת את התשלום: אשרו אותו עם GET /v1/payments/{id} או עם ה-webhook.',
+        navBackErr: 'Rapyd החזירה את הקונה לכתובת השגיאה שלכם: התשלום לא הושלם.',
+        navBackOther: 'Rapyd החזירה את הקונה לדף שלכם (למשל, כי ביטל).',
+        hook: 'Rapyd שלחה את ה-webhook הזה לשרת שלכם, והחתימה אומתה. הוא מגיע בנפרד מתגובת ה-API, לפעמים כמה שניות אחר כך.',
+      },
+    },
+  };
   let lastMsg = null;
   const t = (k) => T[state.lang][k];
   const C = () => COUNTRIES[state.country];
@@ -1311,11 +1570,11 @@
     if (r.data.trace) { state.actions.unshift({ id: p?.id || '', label: `POST /v1/payments · ${SCT().charge[it]}`, trace: r.data.trace }); renderAction(); }
     renderScCards();
   }
-  $('#sc-page').addEventListener('click', async () => { const c = await scCreatePage(); state.sc.via = 'page'; if (c?.redirect_url) location.href = c.redirect_url; });
+  $('#sc-page').addEventListener('click', async () => { const c = await scCreatePage(); state.sc.via = 'page'; if (c?.redirect_url) goRapyd(c.redirect_url); });
   let rapydToolkitScript = null;
   // The wrap (test cards + Toolkit host) lives under the buttons; as a modal it moves into the dialog and back when it closes.
   const scHome = () => { const w = $('#sc-tk-wrap'); if (w.parentElement.id === 'sc-modal-body') $('.sc-tk-btns').after(w); };
-  $('#sc-modal').addEventListener('close', () => { if ($('#sc-tk-wrap').parentElement.id === 'sc-modal-body') { scHome(); $('#sc-tk-wrap').hidden = true; } });
+  $('#sc-modal').addEventListener('close', () => { if ($('#sc-tk-wrap').parentElement.id === 'sc-modal-body') { logEvent('dialog.close()', undefined, !state.scSaved, { kind: 'ui', key: state.scSaved ? 'scCloseOk' : 'scCloseUser' }); state.scSaved = false; scHome(); $('#sc-tk-wrap').hidden = true; } });
   $('#sc-modal-close').addEventListener('click', () => $('#sc-modal').close());
   $('#sc-tk').addEventListener('click', () => scToolkit(false));
   $('#sc-tk-modal').addEventListener('click', () => scToolkit(true));
@@ -1330,21 +1589,21 @@
     if (typeof RapydToolkit !== 'function') { show('err', 'noTk', () => ' ' + t('noTkBody')); return; }
     const host = document.createElement('div'); host.id = 'rapyd-toolkit'; host.className = 'toolkit-host';
     $('#rapyd-toolkit').replaceWith(host);
-    if (modal) { $('#sc-modal-body').append($('#sc-tk-wrap')); if (!$('#sc-modal').open) $('#sc-modal').showModal(); } else { if ($('#sc-modal').open) $('#sc-modal').close(); scHome(); }
+    if (modal) { $('#sc-modal-body').append($('#sc-tk-wrap')); if (!$('#sc-modal').open) { $('#sc-modal').showModal(); logEvent('dialog.showModal()', undefined, false, { kind: 'ui', key: 'scOpen', code: `<dialog id="sc-modal"><div id="rapyd-toolkit"></div></dialog>\n\ndocument.querySelector("#sc-modal").showModal();\n// ${(TL[state.lang] || TL.es).thenMountSc}` }); } } else { if ($('#sc-modal').open) $('#sc-modal').close(); scHome(); }
     $('#sc-tk-wrap').hidden = false;
     new RapydToolkit({ id: c.id, page_type: 'card_token', button_text: SCT().saveBtn, button_color: '#000000', close_on_complete: true, wait_on_payment_redirect: true }).displayToolkit();
-    logEvent('displayToolkit()', { id: c.id, page_type: 'card_token', modal });
+    logEvent('RapydToolkit.displayToolkit()', { id: c.id, page_type: 'card_token' }, false, { kind: 'ui', key: 'displayToolkit', code: saveCardCode(c.id) });
     renderScCards(); if (!modal) keepInView($('#sc-tk-wrap'));
   }
   $('#sc-co').addEventListener('click', async () => {
     state.saveType = 'unscheduled';
     await refresh(); keepInView($('#hosted-btn'));
   });
-  window.addEventListener('onSaveCardDetailsPending', (e) => logEvent('onSaveCardDetailsPending', e.detail));
-  window.addEventListener('onSaveCardDetailsFailure', (e) => { logEvent('onSaveCardDetailsFailure', e.detail, true); show('err', 'failTitle', () => ` ${e.detail?.error || t('failDefault')}`); });
+  window.addEventListener('onSaveCardDetailsPending', (e) => logEvent('onSaveCardDetailsPending', e.detail, false, { code: `window.addEventListener("onSaveCardDetailsPending", (e) => console.log(e.detail));` }));
+  window.addEventListener('onSaveCardDetailsFailure', (e) => { logEvent('onSaveCardDetailsFailure', e.detail, true, { code: `window.addEventListener("onSaveCardDetailsFailure", (e) => console.log(e.detail));` }); show('err', 'failTitle', () => ` ${e.detail?.error || t('failDefault')}`); });
   window.addEventListener('onSaveCardDetailsSuccess', (e) => {
-    logEvent('onSaveCardDetailsSuccess', e.detail);
-    if ($('#sc-modal').open) $('#sc-modal').close();
+    logEvent('onSaveCardDetailsSuccess', e.detail, false, { code: `window.addEventListener("onSaveCardDetailsSuccess", (e) => console.log(e.detail));` });
+    if ($('#sc-modal').open) { state.scSaved = true; $('#sc-modal').close(); }
     $('#sc-tk-wrap').hidden = true;
     if (/^cus_/.test(e.detail?.customer || '')) state.sc.customer = e.detail.customer;
     scLoadCards();
@@ -1496,7 +1755,6 @@
     const r = await api(`/subscriptions/${id}/cancel`, { country: state.country }).catch(() => ({ ok: false, data: {} }));
     state.busy = false;
     if (r.data.trace) s.traces.push(['DELETE /v1/payments/subscriptions/{id}', r.data.trace]);
-    logEvent('DELETE /v1/payments/subscriptions/{id}', r.data.subscription ? { id: r.data.subscription.id, status: r.data.subscription.status } : { error: r.data.error }, !r.ok);
     if (!r.ok) { show('err', 'opsFail', () => ' ' + (r.data.trace?.response?.body?.status?.message || '')); renderSub(); renderDev(); return; }
     await subLoad();
   }
@@ -1509,7 +1767,7 @@
     renderSub(); renderDev();
     if (!r.ok || !r.data.redirect_url) { show('err', 'apiErr', () => ' ' + (r.data.traces?.at(-1)?.response?.body?.status?.message || t('apiErrBody'))); return; }
     try { sessionStorage.setItem('subCustomer', `${state.country}|${r.data.customer}`); } catch {}
-    location.href = r.data.redirect_url;
+    goRapyd(r.data.redirect_url);
   });
 
   // Sample people for the split (fictitious data, Rapyd's documented approved test cards); amounts start split equally.
@@ -1570,7 +1828,6 @@
     state.busy = true; renderGroup();
     const r = await api(`/group-payments/${g.id}/${op}`, { country: state.country }).catch(() => ({ ok: false, data: {} }));
     if (r.data.trace) state.gp.traces.push([op === 'refund' ? 'POST /v1/refunds/group_payments' : 'DELETE /v1/payments/group_payments/{id}', r.data.trace]);
-    logEvent(op === 'refund' ? 'POST /v1/refunds/group_payments' : 'DELETE /v1/payments/group_payments/{id}', r.data.group ? { id: r.data.group.id, status: r.data.group.status } : { error: r.data.error }, !r.ok);
     // Rapyd's answer to a group refund repeats the group; read it again for each payment's refunded flag.
     const cur = r.ok ? await api(`/group-payments/${g.id}?country=${state.country}`).catch(() => ({ ok: false, data: {} })) : null;
     state.busy = false;
@@ -1591,7 +1848,6 @@
     const r = await api('/group-payments', { country: state.country, lang: state.lang, cards, shares, emails, extra }).catch(() => ({ ok: false, data: {} }));
     state.busy = false;
     state.gp = { traces: r.data.trace ? [['POST /v1/payments/group_payments', r.data.trace]] : [], group: r.data.group || null };
-    logEvent('POST /v1/payments/group_payments', r.data.group ? { id: r.data.group.id, status: r.data.group.status } : { error: r.data.error }, !r.ok);
     if (!r.ok || !r.data.group) show('err', () => X().gpFailTitle, () => ' ' + (r.data.trace?.response?.body?.status?.message || r.data.error || t('failDefault')));
     else show(r.data.group.status === 'closed' ? 'ok' : 'info', () => X().gpOkTitle, () => ` ID: ${r.data.group.id} · ${t('status')}: ${r.data.group.status}`);
     renderGroup(); renderDev(); renderHooks();
@@ -1612,11 +1868,23 @@
       + (ids.length ? `<h3>${esc(x.sentTitle)}</h3><p class="note">${esc(x.sentNote)}</p>` + (sent.length ? sent.map((h) => `<div class="ev"><p style="margin:0 0 6px"><time>${esc(new Date(h.created_at * 1000).toLocaleTimeString(T[state.lang].html))}</time><strong>${esc(h.type)}</strong></p><pre>${hlJson({ webhook_id: h.id, status: h.status, object: h.object, attempts: h.attempts })}</pre></div>`).join('')
         : `<p class="note">${esc(x.sentNone)}</p>`) : '');
   }
+  function mergeHooks(list) {
+    const have = new Set(events.filter((e) => e.kind === 'hook').map((e) => e.id));
+    const add = list.filter((h) => h.id && !have.has(h.id));
+    if (!add.length) return;
+    // Webhook times come from the server's clock, the rest from the browser's: a webhook goes at its time, but never
+    // before the request whose response holds the same object (cus_…, payment_…): the cause always comes first.
+    for (const h of add) {
+      const cause = events.find((e) => e.kind === 'req' && (h.ids || []).some((id) => JSON.stringify(e.trace?.response?.body || '').includes(id)));
+      events.push({ at: Math.max(h.received_at, cause ? cause.at + 1 : 0), name: `Webhook ${h.type}`, detail: h.data, kind: 'hook', key: 'hook', id: h.id });
+    }
+    events.sort((a, b) => a.at - b.at); saveTrail(); renderEvents();
+  }
   async function pollHooks() {
     const ids = hookIds();
     if (API && ids.length && document.body.classList.contains('dev-on') && !document.hidden) {
       const r = await api(`/webhooks?ids=${ids.join(',')}`).catch(() => ({ ok: false, data: {} }));
-      if (r.ok && ids.join() === hookIds().join()) { const before = hooks.length; hooks = r.data.events || []; if (hooks.length !== before) renderHooks(); }
+      if (r.ok && ids.join() === hookIds().join()) { const before = hooks.length; hooks = r.data.events || []; if (hooks.length !== before) renderHooks(); mergeHooks(hooks); }
       // List Webhooks every third poll (12 s): Rapyd returns at most 20 per call, so only since this payment started.
       if (hooksTick++ % 3 === 0) {
         const s2 = await api(`/webhooks/sent?from=${hooksFrom}`).catch(() => ({ ok: false, data: {} }));
@@ -1659,7 +1927,7 @@
   }
   const replayBody = () => ({ capture: state.replay.capture, fx: state.replay.fx || undefined });
   const runLine = (r, via, S) => `<p class="stored-run">${r.err ? `${esc(S.fail)} <code>${esc(r.err)}</code>` : `${esc(S.run(r.id, r.status))} · <em>${esc(RV()[via])}</em>`}</p>`
-    + (r.redirect ? `<p><a class="btn" href="${esc(r.redirect)}" ${via === 'pan' ? 'data-tds-frame' : `data-go3ds="${esc(r.id)}"`} data-via="${via}">${esc(t('direct3dsBtn'))}</a></p>` : '');
+    + (r.redirect ? `<p><a class="btn" href="${esc(r.redirect)}" ${via === 'pan' ? `data-tds-frame="${esc(r.id)}"` : `data-go3ds="${esc(r.id)}"`} data-via="${via}">${esc(t('direct3dsBtn'))}</a></p>` : '');
   function renderStored() {
     const box = $('#stored'), p = state.payment, S = SV();
     const paid = p?.id && (p.status === 'CLO' || state.capturedHere) && !p.refunded; // a capture here keeps the payment object as it was
@@ -1687,8 +1955,9 @@
   async function checkStored(id) {
     if (state.storedChecking === id) return;
     state.storedChecking = id;
-    const r = await api(`/payments/${id}`);
-    const q = r.data.payment || {};
+    // The payment already read from Rapyd has both fields: no second read. A Toolkit event's copy may not: read it.
+    const have = state.payment?.id === id && typeof state.payment.payment_method === 'string' && 'customer_token' in state.payment;
+    const q = have ? state.payment : (await api(`/payments/${id}`)).data.payment || {};
     state.stored = /^card_/.test(q.payment_method || '') && /^cus_/.test(q.customer_token || '') ? { for: id, card: q.payment_method, cus: q.customer_token, runs: [] } : { for: id, none: true };
     renderStored();
   }
@@ -1701,7 +1970,6 @@
     const np = r.data.payment;
     state.actions.push({ op: 'stored', id, label: `${label} (POST /v1/payments · initiation_type: ${it})`, trace: r.data.trace });
     renderAction();
-    logEvent(`stored ${it}`, np ? { id: np.id, status: np.status, initiation_type: np.initiation_type, payment_method: np.payment_method } : { error: r.data.error }, !r.ok);
     state.stored.runs.push({ it, id: np?.id, status: np?.status, redirect: np?.redirect_url, err: r.ok ? null : (r.data.trace?.response?.body?.status?.error_code || r.data.error || 'error') });
     renderStored();
   }
@@ -1763,7 +2031,6 @@
     const np = r.data.payment;
     state.actions.push({ op: 'nrid', id: raw.for, label: `${label} (POST /v1/payments · PAN + network_reference_id, sin CVV · initiation_type: ${it})`, trace: r.data.trace });
     renderAction();
-    logEvent(`nrid ${it}`, np ? { id: np.id, status: np.status, initiation_type: np.initiation_type } : { error: r.data.error }, !r.ok);
     raw.runs.push({ it, id: np?.id, status: np?.status, redirect: np?.redirect_url, err: r.ok ? null : (r.data.trace?.response?.body?.status?.error_code || r.data.error || 'error') });
     renderNrid();
   }
@@ -1806,6 +2073,13 @@
   async function api(path, body) {
     const res = await fetch(API + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
     const data = await res.json().catch(() => ({}));
+    // Webhook polling (/webhooks…) is the demo's own viewer, not part of the payment: left out.
+    if (!path.startsWith('/webhooks')) for (const tr of [data.customerTrace, ...(data.traces || []), data.trace, data.invoicesTrace, data.paymentsTrace].filter((x) => x?.request)) {
+      const d = tr.response?.body?.data;
+      logEvent(`${tr.request.method} ${tr.request.url.replace(/^https:\/\/[^/]+/, '')}`, undefined, !(tr.response?.status >= 200 && tr.response.status < 300), { kind: 'req', trace: tr });
+      if (d && !Array.isArray(d) && (d.id || d.status)) events.at(-1).detail = { id: d.id, status: d.status };
+    }
+    if (events.length) saveTrail();
     return { ok: res.ok && !data.error, data };
   }
   const cfgLang = () => (!API && cfg && state.country === 'CO' && state.capture) ? cfg.langs[state.lang] : null;
@@ -2005,14 +2279,50 @@
       + traceHtml(a.trace, 1)).join('');
   }
   // The technical view follows one payment, oldest step first: a new payment or another button starts it over.
-  function resetTrail() { events.length = 0; state.actions = []; renderEvents(); renderAction(); }
-  function logEvent(name, detail, isErr) {
-    events.push({ at: new Date().toLocaleTimeString(T[state.lang].html), name, detail, isErr });
-    renderEvents();
+  // A new payment or option starts the operations block over; the timeline keeps everything and marks the new option.
+  // label: text, or mode:<value> (an option), whose title is read from the page so it follows the page language.
+  function resetTrail(label) {
+    state.actions = []; renderAction();
+    if (label && events.filter((e) => e.kind === 'sep').at(-1)?.name !== label) logEvent(label, undefined, false, { kind: 'sep' });
+  }
+  // kind: req (your server → Rapyd, with its trace), ev (a Toolkit event on window), ui (this page: modal, Toolkit mount),
+  // nav (leaving for Rapyd or coming back), hook (a webhook Rapyd sent), sep (option picked). key: the note in TL.
+  function logEvent(name, detail, isErr, x = {}) {
+    events.push({ at: x.at || Date.now(), name, detail, isErr, kind: x.kind || 'ev', key: x.key || name, code: x.code, trace: x.trace, id: x.id });
+    saveTrail(); renderEvents();
+  }
+  function saveTrail() {
+    // Rapyd responses can be large: if the tab's storage is full, the oldest entries go first.
+    for (let n = 0; n < events.length; n++) { try { sessionStorage.setItem('devTrail', JSON.stringify(events.slice(n))); return; } catch {} }
+  }
+  function evNote(e) {
+    const L = TL[state.lang] || TL.es;
+    if (e.kind === 'req') return reqNote(e.name);
+    return L.notes[e.key] || '';
+  }
+  function reqNote(name) {
+    const L = TL[state.lang] || TL.es;
+    const [m, path] = name.split(' ');
+    const k = Object.keys(L.req).find((re) => new RegExp(re).test(`${m} ${path.split('?')[0]}`));
+    return k ? L.req[k] : L.reqOther;
+  }
+  function evBody(e) {
+    const L = TL[state.lang] || TL.es;
+    const tr = e.trace;
+    const inner = (e.code ? `<pre>${hlCode(e.code)}</pre>` : '')
+      + (tr ? `<p class="tl-req"><span class="verb ${tr.request.method === 'GET' ? 'get' : tr.request.method === 'DELETE' ? 'del' : ''}">${tr.request.method}</span><span class="url">${esc(tr.request.url)}</span></p>`
+        + `<pre>${hlJson(tr.request.headers)}</pre>${tr.request.body ? `<pre style="margin-top:8px">${hlJson(tr.request.body)}</pre>` : ''}`
+        + `<p style="margin:8px 0 4px">${esc(t('devResp'))} · HTTP ${tr.response.status}</p><pre>${hlJson(tr.response.body)}</pre>` : '')
+      + (e.detail !== undefined ? `<pre>${hlJson(e.detail)}</pre>` : '');
+    if (!inner) return '';
+    return `<details><summary>${esc(tr ? L.showReq : e.code ? L.showCode : L.showData)}</summary>${inner}</details>`;
   }
   function renderEvents() {
-    $('#dev-events').innerHTML = events.length ? events.map((e) =>
-      `<div class="ev ${e.isErr ? 'err' : ''}"><p style="margin:0 0 6px"><time>${esc(e.at)}</time><strong>${esc(e.name)}</strong></p>${e.detail !== undefined ? `<pre>${hlJson(e.detail)}</pre>` : ''}</div>`).join('')
+    const L = TL[state.lang] || TL.es;
+    $('#dev-events').innerHTML = events.length ? events.map((e) => e.kind === 'sep'
+      ? `<p class="tl-sep">${esc(L.sep)}: ${esc(/^mode:\w+$/.test(e.name) ? document.querySelector(`input[name="pay"][value="${e.name.slice(5)}"]`)?.closest('label').querySelector('.option-title').textContent || e.name : e.name)}</p>`
+      : `<div class="ev ${e.isErr ? 'err' : ''}"><p style="margin:0 0 4px"><time>${esc(new Date(e.at).toLocaleTimeString(T[state.lang].html))}</time><span class="tl-kind">${esc(L.kinds[e.kind] || '')}</span><strong>${esc(e.name)}</strong></p>`
+        + `${evNote(e) ? `<p class="note" style="margin:0 0 6px">${esc(evNote(e))}</p>` : ''}${evBody(e)}</div>`).join('')
       : `<p class="note">${esc(t('devNoEvents'))}</p>`;
   }
   function setDev(on) {
@@ -2071,7 +2381,6 @@
     state.actions.push({ op, id: state.payment.id, label: `${label} (${op === 'cancel' ? 'DELETE /v1/payments/{id}' : op === 'refund' ? 'POST /v1/refunds' : op === 'complete' ? 'POST /v1/payments/completePayment' : `POST /v1/payments/{id}/capture${amount ? ` { amount: ${amount} }` : ''}`})`, trace: r.data.trace });
     renderAction();
     $('#dev-action').lastElementChild?.previousElementSibling?.previousElementSibling?.scrollIntoView({ block: 'start' });
-    logEvent(`${op}`, r.data.result ? { id: r.data.result.id, status: r.data.result.status } : { error: r.data.error }, !r.ok);
     if (!r.ok) { state.opsNote = t('opsFail'); renderOps(); show('err', 'opsFail', () => ' ' + (r.data.trace?.response?.body?.status?.message || '')); return; }
     if (op === 'complete') $('#apm-result').hidden = true;
     if (op === 'refund') { state.payment = { ...state.payment, refunded: true }; state.refundId = r.data.result?.id || null; state.opsNote = t('stRefunded'); }
@@ -2134,7 +2443,7 @@
     hideMsg();
     tk = new RapydCheckoutToolkit({ id: c.id, pay_button_text: t('payBtn'), pay_button_color: '#000000', close_on_complete: true, ...(wallets ? WALLET_OPTS : {}) });
     tk.displayCheckout();
-    logEvent('displayCheckout()', { id: c.id });
+    logEvent('RapydCheckoutToolkit.displayCheckout()', { id: c.id }, false, { kind: 'ui', key: 'displayCheckout', code: toolkitCode(c.id, wallets) });
   }
   function unmountToolkit() { mountSeq++; freshHost(); $('#tk-go')?.remove(); $('#toolkit-wrap').hidden = true; }
 
@@ -2144,11 +2453,12 @@
     const d = $('#tk-modal');
     if (!d.open) return;
     document.querySelector('.option-body[data-for="one"]').append($('#toolkit-wrap'));
-    d.close();
+    state.tkResult = true; d.close();
+    logEvent('dialog.close()', undefined, false, { kind: 'ui', key: 'tkCloseResult', code: 'document.querySelector("#tk-modal").close();' });
   }
   ['onCheckoutPaymentSuccess', 'onCheckoutPaymentPending', 'onCheckoutPaymentFailure', 'onCheckoutPaymentExpired'].forEach((n) => window.addEventListener(n, leaveModal));
   // Closed by the shopper (× or Esc) before paying: drop the Toolkit.
-  $('#tk-modal').addEventListener('close', () => { if ($('#tk-modal-body').contains($('#toolkit-wrap'))) { document.querySelector('.option-body[data-for="one"]').append($('#toolkit-wrap')); unmountToolkit(); } });
+  $('#tk-modal').addEventListener('close', () => { if ($('#tk-modal-body').contains($('#toolkit-wrap'))) { logEvent('dialog close (× / Esc)', undefined, true, { kind: 'ui', key: 'tkCloseUser' }); document.querySelector('.option-body[data-for="one"]').append($('#toolkit-wrap')); unmountToolkit(); } });
   $('#tk-close').addEventListener('click', () => $('#tk-modal').close());
   $('#seq-close').addEventListener('click', () => $('#seq-modal').close());
   document.querySelectorAll('[data-seq]').forEach((b) => b.addEventListener('click', () => openSeq(b.dataset.seq)));
@@ -2181,7 +2491,8 @@
   $('#pick-pay').addEventListener('click', () => {
     if (!state.methodKey) return;
     $('#tk-modal-title').textContent = $('#pick input:checked')?.closest('label').querySelector('.m-label').textContent || '';
-    $('#tk-modal').showModal();
+    $('#tk-modal').showModal(); state.tkResult = false;
+    logEvent('dialog.showModal()', undefined, false, { kind: 'ui', key: 'tkOpen', code: `<dialog id="tk-modal"><div id="rapyd-checkout"></div></dialog>\n\ndocument.querySelector("#tk-modal").showModal();\n// ${(TL[state.lang] || TL.es).thenMount}` });
     mountMethod(state.methodKey, false);
   });
 
@@ -2212,7 +2523,7 @@
   window.addEventListener('onCheckoutPaymentPending', (e) => { show('info', 'pendingTitle', () => ` ${t('pendingBody')} ID: ${e.detail?.id || '?'}`); if (e.detail?.id) setPayment(e.detail); offerRedirect(e.detail); });
   window.addEventListener('onCheckoutPaymentExpired', () => show('err', 'expTitle', () => ' ' + t('expBody')));
   ['onCheckoutPaymentSuccess', 'onCheckoutPaymentFailure', 'onCheckoutPaymentPending', 'onCheckoutPaymentExpired', 'onLoading']
-    .forEach((n) => window.addEventListener(n, (e) => logEvent(n, e.detail, /Failure|Expired/.test(n))));
+    .forEach((n) => window.addEventListener(n, (e) => logEvent(n, e.detail, /Failure|Expired/.test(n), { code: `window.addEventListener("${n}", (e) => console.log(e.detail));` })));
 
   // ---- Per-method list
   // TODO: implement each alternative payment method natively inside the page (PSE, Nequi, Efecty, PIX, OXXO, SPEI,
@@ -2247,7 +2558,7 @@
       b.append(...content(x));
       b.addEventListener('click', () => {
         box.querySelectorAll(':scope > button').forEach((y) => y.setAttribute('aria-pressed', String(y === b)));
-        state.methodKey = x.key; resetTrail(); renderDev(); mountMethod(x.key);
+        state.methodKey = x.key; resetTrail(x.label); renderDev(); mountMethod(x.key);
       });
       warm(b, x);
       return b;
@@ -2259,7 +2570,7 @@
       const l = document.createElement('label');
       const r = document.createElement('input');
       r.type = 'radio'; r.name = 'pick'; r.value = x.key; r.checked = state.mode === 'one' && state.methodKey === x.key;
-      r.addEventListener('change', () => { state.methodKey = x.key; $('#pick-pay').disabled = false; resetTrail(); renderDev(); });
+      r.addEventListener('change', () => { state.methodKey = x.key; $('#pick-pay').disabled = false; resetTrail(x.label); renderDev(); });
       l.append(r, ...content(x));
       warm(l, x);
       return l;
@@ -2351,7 +2662,7 @@
       const l1 = document.createElement('span'); l1.className = 'm-label'; l1.textContent = x.label;
       const l2 = document.createElement('span'); l2.className = 'm-ex'; l2.textContent = x.types.slice(0, 3).map((y) => y.name).join(', ') + (x.types.length > 3 ? ` +${x.types.length - 3}` : '');
       txt.append(l1, l2); b.append(logos, txt);
-      b.addEventListener('click', () => { apm.key = x.key; resetTrail(); box.querySelectorAll(':scope > button').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); openApm(x); });
+      b.addEventListener('click', () => { apm.key = x.key; resetTrail(x.label); box.querySelectorAll(':scope > button').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); openApm(x); });
       return b;
     }));
     const cur = cats.find((x) => x.key === apm.key);
@@ -2417,7 +2728,6 @@
     state.apmTrace = { ...state.apmTrace, trace: r.data.trace };
     renderDev();
     const p = r.data.payment;
-    logEvent('POST /api/apm → POST /v1/payments', p ? { id: p.id, status: p.status } : { error: r.data.error }, !r.ok);
     if (!r.ok || !p) { show('err', 'failTitle', () => ' ' + (r.data.trace?.response?.body?.status?.message || t('failDefault'))); return; }
     renderApmResult(p);
     show('info', 'apmPending', () => ` ID: ${p.id} · ${t('status')}: ${p.status}`);
@@ -3148,7 +3458,7 @@
   document.addEventListener('click', (e) => { const d = $('#country'); if (d.open && !d.contains(e.target)) d.open = false; });
 
   document.querySelectorAll('input[name="pay"]').forEach((r) => r.addEventListener('change', () => {
-    state.mode = r.value; state.methodKey = null; resetTrail();
+    state.mode = r.value; state.methodKey = null; resetTrail(`mode:${r.value}`);
     document.querySelectorAll('.option-body').forEach((b) => b.hidden = b.dataset.for !== r.value);
     document.querySelectorAll('#methods button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
     hideMsg(); renderDev();
@@ -3185,7 +3495,6 @@
     state.rawCard = r.data.payment?.id ? { for: r.data.payment.id, type: r.data.payment.payment_method_type || cardInfo()?.required?.type, ok: !!r.data.pan_replay, card: { ...card, cvv: undefined }, extra, nrid: nrid ? String(nrid) : null, runs: [] } : null;
     renderDev();
     const p = r.data.payment;
-    logEvent('POST /api/pagos → POST /v1/payments', p ? { id: p.id, status: p.status, captured: p.captured } : { error: r.data.error }, !r.ok);
     if (!r.ok || !p) { show('err', 'failTitle', () => ' ' + (r.data.trace?.response?.body?.status?.message || t('failDefault'))); return; }
     if (p.redirect_url) {
       show('info', 'direct3ds', () => ' ' + t('direct3dsBody'));
@@ -3211,26 +3520,42 @@
     e.preventDefault();
     const d = $('#tds-modal'), f = $('#tds-frame');
     f.src = e.currentTarget.href; d.showModal(); state.tdsBack = false;
-    logEvent('3DS → dialog.showModal() + iframe.src = redirect_url', { redirect_url: f.src });
+    logEvent('3DS: dialog.showModal() + iframe.src = redirect_url', { redirect_url: f.src }, false, { kind: 'ui', key: 'tdsOpen', code: tdsCode(f.src, e.currentTarget.dataset.tdsFrame || state.payment?.id || '{id}') });
     // Rapyd's sandbox 3DS page is 640 px wide at any size: on a narrow screen the frame is zoomed out to fit, never cut.
     const k = Math.min(1, d.clientWidth / 640);
     f.style.zoom = k; f.style.height = `${Math.min(600, innerHeight - 90) / k}px`;
   }
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data?.tdsReturn) return;
-    state.tdsBack = true; logEvent('message ← iframe (complete_payment_url)', { origin: e.origin, data: e.data });
+    state.tdsBack = true; logEvent('message ← iframe (complete_payment_url)', { origin: e.origin, data: e.data }, false, { kind: 'ui', key: 'tdsMsg' });
     $('#tds-modal').close();
   });
   $('#tds-modal').addEventListener('close', () => {
-    if (!state.tdsBack) logEvent('3DS: dialog closed (×) before Rapyd returned', undefined, true);
-    $('#tds-frame').src = 'about:blank'; refreshPan('tds');
+    if (!state.tdsBack) logEvent('3DS: dialog close (×)', undefined, true, { kind: 'ui', key: 'tdsCloseUser' });
+    $('#tds-frame').src = 'about:blank'; refreshPan();
   });
   $('#tds-close').addEventListener('click', () => $('#tds-modal').close());
+  // Leaving for a Rapyd page in this tab (hosted pages, Payment Link, bank or 3DS redirects): logged before the page unloads.
+  function logNav(url) { logEvent('window.location.href = redirect_url', { redirect_url: url }, false, { kind: 'nav', key: 'navOut', code: `window.location.href = "${url}";` }); }
+  function goRapyd(url) { logNav(url); location.href = url; }
+  // Links to Rapyd: same tab is logged as a redirect; a new tab (only the Client Portal's own Payment Link) gets its reason.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href^="https://"]');
+    const host = a && new URL(a.href).hostname;
+    if (!a || e.defaultPrevented || host === location.hostname || /^docs\./.test(host)) return;
+    // Same tab: any outside page is a payment step (Rapyd, a bank, a 3DS page). New tab: only Rapyd's (rapyd.net, rapyd.ly).
+    if (a.target === '_blank') { if (/(^|\.)rapyd\.(net|ly)$/.test(host)) logEvent('window.open(url)', { url: a.href }, false, { kind: 'nav', key: 'navPortal', code: `<a href="${a.href}" target="_blank">…</a>` }); }
+    else logNav(a.href);
+  });
   // Back from a 3DS tab of the PAN flow: Rapyd's record says how the first payment or a no-CVV charge ended.
-  async function refreshPan(from) {
+  async function refreshPan() {
     const raw = state.rawCard, p = state.payment;
-    const record = (id, r) => { if (from !== 'tds' || !r.data?.trace) return;
-      logEvent('GET /api/pagos/{id} → GET /v1/payments/{id}', { id, status: r.data.payment?.status }, !r.ok);
+    if (refreshPan.running) return; // the modal's close and the window's focus fire together: one read is enough
+    refreshPan.running = true;
+    try { await refreshPanNow(raw, p); } finally { refreshPan.running = false; }
+  }
+  async function refreshPanNow(raw, p) {
+    const record = (id, r) => { if (!r.data?.trace) return;
       state.actions.push({ id, label: 'GET /v1/payments/{id} (3DS)', trace: r.data.trace }); renderAction(); };
     if (!raw?.ok || state.busy) return;
     if (p?.id === raw.for && p.status === 'ACT' && p.redirect_url) {
@@ -3262,7 +3587,7 @@
   $('#card-form').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
   $('#dev-toggle').addEventListener('click', () => setDev(true));
   $('#dev-close').addEventListener('click', () => setDev(false));
-  $('#dev-clear').addEventListener('click', resetTrail);
+  $('#dev-clear').addEventListener('click', () => { events.length = 0; saveTrail(); resetTrail(); renderEvents(); });
 
   // Mobile summary reuses the desktop summary markup.
   $('[data-summary-slot]').append($('[data-summary]').cloneNode(true));
@@ -3270,6 +3595,7 @@
 
   setDev(window.matchMedia('(min-width: 1100px)').matches);
   const estado = params.get('estado');
+  if (estado) logEvent(`← ${maskHost(location.href)}`, { url: maskHost(location.href), estado }, estado === 'error', { kind: 'nav', key: estado === 'exito' ? 'navBackOk' : estado === 'error' ? 'navBackErr' : 'navBackOther' });
   let pending3ds = null;
   let pendingMode = null;
   try { pending3ds = sessionStorage.getItem('pending3ds'); pendingMode = sessionStorage.getItem('pendingMode'); sessionStorage.removeItem('pending3ds'); sessionStorage.removeItem('pendingMode'); } catch {}

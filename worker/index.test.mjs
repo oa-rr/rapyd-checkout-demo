@@ -696,11 +696,35 @@ test('page: the PAN-flow 3DS stays in this window (modal iframe, no new tab) and
   assert.equal(page.match(/devTdsFrame: '/g)?.length, 4);
 });
 
-test('page: the in-page 3DS leaves its trail in the technical view (open, return message, close by the shopper, the status read with its trace, and the modal code)', () => {
+test('page: the in-page 3DS leaves its trail in the technical view (open with its code, return message, close by the shopper, the status read with its trace)', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(page, /logEvent\('3DS → dialog\.showModal\(\) \+ iframe\.src = redirect_url'/);
+  assert.match(page, /logEvent\('3DS: dialog\.showModal\(\) \+ iframe\.src = redirect_url', \{ redirect_url: f\.src \}, false, \{ kind: 'ui', key: 'tdsOpen', code: tdsCode\(/);
   assert.match(page, /logEvent\('message ← iframe \(complete_payment_url\)'/);
-  assert.match(page, /logEvent\('3DS: dialog closed \(×\) before Rapyd returned'/);
+  assert.match(page, /logEvent\('3DS: dialog close \(×\)', undefined, true, \{ kind: 'ui', key: 'tdsCloseUser' \}\)/);
   assert.match(page, /state\.actions\.push\(\{ id, label: 'GET \/v1\/payments\/\{id\} \(3DS\)', trace: r\.data\.trace \}\)/);
   assert.match(page, /state\.rawCard\?\.ok \? tdsCode\(p\.payment\.redirect_url, p\.payment\.id\)/);
+});
+
+test('page: one ordered timeline keeps every request (with its trace), Toolkit event, modal, redirect and webhook, across the trip to Rapyd; texts exist in the four languages', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /JSON\.parse\(sessionStorage\.getItem\('devTrail'\)\)/);
+  assert.match(page, /if \(!path\.startsWith\('\/webhooks'\)\) for \(const tr of \[data\.customerTrace, \.\.\.\(data\.traces \|\| \[\]\), data\.trace, data\.invoicesTrace, data\.paymentsTrace\]/);
+  assert.match(page, /function mergeHooks\(list\)[\s\S]*?events\.sort\(\(a, b\) => a\.at - b\.at\)/);
+  assert.match(page, /function goRapyd\(url\) \{ logNav\(url\); location\.href = url; \}/);
+  assert.doesNotMatch(page, /function resetTrail\(\) \{ events\.length = 0/);
+  assert.doesNotMatch(page, /<a id="plink-btn"[^>]*target="_blank"/);
+  const src = page.slice(page.indexOf('  const TL = {'), page.indexOf('\n  };\n', page.indexOf('  const TL = {')) + 5);
+  const TL = new Function(`${src}; return TL;`)();
+  const shape = (L) => JSON.stringify([Object.keys(L).sort(), Object.keys(L.kinds), Object.keys(L.req), Object.keys(L.notes).sort()]);
+  for (const l of ['en', 'pt', 'he']) assert.equal(shape(TL[l]), shape(TL.es), l);
+  // every note key the page logs has a text
+  const keys = [...page.matchAll(/kind: '[a-z]+', key: '([A-Za-z]+)'/g)].map((m) => m[1]).concat(['displayCheckout', 'displayToolkit', 'scCloseOk', 'scCloseUser', 'navBackOk', 'navBackErr', 'navBackOther']);
+  for (const k of keys) assert.ok(TL.es.notes[k], k);
+  // every Rapyd endpoint the worker calls has its own description
+  const worker = readFileSync(new URL('./index.mjs', import.meta.url), 'utf8');
+  for (const [, m, path] of worker.matchAll(/rapyd\(env, '([a-z]+)', [`']([^`'?]*)/g)) {
+    const line = `${m.toUpperCase()} ${path.replace(/\$\{[^}]+\}/g, 'x')}`;
+    if (line.startsWith('GET /v1/webhooks')) continue; // List Webhooks: the demo's own viewer, not in the timeline
+    assert.ok(Object.keys(TL.es.req).some((re) => new RegExp(re).test(line)), line);
+  }
 });
