@@ -644,3 +644,17 @@ test('group payment: each person pays the share the page sends; shares must be p
     assert.equal((await call('/group-payments', { method: 'POST', body: JSON.stringify({ country: 'MX', cards, shares }) })).status, 400, JSON.stringify(shares));
   }
 });
+
+// Page regressions found by the 11 Dec browser matrix (PAGE=<file> checks another copy, e.g. the pre-fix one).
+const pageSrc = () => readFileSync(process.env.PAGE || new URL('../index.html', import.meta.url), 'utf8');
+test('implementation notes wrap long API paths (a DELETE path pushed the page 40 px wide at 390 px)', () => {
+  assert.match(pageSrc(), /\.impl-note \{[^}]*overflow-wrap: anywhere/);
+});
+test('method lists set aria-pressed only on their own method buttons, never on the moved Pay button', () => {
+  const calls = pageSrc().match(/querySelectorAll\([^)]*\)\.forEach\(\(y\) => y\.setAttribute\('aria-pressed'/g) || [];
+  assert.ok(calls.length >= 2);
+  for (const c of calls) assert.match(c, /':scope > button'/);
+});
+test('Hebrew: authorize-only holds (freezes) the amount on the card', () => {
+  assert.match(pageSrc(), /אישור בלבד: מקפיא את הסכום בכרטיס/);
+});
