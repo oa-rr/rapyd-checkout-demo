@@ -681,3 +681,8 @@ test('page: with FX on, the technical view asks /fx-rate and labels it in the fo
   assert.equal(page.match(/devFx: "[^"]*GET \/v1\/fx_rates/g)?.length, 4);
   assert.doesNotMatch(page, /se puede convertir: GET \/v1\/fx_rates/);
 });
+
+test('page: the FX rate is asked as soon as FX is picked, before any payment option', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /if \(!\['sub', 'group'\]\.includes\(state\.mode\) && fxOn\(\)\) \{/);
+});

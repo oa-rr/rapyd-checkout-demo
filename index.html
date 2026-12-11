@@ -1915,9 +1915,9 @@
     const box = $('#dev-body');
     const view = `${state.mode}|${state.methodKey}|${state.country}|${state.lang}|${state.capture}|${state.fx}`;
     box.dataset.view = view;
-    // With FX on, every option starts with the live rate Rapyd will apply (same pair, amount and fixed side as the payment).
+    // With FX on (an option picked or not yet), the view starts with the live rate Rapyd will apply (same pair, amount and fixed side as the payment).
     let fxHtml = '';
-    if (state.mode && !['sub', 'group'].includes(state.mode) && fxOn()) { // subscriptions and group payments send no FX
+    if (!['sub', 'group'].includes(state.mode) && fxOn()) { // subscriptions and group payments send no FX
       const k = `${state.country}|${state.fx}`;
       if (!fxRateCache.has(k)) fxRateCache.set(k, api(`/fx-rate?country=${state.country}&fx=${state.fx}`).then((r) => (r.data?.trace ? r.data : null)));
       const d = await fxRateCache.get(k);
