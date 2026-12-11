@@ -1864,10 +1864,12 @@
 
   // ---- Technical view
   const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  // Display only: the technical view shows this site and its API as yoursite.com; requests still carry the real URLs.
+  // Display only: the technical view shows this site and its API as a sample domain in the page language; requests still carry the real URLs.
   const SITE = location.origin + location.pathname.replace(/\/[^/]*$/, '');
-  const HOSTS = [[SITE, 'https://yoursite.com'], ['https://rapyd-checkout-demo-api.store-demo-se.workers.dev', 'https://api.yoursite.com'], [location.origin, 'https://yoursite.com']];
-  const maskHost = (str) => HOSTS.reduce((v, [real, shown]) => v.split(real).join(shown).split(encodeURIComponent(real)).join(encodeURIComponent(shown)), String(str));
+  const SAMPLE_DOMAIN = { es: 'tusitio.com', en: 'yoursite.com', pt: 'seusite.com', he: 'yoursite.com' };
+  const maskHost = (str) => { const d = SAMPLE_DOMAIN[state.lang] || SAMPLE_DOMAIN.en;
+    const HOSTS = [[SITE, `https://${d}`], ['https://rapyd-checkout-demo-api.store-demo-se.workers.dev', `https://api.${d}`], [location.origin, `https://${d}`]];
+    return HOSTS.reduce((v, [real, shown]) => v.split(real).join(shown).split(encodeURIComponent(real)).join(encodeURIComponent(shown)), String(str)); };
   const hlJson = (o) => esc(maskHost(JSON.stringify(o, null, 2))).replace(
     /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?)/g,
     (m, str, colon, lit, num) => str ? `<span class="${colon ? 'k' : 's'}">${str}</span>${colon || ''}` : lit ? `<span class="b">${lit}</span>` : `<span class="d">${num}</span>`);
