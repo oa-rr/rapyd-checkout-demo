@@ -686,3 +686,12 @@ test('page: the FX rate is asked as soon as FX is picked, before any payment opt
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(page, /if \(!\['sub', 'group'\]\.includes\(state\.mode\) && fxOn\(\)\) \{/);
 });
+
+test('page: the PAN-flow 3DS stays in this window (modal iframe, no new tab) and the technical view says why the demo does it and that an integrator need not', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /target = '_blank'|via === 'pan' \? 'target="_blank"'/);
+  assert.match(page, /<dialog id="tds-modal"[\s\S]*?<iframe id="tds-frame"/);
+  assert.match(page, /postMessage\(\{ tdsReturn: true \}, location\.origin\)/);
+  assert.match(page, /e\.origin === location\.origin && e\.data\?\.tdsReturn/);
+  assert.equal(page.match(/devTdsFrame: '/g)?.length, 4);
+});
