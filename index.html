@@ -783,7 +783,7 @@
 (() => {
   // Return URL loaded inside this page's 3DS modal: tell the page, which reads the payment itself, and render nothing.
   if (window.parent !== window && /[?&]estado=/.test(location.search)) {
-    try { if (window.parent.location.origin === location.origin) { ['pending3ds', 'pendingMode', 'pendingSave', 'pendingReplay'].forEach((k) => sessionStorage.removeItem(k)); window.parent.postMessage({ tdsReturn: true }, location.origin); document.body.replaceChildren(); return; } } catch {}
+    try { if (window.parent.location.origin === location.origin) { ['pending3ds', 'pendingMode', 'pendingSave', 'pendingReplay'].forEach((k) => sessionStorage.removeItem(k)); window.parent.postMessage({ tdsReturn: true, url: location.href }, location.origin); document.body.replaceChildren(); return; } } catch {}
   }
   // Sandbox backend (Cloudflare Worker). Empty = fallback to the daily config.json (Colombia only).
   const API = document.querySelector('meta[name="api-base"]')?.content || '';
@@ -1959,7 +1959,7 @@
       const req = cardInfo()?.required;
       set((req?.trace ? traceHtml(req.trace, 1, t('devRequired'), true) : '') + section(3, t('devDirectBrowser'), t('devDirectBrowserNote'), `<pre>${hlCode(`// ${t('optDirect')}\nawait fetch("/api/pagos", {\n  method: "POST",\n  body: JSON.stringify({ number, expiration_month, expiration_year, cvv, name, capture: ${state.capture}, three_ds: ${state.threeDs} }),\n});`)}</pre>`)
         + (p ? traceHtml(p.trace, 4) : '')
-        + (p?.payment?.redirect_url ? section(6, t('devDirect3ds'), state.rawCard?.ok ? t('devTdsFrame') : '', `<pre>${hlCode(`window.location.href = "${p.payment.redirect_url}";`)}</pre>`) : ''));
+        + (p?.payment?.redirect_url ? section(6, t('devDirect3ds'), state.rawCard?.ok ? t('devTdsFrame') : '', `<pre>${hlCode(state.rawCard?.ok ? tdsCode(p.payment.redirect_url, p.payment.id) : `window.location.href = "${p.payment.redirect_url}";`)}</pre>`) : ''));
       return;
     }
     if (state.mode === 'apm') {
@@ -1980,6 +1980,24 @@
       : section(3, t('devBrowser'), t('devBrowserTk'), `<pre>${hlCode(toolkitCode(c.id, state.mode === 'wallets' || state.methodKey === 'wallets'))}</pre>`)));
   }
   // Every operation on the current payment, newest first: the browser's call to your server, then Rapyd's request and response.
+  // The code the PAN flow runs for 3DS (this page's own, shortened): modal + iframe, the return page's message, the status read.
+  const tdsCode = (url, id) => `<dialog id="tds"><iframe id="tds-frame"></iframe></dialog>
+
+<script>
+  const dialog = document.querySelector("#tds"), frame = document.querySelector("#tds-frame");
+  frame.src = "${url}";
+  dialog.showModal();
+
+  // complete_payment_url loads inside the iframe and runs:
+  //   window.parent.postMessage({ tdsReturn: true, url: location.href }, location.origin);
+  window.addEventListener("message", (e) => {
+    if (e.origin === location.origin && e.data?.tdsReturn) dialog.close();
+  });
+  dialog.addEventListener("close", async () => {
+    frame.src = "about:blank";
+    const p = await fetch("/api/pagos/${id}").then((r) => r.json()); // GET /v1/payments/{id}
+  });
+<\/script>`;
   function renderAction() {
     $('#dev-action').innerHTML = state.actions.map((a) =>
       section(0, `${t('devAction')}: ${a.label}`, t('devDirectBrowser'),
@@ -3192,20 +3210,32 @@
   function openTds(e) {
     e.preventDefault();
     const d = $('#tds-modal'), f = $('#tds-frame');
-    f.src = e.currentTarget.href; d.showModal();
+    f.src = e.currentTarget.href; d.showModal(); state.tdsBack = false;
+    logEvent('3DS → dialog.showModal() + iframe.src = redirect_url', { redirect_url: f.src });
     // Rapyd's sandbox 3DS page is 640 px wide at any size: on a narrow screen the frame is zoomed out to fit, never cut.
     const k = Math.min(1, d.clientWidth / 640);
     f.style.zoom = k; f.style.height = `${Math.min(600, innerHeight - 90) / k}px`;
   }
-  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.tdsReturn) $('#tds-modal').close(); });
-  $('#tds-modal').addEventListener('close', () => { $('#tds-frame').src = 'about:blank'; refreshPan(); });
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data?.tdsReturn) return;
+    state.tdsBack = true; logEvent('message ← iframe (complete_payment_url)', { origin: e.origin, data: e.data });
+    $('#tds-modal').close();
+  });
+  $('#tds-modal').addEventListener('close', () => {
+    if (!state.tdsBack) logEvent('3DS: dialog closed (×) before Rapyd returned', undefined, true);
+    $('#tds-frame').src = 'about:blank'; refreshPan('tds');
+  });
   $('#tds-close').addEventListener('click', () => $('#tds-modal').close());
   // Back from a 3DS tab of the PAN flow: Rapyd's record says how the first payment or a no-CVV charge ended.
-  async function refreshPan() {
+  async function refreshPan(from) {
     const raw = state.rawCard, p = state.payment;
+    const record = (id, r) => { if (from !== 'tds' || !r.data?.trace) return;
+      logEvent('GET /api/pagos/{id} → GET /v1/payments/{id}', { id, status: r.data.payment?.status }, !r.ok);
+      state.actions.push({ id, label: 'GET /v1/payments/{id} (3DS)', trace: r.data.trace }); renderAction(); };
     if (!raw?.ok || state.busy) return;
     if (p?.id === raw.for && p.status === 'ACT' && p.redirect_url) {
       const r = await api(`/payments/${p.id}`).catch(() => ({ ok: false, data: {} }));
+      record(p.id, r);
       const q = r.data.payment;
       if (q?.id === p.id && q.status !== 'ACT') {
         $('#direct-next').hidden = true; setPayment(q);
@@ -3215,11 +3245,12 @@
     }
     for (const run of raw.runs.filter((x) => x.redirect && x.status === 'ACT')) {
       const r = await api(`/payments/${run.id}`).catch(() => ({ ok: false, data: {} }));
+      record(run.id, r);
       if (r.data.payment?.status && r.data.payment.status !== 'ACT') { run.status = r.data.payment.status; run.redirect = null; }
     }
     renderNrid();
   }
-  window.addEventListener('focus', refreshPan);
+  window.addEventListener('focus', () => refreshPan());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPan(); });
   $('#nrid-go').addEventListener('click', async () => {
     state.saveType = '';

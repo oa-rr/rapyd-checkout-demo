@@ -691,7 +691,16 @@ test('page: the PAN-flow 3DS stays in this window (modal iframe, no new tab) and
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /target = '_blank'|via === 'pan' \? 'target="_blank"'/);
   assert.match(page, /<dialog id="tds-modal"[\s\S]*?<iframe id="tds-frame"/);
-  assert.match(page, /postMessage\(\{ tdsReturn: true \}, location\.origin\)/);
+  assert.match(page, /postMessage\(\{ tdsReturn: true, url: location\.href \}, location\.origin\)/);
   assert.match(page, /e\.origin === location\.origin && e\.data\?\.tdsReturn/);
   assert.equal(page.match(/devTdsFrame: '/g)?.length, 4);
+});
+
+test('page: the in-page 3DS leaves its trail in the technical view (open, return message, close by the shopper, the status read with its trace, and the modal code)', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /logEvent\('3DS → dialog\.showModal\(\) \+ iframe\.src = redirect_url'/);
+  assert.match(page, /logEvent\('message ← iframe \(complete_payment_url\)'/);
+  assert.match(page, /logEvent\('3DS: dialog closed \(×\) before Rapyd returned'/);
+  assert.match(page, /state\.actions\.push\(\{ id, label: 'GET \/v1\/payments\/\{id\} \(3DS\)', trace: r\.data\.trace \}\)/);
+  assert.match(page, /state\.rawCard\?\.ok \? tdsCode\(p\.payment\.redirect_url, p\.payment\.id\)/);
 });
