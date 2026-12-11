@@ -728,3 +728,10 @@ test('page: one ordered timeline keeps every request (with its trace), Toolkit e
     assert.ok(Object.keys(TL.es.req).some((re) => new RegExp(re).test(line)), line);
   }
 });
+
+test('page: the Checkout Toolkit never mounts in the hidden save-card box (Rapyd picks #rapyd-toolkit first); "Run another test" clears the timeline', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /const scHost = document\.getElementById\('rapyd-toolkit'\); if \(scHost\) scHost\.id = 'rapyd-toolkit-off';\n\s*tk = new RapydCheckoutToolkit/);
+  assert.match(page, /\(document\.getElementById\('rapyd-toolkit'\) \|\| document\.getElementById\('rapyd-toolkit-off'\)\)\.replaceWith\(host\)/);
+  assert.match(page, /\$\('#restart'\)\.addEventListener\('click', \(\) => \{ try \{ sessionStorage\.removeItem\('devTrail'\); \} catch \{\}/);
+});
