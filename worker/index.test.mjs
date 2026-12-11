@@ -791,7 +791,16 @@ test('GET /webhooks: when the store fails the page still gets a JSON answer it m
   const r = await worker.fetch(new Request(`https://w.example/webhooks?ids=${PAY}`, { headers: { origin: 'https://oa-rr.github.io' } }), e);
   assert.equal(r.status, 503);
   assert.equal(r.headers.get('access-control-allow-origin'), 'https://oa-rr.github.io');
-  assert.equal((await r.json()).error, 'store');
+  assert.equal((await r.json()).error, 'quota', 'the free tier\'s daily limit is named, so the page can say so');
+  const e2 = { ...env, WEBHOOKS: { idFromName: () => 'hub', get: () => ({ fetch: async () => { throw new Error('boom'); } }) } };
+  assert.equal((await (await worker.fetch(new Request(`https://w.example/webhooks?ids=${PAY}`, { headers: { origin: 'https://oa-rr.github.io' } }), e2)).json()).error, 'store');
+});
+
+test('page: while the webhook store is out of its free daily quota, the webhooks box says so with the local reset time (00:00 UTC), in the four languages', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /hooksQuota = r\.data\.error === 'quota'/);
+  assert.match(html, /hooksQuota \? x\.hooksQuota\(/);
+  assert.equal(html.match(/hooksQuota: \(h\) => `[^`]*Cloudflare[^`]*`/g)?.length, 4);
 });
 
 // 11 Dec: Rapyd's save-card page failed (card_abstraction_error_description) and the page said «El pago no se completó» with the payment explanation.

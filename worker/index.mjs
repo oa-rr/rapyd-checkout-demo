@@ -514,7 +514,7 @@ export default {
         const r = await env.WEBHOOKS.get(env.WEBHOOKS.idFromName('hub')).fetch(`https://hub/list?ids=${ids.join(',')}`);
         if (!r.ok) throw new Error(`hub ${r.status}`);
         return json({ events: await r.json() }, 200, origin);
-      } catch { return json({ events: [], error: 'store' }, 503, origin); }
+      } catch (err) { return json({ events: [], error: /free tier/i.test(String(err?.message)) ? 'quota' : 'store' }, 503, origin); }
     }
 
     // Group Payments (docs: group-payments): one purchase paid by several cards; each element is a full payment object.
