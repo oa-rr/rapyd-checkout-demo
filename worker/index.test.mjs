@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { COUNTRIES, sign, maskBody, cardFirst, fxFields, fxExpiration, splitPse, buildStoredPayment, canSaveCard } from './index.mjs';
+import worker, { COUNTRIES, sign, maskBody, cardFirst, fxFields, fxExpiration, splitPse, buildStoredPayment, canSaveCard, WebhookHub } from './index.mjs';
 import { sign as nodeSign } from '../scripts/rapyd.mjs';
 
 test('Web Crypto sign() matches the Node signer (and so the docs vector)', async () => {
@@ -763,4 +763,33 @@ test('page: with "save card" on, the PAN replay box stays hidden (the card is ke
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(page, /extra, nrid: nrid \? String\(nrid\) : null, saved: !!saveType\(\), runs: \[\] \}/);
   assert.match(page, /function renderNrid\(\) \{[\s\S]{0,300}if \(raw\?\.saved\) \{ box\.hidden = true; return; \}/);
+});
+
+// Workers Free caps Durable Object SQLite at 5 M rows read a day: on 11 Dec a table scan per poll used it up and /webhooks answered 1101 (no CORS).
+test('webhook store: reads and cleanup go through indexes (no full scan of the events), on real SQLite', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:'), plans = [];
+  const sql = { exec: (q, ...p) => {
+    if (/^\s*(SELECT|DELETE)/i.test(q)) plans.push(...db.prepare('EXPLAIN QUERY PLAN ' + q).all(...p).map((r) => `${q.slice(0, 40)} → ${r.detail}`));
+    const st = db.prepare(q); const rows = /^\s*SELECT|RETURNING/i.test(q) ? st.all(...p) : (st.run(...p), []);
+    return { toArray: () => rows };
+  } };
+  const hub = new WebhookHub({ storage: { sql } });
+  const add = (ids) => hub.fetch(new Request('https://hub/add', { method: 'POST', body: JSON.stringify({ ids, type: 'T' }) }));
+  for (let i = 0; i < 30; i++) await add([`payment_${i}`, 'cus_x']);
+  const got = await (await hub.fetch(new Request('https://hub/list?ids=payment_3,payment_7'))).json();
+  assert.equal(got.length, 2);
+  db.prepare('UPDATE ev SET at = 0 WHERE seq = 1').run();
+  await add(['payment_new']);
+  assert.equal((await (await hub.fetch(new Request('https://hub/list?ids=payment_0'))).json()).length, 0, 'events older than a day are gone');
+  const scans = plans.filter((p) => /→ SCAN (ev|evid)\b(?! USING)/.test(p));
+  assert.deepEqual(scans, []);
+});
+
+test('GET /webhooks: when the store fails the page still gets a JSON answer it may read (CORS), not a bare 1101', async () => {
+  const e = { ...env, WEBHOOKS: { idFromName: () => 'hub', get: () => ({ fetch: async () => { throw new Error('Exceeded allowed rows read in Durable Objects free tier.'); } }) } };
+  const r = await worker.fetch(new Request(`https://w.example/webhooks?ids=${PAY}`, { headers: { origin: 'https://oa-rr.github.io' } }), e);
+  assert.equal(r.status, 503);
+  assert.equal(r.headers.get('access-control-allow-origin'), 'https://oa-rr.github.io');
+  assert.equal((await r.json()).error, 'store');
 });

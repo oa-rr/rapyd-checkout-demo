@@ -189,21 +189,29 @@ export function webhookIds(ev) {
   return [...out].slice(0, 12);
 }
 // Webhook store: one SQLite Durable Object (Workers Free), events kept 1 day; read only by the ids the page already knows.
+// Every read goes through an index: Workers Free allows 5 M rows read a day, and a scan per poll used them up (11 Dec).
 export class WebhookHub {
   constructor(ctx) {
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS ev (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, ids TEXT, body TEXT)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS ev_at ON ev(at)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS evid (id TEXT, seq INTEGER)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS evid_id ON evid(id, seq)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS evid_seq ON evid(seq)');
   }
   async fetch(req) {
-    const url = new URL(req.url), now = Date.now();
-    this.sql.exec('DELETE FROM ev WHERE at < ?', now - 86400000);
+    const url = new URL(req.url), since = Date.now() - 86400000;
     if (url.pathname === '/add') {
       const e = await req.json();
-      this.sql.exec('INSERT INTO ev (at, ids, body) VALUES (?, ?, ?)', now, ',' + e.ids.join(',') + ',', JSON.stringify(e));
+      // Old events go when a new one arrives (Rapyd sends few), not on every read.
+      this.sql.exec('DELETE FROM evid WHERE seq IN (SELECT seq FROM ev WHERE at < ?)', since);
+      this.sql.exec('DELETE FROM ev WHERE at < ?', since);
+      const seq = this.sql.exec('INSERT INTO ev (at, ids, body) VALUES (?, ?, ?) RETURNING seq', Date.now(), ',' + e.ids.join(',') + ',', JSON.stringify(e)).toArray()[0].seq;
+      for (const id of e.ids) this.sql.exec('INSERT INTO evid (id, seq) VALUES (?, ?)', id, seq);
       return new Response('ok');
     }
     const ids = (url.searchParams.get('ids') || '').split(',').filter((x) => ID_RE.test(x)).slice(0, 20);
-    const rows = ids.length ? this.sql.exec(`SELECT body FROM ev WHERE ${ids.map(() => 'ids LIKE ?').join(' OR ')} ORDER BY seq DESC LIMIT 50`, ...ids.map((i) => `%,${i},%`)).toArray() : [];
+    const rows = ids.length ? this.sql.exec(`SELECT body FROM ev WHERE seq IN (SELECT seq FROM evid WHERE id IN (${ids.map(() => '?').join(',')})) AND at >= ? ORDER BY seq DESC LIMIT 50`, ...ids, since).toArray() : [];
     return Response.json(rows.map((r) => JSON.parse(r.body)).reverse());
   }
 }
@@ -501,8 +509,12 @@ export default {
       const ids = String(q.ids || '').split(',').filter((x) => ID_RE.test(x)).slice(0, 20);
       if (!ids.length) return json({ error: 'bad_ids' }, 400, origin);
       if (!env.WEBHOOKS) return json({ events: [], error: 'no_store' }, 200, origin);
-      const r = await env.WEBHOOKS.get(env.WEBHOOKS.idFromName('hub')).fetch(`https://hub/list?ids=${ids.join(',')}`);
-      return json({ events: await r.json() }, 200, origin);
+      // A failing store (e.g. the free tier's daily limit) still answers with CORS, so the page reads the error instead of a blocked request.
+      try {
+        const r = await env.WEBHOOKS.get(env.WEBHOOKS.idFromName('hub')).fetch(`https://hub/list?ids=${ids.join(',')}`);
+        if (!r.ok) throw new Error(`hub ${r.status}`);
+        return json({ events: await r.json() }, 200, origin);
+      } catch { return json({ events: [], error: 'store' }, 503, origin); }
     }
 
     // Group Payments (docs: group-payments): one purchase paid by several cards; each element is a full payment object.
