@@ -484,7 +484,7 @@ export default {
       const type = /^[A-Z_]{3,60}$/.test(q.type || '') ? `&type=${q.type}` : '';
       const r = await rapyd(env, 'get', `/v1/webhooks?limit=100&from_created_at=${from}${type}`);
       const list = Array.isArray(r.data) ? r.data : [];
-      const webhooks = list.map((w) => ({ id: w.id, type: w.type, status: w.status, created_at: w.created_at,
+      const webhooks = list.map((w) => ({ id: w.token || w.id, type: w.type, status: w.status, created_at: w.created_at,
         object: webhookIds(w).slice(0, 3), attempts: (w.attempts || []).map((a) => a.http_status_code ?? null) })).sort((a, b) => b.created_at - a.created_at);
       return json({ webhooks, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
     }
