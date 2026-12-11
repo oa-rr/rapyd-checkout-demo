@@ -733,5 +733,11 @@ test('page: the Checkout Toolkit never mounts in the hidden save-card box (Rapyd
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(page, /const scHost = document\.getElementById\('rapyd-toolkit'\); if \(scHost\) scHost\.id = 'rapyd-toolkit-off';\n\s*tk = new RapydCheckoutToolkit/);
   assert.match(page, /\(document\.getElementById\('rapyd-toolkit'\) \|\| document\.getElementById\('rapyd-toolkit-off'\)\)\.replaceWith\(host\)/);
-  assert.match(page, /\$\('#restart'\)\.addEventListener\('click', \(\) => \{ try \{ sessionStorage\.removeItem\('devTrail'\); \} catch \{\}/);
+});
+
+test('page: a reload and "Run another test" start the timeline from zero; nothing in flight can save it back', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /performance\.getEntriesByType\('navigation'\)\[0\]\?\.type === 'reload'\) sessionStorage\.removeItem\('devTrail'\)/);
+  assert.match(page, /function saveTrail\(\) \{\n\s*if \(saveTrail\.off\) return;/);
+  assert.match(page, /\$\('#restart'\)\.addEventListener\('click', \(\) => \{ saveTrail\.off = true; try \{ sessionStorage\.removeItem\('devTrail'\)/);
 });
