@@ -74,6 +74,7 @@ export async function sign({ method, path, salt, timestamp, accessKey, secretKey
 }
 
 export function maskBody(b) {
+  if (Array.isArray(b?.payments)) return { ...b, payments: b.payments.map(maskBody) }; // group payments
   const f = b?.payment_method?.fields;
   if (!f?.number) return b;
   return { ...b, payment_method: { ...b.payment_method, fields: { ...f, number: f.number.slice(0, 4) + ' •••• •••• ' + f.number.slice(-4), ...(f.cvv ? { cvv: '•••' } : {}) } } };
@@ -82,7 +83,7 @@ export function maskBody(b) {
 // Sample metadata on every checkout and payment the demo creates (docs: metadata): one string, one number, one boolean.
 export const DEMO_METADATA = { demo_string: 'LATAM SE Store', demo_number: 42, demo_boolean: true };
 async function rapyd(env, method, path, payload) {
-  if (method === 'post' && ['/v1/checkout', '/v1/payments'].includes(path)) payload = { ...payload, metadata: DEMO_METADATA };
+  if (method === 'post' && ['/v1/checkout', '/v1/payments', '/v1/payments/group_payments'].includes(path)) payload = { ...payload, metadata: DEMO_METADATA };
   const body = payload && Object.keys(payload).length ? JSON.stringify(payload) : '';
   const salt = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -175,6 +176,42 @@ export function buildApmPayment({ type, required, fields, amount, currency, cust
 }
 function safeTest(re, v) { try { return new RegExp(re).test(v); } catch { return true; } }
 
+// Card fields the page may send (test cards only); the same check for every endpoint that takes a raw card.
+const validCard = (c, nrid) => /^\d{12,19}$/.test(c?.number || '') && /^\d{2}$/.test(c.expiration_month || '') && /^\d{2}$/.test(c.expiration_year || '') && (nrid || /^\d{3,4}$/.test(c.cvv || ''));
+const validExtra = (extra) => { const k = Object.keys(extra); return k.length <= 5 && !k.some((x) => CARD_BASE.includes(x) || !/^[a-z_]{1,40}$/.test(x) || typeof extra[x] !== 'string' || extra[x].length > 64); };
+// An amount the browser may pick (partial capture): positive and at most twice the cart; Rapyd checks it against the authorization.
+// Not offered: incremental authorization (is_adjustable), ERROR_NOT_CONFIGURED_FOR_ADJUSTABLE_AUTHORIZATION on this account (10 Dec).
+export const cartAmount = (v, C) => { const n = Number(v); return Number.isFinite(n) && n > 0 && n <= 2 * Math.max(C.total, FX_USD_PRICE) ? Math.round(n * 100) / 100 : null; };
+// Splits the cart for a group payment: two parts (40 % / 60 %), or three, rounded to whole units, summing to the total.
+export const splitTotal = (total, n) => { const a = Array.from({ length: n }, (_, i) => Math.floor(total * (n === 2 ? [0.4, 0.6] : [0.3, 0.3, 0.4])[i])); a[n - 1] = total - a.slice(0, -1).reduce((x, y) => x + y, 0); return a; };
+// The Rapyd object ids a webhook carries (top level of data and one level down), so the page finds the events of its own payment.
+const ID_RE = /^(payment|checkout|sub|in|gp|cus|hp_card|hp_reuse|refund|card|plan|product)_[0-9a-zA-Z]+$/;
+export function webhookIds(ev) {
+  const out = new Set();
+  const take = (v) => { if (typeof v === 'string' && ID_RE.test(v)) out.add(v); };
+  for (const v of Object.values(ev?.data || {})) { take(v); if (v && typeof v === 'object' && !Array.isArray(v)) take(v.id); }
+  return [...out].slice(0, 12);
+}
+// Webhook store: one SQLite Durable Object (Workers Free), events kept 1 day; read only by the ids the page already knows.
+export class WebhookHub {
+  constructor(ctx) {
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS ev (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, ids TEXT, body TEXT)');
+  }
+  async fetch(req) {
+    const url = new URL(req.url), now = Date.now();
+    this.sql.exec('DELETE FROM ev WHERE at < ?', now - 86400000);
+    if (url.pathname === '/add') {
+      const e = await req.json();
+      this.sql.exec('INSERT INTO ev (at, ids, body) VALUES (?, ?, ?)', now, ',' + e.ids.join(',') + ',', JSON.stringify(e));
+      return new Response('ok');
+    }
+    const ids = (url.searchParams.get('ids') || '').split(',').filter((x) => ID_RE.test(x)).slice(0, 20);
+    const rows = ids.length ? this.sql.exec(`SELECT body FROM ev WHERE ${ids.map(() => 'ids LIKE ?').join(' OR ')} ORDER BY seq DESC LIMIT 50`, ...ids.map((i) => `%,${i},%`)).toArray() : [];
+    return Response.json(rows.map((r) => JSON.parse(r.body)).reverse());
+  }
+}
+
 function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
 }
@@ -188,6 +225,19 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' } });
     if (!env.RAPYD_ACCESS_KEY || !env.RAPYD_SECRET_KEY) return json({ error: 'missing_keys' }, 500, origin);
     const url = new URL(req.url);
+    // Rapyd webhooks (docs: webhook-authentication): signature = BASE64(HMAC(url + salt + timestamp + access_key + secret_key + body)).
+    // Server to server (no CORS); only signed events are stored, so nobody else can put events in the page's viewer.
+    if (url.pathname === '/webhooks/rapyd' && req.method === 'POST') {
+      const body = await req.text();
+      if (!env.WEBHOOKS || body.length > 65536) return new Response('unavailable', { status: 503 });
+      const h = (k) => req.headers.get(k) || '';
+      const expect = await sign({ method: '', path: url.origin + url.pathname, salt: h('salt'), timestamp: h('timestamp'), accessKey: env.RAPYD_ACCESS_KEY, secretKey: env.RAPYD_SECRET_KEY, body });
+      if (!h('signature') || h('signature') !== expect) return new Response('bad signature', { status: 401 });
+      const ev = JSON.parse(body);
+      const hub = env.WEBHOOKS.get(env.WEBHOOKS.idFromName('hub'));
+      await hub.fetch('https://hub/add', { method: 'POST', body: JSON.stringify({ id: ev.id, type: ev.type, created_at: ev.created_at, received_at: Date.now(), ids: webhookIds(ev), data: ev.data }) });
+      return new Response('ok');
+    }
     const q = req.method === 'POST' ? await req.json().catch(() => ({})) : Object.fromEntries(url.searchParams);
     const country = String(q.country || 'CO').toUpperCase();
     const C = COUNTRIES[country];
@@ -318,10 +368,9 @@ export default {
       const card = q.card || {};
       // A later raw-PAN charge sends the first payment's network_reference_id instead of the CVV.
       const nrid = typeof q.network_reference_id === 'string' && /^[A-Za-z0-9*]{1,64}$/.test(q.network_reference_id) ? q.network_reference_id : null;
-      if (!/^\d{12,19}$/.test(card.number || '') || !/^\d{2}$/.test(card.expiration_month || '') || !/^\d{2}$/.test(card.expiration_year || '') || !(nrid || /^\d{3,4}$/.test(card.cvv || ''))) return json({ error: 'bad_card' }, 400, origin);
+      if (!validCard(card, nrid)) return json({ error: 'bad_card' }, 400, origin);
       const extra = q.extra && typeof q.extra === 'object' ? q.extra : {};
-      const keys = Object.keys(extra);
-      if (keys.length > 5 || keys.some((k) => CARD_BASE.includes(k) || !/^[a-z_]{1,40}$/.test(k) || typeof extra[k] !== 'string' || extra[k].length > 64)) return json({ error: 'bad_fields' }, 400, origin);
+      if (!validExtra(extra)) return json({ error: 'bad_fields' }, 400, origin);
       const r = await methodsFor(env, country);
       const cards = r.list.filter((x) => x.category === 'card');
       let type = cards.some((x) => x.type === q.type) ? q.type : defaultCardType(cards);
@@ -428,10 +477,121 @@ export default {
       return json({ payment: p.data, trace: p.trace, error: p.ok ? undefined : 'rapyd' }, p.ok ? 200 : 502, origin);
     }
 
-    // Capture, void, refund and status of a payment.
+    // Webhooks the page's own objects received (stored by POST /webhooks/rapyd).
+    if (url.pathname === '/webhooks' && req.method === 'GET') {
+      const ids = String(q.ids || '').split(',').filter((x) => ID_RE.test(x)).slice(0, 20);
+      if (!ids.length) return json({ error: 'bad_ids' }, 400, origin);
+      if (!env.WEBHOOKS) return json({ events: [], error: 'no_store' }, 200, origin);
+      const r = await env.WEBHOOKS.get(env.WEBHOOKS.idFromName('hub')).fetch(`https://hub/list?ids=${ids.join(',')}`);
+      return json({ events: await r.json() }, 200, origin);
+    }
+
+    // Group Payments (docs: group-payments): one purchase paid by several cards; each element is a full payment object.
+    if (url.pathname === '/group-payments' && req.method === 'POST') {
+      const cards = Array.isArray(q.cards) ? q.cards : [];
+      const extra = q.extra && typeof q.extra === 'object' ? q.extra : {};
+      if (cards.length < 2 || cards.length > 3 || !cards.every((c) => validCard(c)) || !validExtra(extra)) return json({ error: 'bad_card' }, 400, origin);
+      const r = await methodsFor(env, country);
+      const type = defaultCardType(r.list.filter((x) => x.category === 'card'));
+      if (!type) return json({ error: 'no_card_method' }, 502, origin);
+      const rf = await requiredFieldsFor(env, type);
+      if (!rf.ok) return json({ trace: rf.trace, error: 'rapyd' }, 502, origin);
+      const urls = { complete_payment_url: back('exito'), error_payment_url: back('error') };
+      const parts = splitTotal(C.total, cards.length);
+      const payments = [];
+      const needsCustomer = rf.data.payment_options?.some((o) => o.name === 'customer' && o.is_required);
+      for (const [i, card] of cards.entries()) {
+        let customer;
+        if (needsCustomer) {
+          const cu = await rapyd(env, 'post', '/v1/customers', { name: card.name || 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
+          if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
+          customer = cu.data.id;
+        }
+        const built = buildCardPayment({ type, required: rf.data, card, extra, threeDs: false, capture: true, amount: parts[i], currency: C.currency, customer, urls });
+        if (built.missing) return json({ error: 'missing_fields', missing: built.missing }, 400, origin);
+        payments.push({ ...built, merchant_reference_id: `store-gp-${Date.now()}-${i + 1}` });
+      }
+      const g = await rapyd(env, 'post', '/v1/payments/group_payments', { merchant_reference_id: `store-gp-${Date.now()}`, description: 'LATAM SE Store', payments });
+      return json({ group: g.data, trace: g.trace, error: g.ok ? undefined : 'rapyd' }, g.ok ? 200 : 502, origin);
+    }
+    if ((m = url.pathname.match(/^\/group-payments\/(gp_[0-9a-f]{32})(\/cancel|\/refund)?$/))) {
+      const [, id, op] = m;
+      if (!op && req.method === 'GET') {
+        const r = await rapyd(env, 'get', `/v1/payments/group_payments/${id}`);
+        return json({ group: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+      }
+      if (op === '/cancel' && req.method === 'POST') {
+        const r = await rapyd(env, 'delete', `/v1/payments/group_payments/${id}`);
+        return json({ group: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+      }
+      if (op === '/refund' && req.method === 'POST') {
+        // The whole group, at the amount Rapyd recorded for it (never an amount from the browser).
+        const cur = await rapyd(env, 'get', `/v1/payments/group_payments/${id}`);
+        if (!cur.ok) return json({ trace: cur.trace, error: 'rapyd' }, 502, origin);
+        const r = await rapyd(env, 'post', '/v1/refunds/group_payments', { group_payment: id, amount: cur.data.amount });
+        return json({ group: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+      }
+    }
+
+    // Subscriptions (Rapyd Billing, docs: subscriptions): product (services) → monthly plan at the cart price → customer →
+    // Rapyd's hosted subscription page, which collects the card (with 3DS) and bills each cycle automatically.
+    // Not by API: POST /v1/payments/subscriptions with a card creates the subscription, but its first invoice stays open and
+    // Pay Invoice answers ERROR_PAY_INVOICE (sandbox, 10 Dec: MX, AR, BR, CL, CO; also with a card saved after 3DS).
+    const billingSetup = async (traces) => {
+      const pr = await rapyd(env, 'post', '/v1/products', { name: 'LATAM SE Store – monthly plan', type: 'services' });
+      traces.push(pr.trace);
+      if (!pr.ok) return null;
+      const pl = await rapyd(env, 'post', '/v1/plans', { product: pr.data.id, currency: C.currency, amount: C.total, interval: 'month', interval_count: 1, nickname: `LATAM SE Store ${country}` });
+      traces.push(pl.trace);
+      return pl.ok ? pl.data.id : null;
+    };
+    // Hosted subscription page (docs: create-subscription-by-hosted-page): Rapyd's page collects the card.
+    if (url.pathname === '/subscription-pages' && req.method === 'POST') {
+      const traces = [];
+      const plan = await billingSetup(traces);
+      if (!plan) return json({ traces, error: 'rapyd' }, 502, origin);
+      const cu = await rapyd(env, 'post', '/v1/customers', { name: 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
+      traces.push(cu.trace);
+      if (!cu.ok) return json({ traces, error: 'rapyd' }, 502, origin);
+      const h = await rapyd(env, 'post', '/v1/checkout/subscriptions', { customer: cu.data.id, country, language: lang, billing: 'pay_automatically',
+        subscription_items: [{ plan, quantity: 1 }], complete_payment_url: back('suscripcion'), error_payment_url: back('error'),
+        // "Finish" and "Back" on Rapyd's page; without them it goes to the merchant website set in the portal (rapyd.net here).
+        complete_checkout_url: back('suscripcion'), cancel_checkout_url: back('suscripcion'),
+        page_expiration: Math.floor(Date.now() / 1000) + 24 * 3600 });
+      traces.push(h.trace);
+      return json({ id: h.data?.id, redirect_url: h.data?.redirect_url, customer: cu.data.id, traces, error: h.ok ? undefined : 'rapyd' }, h.ok ? 200 : 502, origin);
+    }
+    // The hosted subscription page returns without ids: the page asks for the customer's subscriptions (List Subscriptions).
+    if (url.pathname === '/subscriptions' && req.method === 'GET') {
+      if (!/^cus_[0-9a-f]{32}$/.test(q.customer || '')) return json({ error: 'bad_customer' }, 400, origin);
+      const r = await rapyd(env, 'get', `/v1/payments/subscriptions?customer=${q.customer}&limit=5`);
+      return json({ subscriptions: r.ok ? (r.data || []).map(({ id, status }) => ({ id, status })) : [], trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+    if ((m = url.pathname.match(/^\/subscriptions\/(sub_[0-9a-f]{32})(\/cancel)?$/))) {
+      const [, id, cancel] = m;
+      if (cancel && req.method === 'POST') {
+        const r = await rapyd(env, 'delete', `/v1/payments/subscriptions/${id}`);
+        return json({ subscription: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+      }
+      if (!cancel && req.method === 'GET') {
+        // The subscription, its invoices and the payments Rapyd made for them (List Invoices, List Payments by customer).
+        const r = await rapyd(env, 'get', `/v1/payments/subscriptions/${id}`);
+        if (!r.ok) return json({ trace: r.trace, error: 'rapyd' }, 502, origin);
+        const inv = await rapyd(env, 'get', `/v1/invoices?subscription=${id}&limit=10`);
+        const pays = r.data.customer_token ? await rapyd(env, 'get', `/v1/payments?customer=${r.data.customer_token}&limit=10`) : null;
+        const pick = (x, keys) => Object.fromEntries(keys.filter((k) => x[k] !== undefined).map((k) => [k, x[k]]));
+        return json({ subscription: r.data, trace: r.trace,
+          invoices: inv.ok ? (inv.data || []).map((x) => pick(x, ['id', 'status', 'total', 'amount_due', 'amount_paid', 'currency', 'payment', 'attempt_count', 'period_start', 'period_end', 'created_at', 'paid_at'])) : [], invoicesTrace: inv.trace,
+          payments: pays?.ok ? (pays.data || []).map((x) => pick(x, ['id', 'status', 'amount', 'currency_code', 'created_at', 'failure_code', 'failure_message', 'invoice', 'subscription'])) : [], paymentsTrace: pays?.trace }, 200, origin);
+      }
+    }
+
+    // Capture (all, or part of it with pre-authorization permissions: docs capture-payment), void, refund and status of a payment.
     if ((m = url.pathname.match(/^\/payments\/(payment_[0-9a-f]{32})\/(capture|cancel|refund)$/)) && req.method === 'POST') {
       const [, id, action] = m;
-      const r = action === 'capture' ? await rapyd(env, 'post', `/v1/payments/${id}/capture`, {})
+      const part = action === 'capture' && q.amount !== undefined ? cartAmount(q.amount, C) : undefined;
+      if (part === null) return json({ error: 'bad_amount' }, 400, origin);
+      const r = action === 'capture' ? await rapyd(env, 'post', `/v1/payments/${id}/capture`, part ? { amount: part } : {})
         : action === 'cancel' ? await rapyd(env, 'delete', `/v1/payments/${id}`)
         : await rapyd(env, 'post', '/v1/refunds', { payment: id, reason: 'Demo refund' });
       return json({ result: r.data, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);

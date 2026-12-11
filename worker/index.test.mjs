@@ -489,3 +489,114 @@ test('the protected store copy (STORE_ORIGIN) gets its own CORS origin and retur
   assert.equal(other.headers.get('access-control-allow-origin'), 'https://oa-rr.github.io');
   assert.match(sent.at(-1).checkout.complete_payment_url, /^https:\/\/oa-rr\.github\.io\/rapyd-checkout-demo\/\?/);
 });
+
+// ---- Pre-authorization, Group Payments, Subscriptions, Webhooks (10 Dec)
+const ok = (data) => new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data }));
+const PAY = 'payment_' + 'f'.repeat(32);
+const CARD4111 = { number: '4111111111111111', expiration_month: '12', expiration_year: '30', cvv: '123', name: 'John Doe' };
+
+test('partial capture sends the amount; an amount above the cart is refused without calling Rapyd', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => { sent.push({ url, body: init.body }); return ok({ id: PAY, status: 'CLO' }); };
+  await call(`/payments/${PAY}/capture`, { method: 'POST', body: JSON.stringify({ country: 'MX', amount: 300 }) });
+  assert.deepEqual(JSON.parse(sent.at(-1).body), { amount: 300 });
+  const n = sent.length;
+  for (const amount of [0, -1, 'x', COUNTRIES.MX.total * 3]) {
+    assert.equal((await call(`/payments/${PAY}/capture`, { method: 'POST', body: JSON.stringify({ country: 'MX', amount }) })).status, 400, String(amount));
+  }
+  assert.equal(sent.length, n);
+});
+
+test('group payment: the cart split across two cards, each a full payment object; amounts sum to the total', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    if (required(url)) return required(url);
+    sent.push({ url, method: init.method, body: init.body && JSON.parse(init.body) });
+    return ok(url.includes('payment_methods') ? [{ type: 'mx_visa_card', category: 'card', status: 1 }] : { id: 'gp_' + 'a'.repeat(32), status: 'ACT', payments: [] });
+  };
+  const res = await call('/group-payments', { method: 'POST', body: JSON.stringify({ country: 'MX', cards: [CARD4111, { ...CARD4111, number: '5555555555554444' }] }) });
+  assert.equal(res.status, 200);
+  const g = sent.find((x) => x.url.endsWith('/v1/payments/group_payments')).body;
+  assert.equal(g.payments.length, 2);
+  assert.equal(g.payments.reduce((s, p) => s + p.amount, 0), COUNTRIES.MX.total);
+  assert.ok(g.payments.every((p) => p.currency === 'MXN' && /_card$/.test(p.payment_method.type) && p.capture === true));
+  assert.deepEqual(g.metadata, { demo_string: 'LATAM SE Store', demo_number: 42, demo_boolean: true });
+  const text = await res.text();
+  assert.ok(!text.includes('4111111111111111') && !text.includes('5555555555554444'), text);
+  for (const cards of [[CARD4111], [CARD4111, { number: 'x' }], Array(4).fill(CARD4111)]) {
+    assert.equal((await call('/group-payments', { method: 'POST', body: JSON.stringify({ country: 'MX', cards }) })).status, 400);
+  }
+});
+
+test('group payment cancel and refund hit the group endpoints', async () => {
+  const sent = [];
+  const GP = 'gp_' + 'b'.repeat(32);
+  globalThis.fetch = async (url, init) => { sent.push({ url, method: init.method, body: init.body && JSON.parse(init.body) }); return ok({ id: GP, status: 'CAN', amount: 500 }); };
+  await call(`/group-payments/${GP}/cancel`, { method: 'POST', body: '{}' });
+  assert.equal(sent.at(-1).method, 'DELETE');
+  assert.match(sent.at(-1).url, new RegExp(`/v1/payments/group_payments/${GP}$`));
+  await call(`/group-payments/${GP}/refund`, { method: 'POST', body: JSON.stringify({ country: 'MX' }) });
+  const ref = sent.at(-1);
+  assert.match(ref.url, /\/v1\/refunds\/group_payments$/);
+  assert.equal(ref.body.group_payment, GP);
+  assert.equal(ref.body.amount, 500); // the group's own amount, read from Rapyd
+});
+
+test('hosted subscription page: product (services) → monthly plan in local currency → customer → /v1/checkout/subscriptions', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, method: init.method, body: init.body && JSON.parse(init.body) });
+    if (url.endsWith('/v1/products')) return ok({ id: 'product_1' });
+    if (url.endsWith('/v1/plans')) return ok({ id: 'plan_1' });
+    if (url.endsWith('/v1/customers')) return ok({ id: 'cus_' + 'c'.repeat(32) });
+    return ok({ id: 'hp_sub_1', redirect_url: 'https://sandboxcheckout.rapyd.net/subscription?token=hp_sub_1' });
+  };
+  const res = await call('/subscription-pages', { method: 'POST', body: JSON.stringify({ country: 'MX', lang: 'en' }) });
+  assert.equal(res.status, 200);
+  const by = (p) => sent.find((x) => x.url.endsWith(p)).body;
+  assert.equal(by('/v1/products').type, 'services');
+  assert.deepEqual([by('/v1/plans').currency, by('/v1/plans').amount, by('/v1/plans').interval, by('/v1/plans').product], ['MXN', COUNTRIES.MX.total, 'month', 'product_1']);
+  const h = by('/v1/checkout/subscriptions');
+  assert.deepEqual([h.customer, h.country, h.language, h.billing], ['cus_' + 'c'.repeat(32), 'MX', 'en', 'pay_automatically']);
+  assert.deepEqual(h.subscription_items, [{ plan: 'plan_1', quantity: 1 }]);
+  assert.match(h.complete_payment_url, /estado=suscripcion/);
+  assert.match(h.complete_checkout_url, /estado=suscripcion/);
+  const out = await res.json();
+  assert.equal(out.customer, 'cus_' + 'c'.repeat(32));
+  assert.equal(out.traces.length, 4);
+  assert.equal((await call('/subscriptions?customer=nope')).status, 400);
+});
+
+test('subscription cancel is DELETE /v1/payments/subscriptions/{id}', async () => {
+  const sent = [];
+  const SUB = 'sub_' + 'f'.repeat(32);
+  globalThis.fetch = async (url, init) => { sent.push({ url, method: init.method }); return ok({ id: SUB, status: 'canceled' }); };
+  await call(`/subscriptions/${SUB}/cancel`, { method: 'POST', body: '{}' });
+  assert.equal(sent.at(-1).method, 'DELETE');
+  assert.match(sent.at(-1).url, new RegExp(`/v1/payments/subscriptions/${SUB}$`));
+});
+
+import { webhookIds } from './index.mjs';
+test('webhook: a valid Rapyd signature is stored by the ids it carries; a bad one is refused; the page reads only its ids', async () => {
+  const stored = [];
+  const hub = { fetch: async (u, init) => {
+    const url = new URL(u);
+    if (url.pathname === '/add') { stored.push(JSON.parse(init.body)); return new Response('ok'); }
+    const ids = url.searchParams.get('ids').split(',');
+    return Response.json(stored.filter((e) => e.ids.some((i) => ids.includes(i))));
+  } };
+  const e = { ...env, WEBHOOKS: { idFromName: () => 'hub', get: () => hub } };
+  const body = JSON.stringify({ id: 'wh_1', type: 'PAYMENT_COMPLETED', data: { id: PAY, status: 'CLO', customer_token: 'cus_' + '1'.repeat(32) }, created_at: 1 });
+  const salt = 'abcdabcd', timestamp = String(Math.floor(Date.now() / 1000));
+  const whUrl = 'https://w.example/webhooks/rapyd';
+  const signature = await sign({ method: '', path: whUrl, salt, timestamp, accessKey: env.RAPYD_ACCESS_KEY, secretKey: env.RAPYD_SECRET_KEY, body });
+  const post = (sig) => worker.fetch(new Request(whUrl, { method: 'POST', headers: { salt, timestamp, signature: sig, 'content-type': 'application/json' }, body }), e);
+  assert.equal((await post('bad')).status, 401);
+  assert.equal(stored.length, 0);
+  assert.equal((await post(signature)).status, 200);
+  assert.deepEqual(stored[0].ids.sort(), [PAY, 'cus_' + '1'.repeat(32)].sort());
+  const got = await (await worker.fetch(new Request(`https://w.example/webhooks?ids=${PAY}`, { headers: { origin: 'https://oa-rr.github.io' } }), e)).json();
+  assert.equal(got.events[0].type, 'PAYMENT_COMPLETED');
+  assert.equal((await worker.fetch(new Request('https://w.example/webhooks?ids=', { headers: { origin: 'https://oa-rr.github.io' } }), e)).status, 400);
+  assert.deepEqual(webhookIds({ data: { id: 'sub_1', payment: { id: PAY }, invoice: 'in_2', x: 'nope' } }).sort(), ['in_2', PAY, 'sub_1'].sort());
+});

@@ -183,6 +183,8 @@
   .seq-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px 0; font-size: .8rem; color: #444; }
   .seq-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .seq-body { padding: 8px 12px 16px; overflow-x: auto; direction: ltr; }
+  /* Hebrew: card numbers, dates and amounts still read left to right (they were shown with the groups reversed). */
+  [dir="rtl"] input[inputmode="numeric"], [dir="rtl"] input[name="exp"], [dir="rtl"] input[type="number"] { direction: ltr; text-align: right; }
   .seq-body svg { display: block; margin: 0 auto; max-width: none; }
   .hint-panel { position: absolute; z-index: 12; top: calc(100% + 8px); inset-inline-start: 0; min-width: 260px; max-width: min(380px, 80vw); padding: 12px 14px;
     background: rgba(255,255,255,.95); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
@@ -321,6 +323,10 @@
   .ops-actions button { background: #fff; color: #000; border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 700; }
   .ops-actions button[data-op="cancel"] { background: transparent; color: #fff; border: 1px solid #777; }
   .ops-note { color: #8EE3A6; }
+  .ops-partial { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ops-partial label { display: inline-flex; gap: 6px; align-items: center; color: #ccc; font-size: .85rem; }
+  .ops-partial input { width: 7em; background: #000; color: #fff; border: 1px solid #777; border-radius: 8px; padding: 6px 8px; }
+  .ops .note { color: #aaa; font-size: .8rem; margin: 10px 0 0; }
   /* Phones with the technical view closed: the operations sit under the result, as a dark card. */
   .ops.inline { margin-top: 14px; padding: 14px 18px; border-radius: 16px; background: #151515; color: #fff; }
   .ops.inline[hidden] { display: none; }
@@ -579,6 +585,18 @@
                 </div>
               </div>
               <div class="option">
+                <label><input type="radio" name="pay" value="sub">
+                  <span><span class="option-title" id="sub-title"></span><span class="option-desc" id="sub-desc"></span></span>
+                  <span class="option-tag" data-i18n="tagHosted"></span></label>
+                <div class="option-body" data-for="sub" hidden>
+                  <p class="small-note" id="sub-scope"></p>
+                  <div data-test-cards></div>
+                  <p class="impl-note" id="sub-api"></p>
+                  <button type="button" class="btn" id="sub-go"></button>
+                  <div id="sub-out" class="sc-cards" hidden aria-live="polite"></div>
+                </div>
+              </div>
+              <div class="option">
                 <label><input type="radio" name="pay" value="one">
                   <span><span class="option-title" data-i18n="optOne"></span><span class="option-desc" data-i18n="optOneDesc"></span></span>
                   <span class="option-tag" data-i18n="tagEmbedded"></span></label>
@@ -628,6 +646,23 @@
                     <div class="full"><button type="submit" class="btn" id="direct-btn"><span data-i18n="directBtn"></span> <span class="num" data-total></span></button></div>
                   </form>
                   <p id="direct-next" hidden style="margin:14px 0 0"><a class="btn" id="direct-3ds" href="#" data-i18n="direct3dsBtn"></a></p>
+                </div>
+              </div>
+              <div class="option">
+                <label><input type="radio" name="pay" value="group">
+                  <span><span class="option-title" id="gp-title"></span><span class="option-desc" id="gp-desc"></span></span>
+                  <span class="option-tag" data-i18n="tagApi"></span></label>
+                <div class="option-body" data-for="group" hidden>
+                  <form class="card-form" id="gp-form" autocomplete="off" novalidate>
+                    <div class="full" data-test-cards></div>
+                    <p class="small-note full" id="gp-split"></p>
+                    <label class="full"><span id="gp-c1"></span><input name="n1" value="4111 1111 1111 1111" inputmode="numeric" required></label>
+                    <label class="full"><span id="gp-c2"></span><input name="n2" value="4462 0300 0000 0000" inputmode="numeric" required></label>
+                    <p class="small-note full" id="gp-same"></p>
+                    <p class="impl-note full" data-i18n="implNote"></p>
+                    <div class="full"><button type="submit" class="btn" id="gp-btn"></button></div>
+                  </form>
+                  <div id="gp-out" class="sc-cards" hidden aria-live="polite"></div>
                 </div>
               </div>
               <div class="option" id="opt-apm" hidden>
@@ -707,6 +742,7 @@
   <div class="dev-scroll">
     <div id="dev-body"></div>
     <div id="dev-action"></div>
+    <section id="dev-hooks" hidden></section>
     <section>
       <h3 data-i18n="devEvents"></h3>
       <p class="note" data-i18n="devEventsNote"></p>
@@ -1038,7 +1074,8 @@
   }
   function renderNext() {
     const box = $('#next');
-    if (msgEl.hidden || !lastMsg || lastMsg.titleKey === 'loading') { box.hidden = true; renderStored(); renderNrid(); syncFinished(); return; }
+    // Group payments and subscriptions show their own status and calls in their box.
+    if (msgEl.hidden || !lastMsg || lastMsg.titleKey === 'loading' || typeof lastMsg.titleKey === 'function') { box.hidden = true; renderStored(); renderNrid(); syncFinished(); return; }
     const N = NEXT[state.lang] || NEXT.es, p = state.payment, c = nextCase(p);
     const rows = [];
     if (p?.id) rows.push([`GET /v1/payments/${p.id}`, N.getPayment]);
@@ -1264,6 +1301,221 @@
     if (/^cus_/.test(e.detail?.customer || '')) state.sc.customer = e.detail.customer;
     scLoadCards();
   });
+  // ---- Subscriptions (Rapyd Billing, Hosted Subscription Page) and Group Payments (API).
+  // Sandbox 10 Dec: the hosted subscription page creates the subscription and pays its first invoice only in Mexico; AR, BR, CL
+  // and CO end canceled after 3DS (first invoice open), PA, PE, CR, GT, HN and SV answer "Algo salió mal". By API
+  // (POST /v1/payments/subscriptions) the first invoice stays open and Pay Invoice answers ERROR_PAY_INVOICE.
+  // Group payments: 11/11 countries, refund of the whole group too.
+  const SUB_COUNTRIES = ['MX'];
+  const XT = {
+    es: { subTitle: 'Suscripción – Hosted Subscription Page', subDesc: 'Cobro recurrente con Rapyd Billing: tu servidor crea un producto (services), un plan mensual al precio del carrito y un customer; Rapyd aloja la página donde el cliente escribe la tarjeta (con 3DS) y la cobra sola cada ciclo.',
+      subOk: (c) => `En ${c} el sandbox crea la suscripción y cobra la primera factura.`,
+      subNo: (c, l) => `No disponible en ${c}: el sandbox no completa la suscripción (en Argentina, Brasil, Chile y Colombia Rapyd la cancela después del 3DS porque no cobra la primera factura; en los demás países la página responde «Algo salió mal»). Funciona en: ${l}.`,
+      subApi: 'Por API (POST /v1/payments/subscriptions con la tarjeta) Rapyd crea la suscripción, pero en el sandbox su primera factura queda abierta y Pay Invoice responde ERROR_PAY_INVOICE. Por eso aquí se usa la página de Rapyd.',
+      subGo: 'Abrir página de suscripción', subHead: 'Suscripción', subLoading: 'Consultando la suscripción…', subNone: 'Rapyd aún no registra una suscripción para este cliente (quizá saliste de la página sin suscribirte).',
+      subLine: (id, st) => `${id} · estado: ${st}`, subPeriod: (a, b) => `Ciclo actual: ${a} → ${b}. El próximo cobro lo hace Rapyd solo al empezar el siguiente ciclo.`,
+      invoices: 'Facturas (invoice)', payments: 'Pagos del cliente', zero: 'el de 0 es la verificación de la tarjeta (3DS) que hace la página', subCancel: 'Cancelar suscripción', subRefresh: 'Actualizar',
+      subOkTitle: 'Suscripción activa', subCanTitle: 'Suscripción cancelada', subFailTitle: 'La suscripción no quedó activa',
+      gpTitle: 'Group Payments – varias tarjetas', gpDesc: 'Un pedido pagado entre varias personas o tarjetas (Rapyd admite hasta 10): tu servidor envía todos los pagos en un solo POST /v1/payments/group_payments y Rapyd los trata como un grupo, que se reembolsa o cancela entero. Tu servidor recibe los datos de tarjeta, así que exige PCI DSS.',
+      gpSplit: (a, b) => `La tarjeta 1 paga ${a} y la tarjeta 2 paga ${b} (40 % y 60 % del total).`, gpC1: 'Tarjeta 1 (persona 1)', gpC2: 'Tarjeta 2 (persona 2)',
+      gpSame: 'Vencimiento 12/30 y CVV 123 en ambas; los demás datos que pida el país se toman del formulario de Create Payment API – tarjeta.', gpBtn: 'Pagar en grupo',
+      gpHead: 'Pago en grupo', gpLine: (id, st, amt) => `${id} · estado: ${st} · ${amt}`, gpRefund: 'Reembolsar el grupo', gpCancel: 'Cancelar el grupo', gpRefunded: 'reembolsado',
+      gpCancelNote: 'Cancelar el grupo solo se puede mientras sus pagos están en ACT o ERR (por ejemplo, con una tarjeta rechazada); con todos cobrados (CLO) se reembolsa.',
+      gpOkTitle: 'Grupo pagado', gpFailTitle: 'El grupo no se pudo pagar', gpRefTitle: 'Grupo reembolsado', gpCanTitle: 'Grupo cancelado',
+      partial: 'Capturar parcial', partialLabel: 'Monto a capturar', partialNote: 'Captura parcial: un monto menor al autorizado; Rapyd libera el resto. Requiere permisos de pre-autorización (activos en este sandbox). El aumento del monto autorizado (autorización incremental) no está habilitado en esta cuenta.',
+      hooksTitle: 'Webhooks recibidos (en vivo)', hooksNote: (u) => `Rapyd los envía al endpoint del comercio. Esta demo los recibe en ${u}, verifica la firma y muestra aquí los de este pago.`,
+      hooksNone: 'Aún no llega ninguno para este pago. Si nunca llegan, falta registrar esa URL en Client Portal → Developers → Webhooks.', hooksWait: 'Aparecen cuando haya un pago, suscripción o grupo.' },
+    en: { subTitle: 'Subscription – Hosted Subscription Page', subDesc: 'Recurring billing with Rapyd Billing: your server creates a product (services), a monthly plan at the cart price and a customer; Rapyd hosts the page where the customer types the card (with 3DS) and charges it by itself every cycle.',
+      subOk: (c) => `In ${c} the sandbox creates the subscription and pays the first invoice.`,
+      subNo: (c, l) => `Not available in ${c}: the sandbox does not complete the subscription (in Argentina, Brazil, Chile and Colombia Rapyd cancels it after 3DS because the first invoice is not paid; in the other countries the page answers "Something went wrong"). Works in: ${l}.`,
+      subApi: 'By API (POST /v1/payments/subscriptions with the card) Rapyd creates the subscription, but in the sandbox its first invoice stays open and Pay Invoice answers ERROR_PAY_INVOICE. That is why this uses the Rapyd page.',
+      subGo: 'Open the subscription page', subHead: 'Subscription', subLoading: 'Reading the subscription…', subNone: 'Rapyd has no subscription for this customer yet (maybe you left the page without subscribing).',
+      subLine: (id, st) => `${id} · status: ${st}`, subPeriod: (a, b) => `Current cycle: ${a} → ${b}. Rapyd charges the next one by itself when the next cycle starts.`,
+      invoices: 'Invoices', payments: "Customer's payments", zero: 'the 0 one is the card check (3DS) the page makes', subCancel: 'Cancel subscription', subRefresh: 'Refresh',
+      subOkTitle: 'Subscription active', subCanTitle: 'Subscription canceled', subFailTitle: 'The subscription is not active',
+      gpTitle: 'Group Payments – several cards', gpDesc: 'One order paid by several people or cards (Rapyd allows up to 10): your server sends all the payments in one POST /v1/payments/group_payments and Rapyd treats them as a group, refunded or canceled as a whole. Your server receives the card data, so it requires PCI DSS.',
+      gpSplit: (a, b) => `Card 1 pays ${a} and card 2 pays ${b} (40 % and 60 % of the total).`, gpC1: 'Card 1 (person 1)', gpC2: 'Card 2 (person 2)',
+      gpSame: 'Expiry 12/30 and CVV 123 on both; any other field the country asks for is taken from the Create Payment API – card form.', gpBtn: 'Pay as a group',
+      gpHead: 'Group payment', gpLine: (id, st, amt) => `${id} · status: ${st} · ${amt}`, gpRefund: 'Refund the group', gpCancel: 'Cancel the group', gpRefunded: 'refunded',
+      gpCancelNote: 'A group can be canceled only while its payments are ACT or ERR (for example, with a declined card); once all are charged (CLO) it is refunded.',
+      gpOkTitle: 'Group paid', gpFailTitle: 'The group could not be paid', gpRefTitle: 'Group refunded', gpCanTitle: 'Group canceled',
+      partial: 'Partial capture', partialLabel: 'Amount to capture', partialNote: 'Partial capture: an amount lower than the authorization; Rapyd releases the rest. Needs pre-authorization permissions (active in this sandbox). Raising the authorized amount (incremental authorization) is not enabled on this account.',
+      hooksTitle: 'Webhooks received (live)', hooksNote: (u) => `Rapyd sends them to the merchant's endpoint. This demo receives them at ${u}, checks the signature and shows here the ones for this payment.`,
+      hooksNone: 'None for this payment yet. If they never arrive, that URL still has to be registered in Client Portal → Developers → Webhooks.', hooksWait: 'They show up once there is a payment, subscription or group.' },
+    pt: { subTitle: 'Assinatura – Hosted Subscription Page', subDesc: 'Cobrança recorrente com Rapyd Billing: seu servidor cria um produto (services), um plano mensal ao preço do carrinho e um customer; a Rapyd hospeda a página onde o cliente digita o cartão (com 3DS) e o cobra sozinha a cada ciclo.',
+      subOk: (c) => `Em ${c} o sandbox cria a assinatura e cobra a primeira fatura.`,
+      subNo: (c, l) => `Indisponível em ${c}: o sandbox não conclui a assinatura (na Argentina, Brasil, Chile e Colômbia a Rapyd a cancela após o 3DS porque não cobra a primeira fatura; nos demais países a página responde «Algo deu errado»). Funciona em: ${l}.`,
+      subApi: 'Por API (POST /v1/payments/subscriptions com o cartão) a Rapyd cria a assinatura, mas no sandbox a primeira fatura fica aberta e Pay Invoice responde ERROR_PAY_INVOICE. Por isso aqui se usa a página da Rapyd.',
+      subGo: 'Abrir página de assinatura', subHead: 'Assinatura', subLoading: 'Consultando a assinatura…', subNone: 'A Rapyd ainda não registra uma assinatura para este cliente (talvez você saiu da página sem assinar).',
+      subLine: (id, st) => `${id} · status: ${st}`, subPeriod: (a, b) => `Ciclo atual: ${a} → ${b}. A Rapyd faz a próxima cobrança sozinha quando começa o próximo ciclo.`,
+      invoices: 'Faturas (invoice)', payments: 'Pagamentos do cliente', zero: 'o de 0 é a verificação do cartão (3DS) que a página faz', subCancel: 'Cancelar assinatura', subRefresh: 'Atualizar',
+      subOkTitle: 'Assinatura ativa', subCanTitle: 'Assinatura cancelada', subFailTitle: 'A assinatura não ficou ativa',
+      gpTitle: 'Group Payments – vários cartões', gpDesc: 'Um pedido pago por várias pessoas ou cartões (a Rapyd aceita até 10): seu servidor envia todos os pagamentos em um único POST /v1/payments/group_payments e a Rapyd os trata como um grupo, reembolsado ou cancelado inteiro. Seu servidor recebe os dados do cartão, então exige PCI DSS.',
+      gpSplit: (a, b) => `O cartão 1 paga ${a} e o cartão 2 paga ${b} (40 % e 60 % do total).`, gpC1: 'Cartão 1 (pessoa 1)', gpC2: 'Cartão 2 (pessoa 2)',
+      gpSame: 'Validade 12/30 e CVV 123 nos dois; os outros dados que o país pedir vêm do formulário de Create Payment API – cartão.', gpBtn: 'Pagar em grupo',
+      gpHead: 'Pagamento em grupo', gpLine: (id, st, amt) => `${id} · status: ${st} · ${amt}`, gpRefund: 'Reembolsar o grupo', gpCancel: 'Cancelar o grupo', gpRefunded: 'reembolsado',
+      gpCancelNote: 'Só dá para cancelar o grupo enquanto os pagamentos estão em ACT ou ERR (por exemplo, com um cartão recusado); com todos cobrados (CLO) ele é reembolsado.',
+      gpOkTitle: 'Grupo pago', gpFailTitle: 'Não foi possível pagar o grupo', gpRefTitle: 'Grupo reembolsado', gpCanTitle: 'Grupo cancelado',
+      partial: 'Capturar parcial', partialLabel: 'Valor a capturar', partialNote: 'Captura parcial: um valor menor que o autorizado; a Rapyd libera o resto. Exige permissões de pré-autorização (ativas neste sandbox). O aumento do valor autorizado (autorização incremental) não está habilitado nesta conta.',
+      hooksTitle: 'Webhooks recebidos (ao vivo)', hooksNote: (u) => `A Rapyd os envia ao endpoint do comerciante. Esta demo os recebe em ${u}, verifica a assinatura e mostra aqui os deste pagamento.`,
+      hooksNone: 'Nenhum chegou ainda para este pagamento. Se nunca chegarem, falta registrar essa URL em Client Portal → Developers → Webhooks.', hooksWait: 'Aparecem quando houver um pagamento, assinatura ou grupo.' },
+    he: { subTitle: 'מנוי – Hosted Subscription Page', subDesc: 'חיוב חוזר עם Rapyd Billing: השרת שלכם יוצר מוצר (services), תוכנית חודשית במחיר העגלה ו-customer; Rapyd מארחת את הדף שבו הלקוח מקליד את הכרטיס (עם 3DS) ומחייבת אותו לבד בכל מחזור.',
+      subOk: (c) => `ב-${c} ה-sandbox יוצר את המנוי ומחייב את החשבונית הראשונה.`,
+      subNo: (c, l) => `לא זמין ב-${c}: ה-sandbox לא משלים את המנוי (בארגנטינה, ברזיל, צ׳ילה וקולומביה Rapyd מבטלת אותו אחרי 3DS כי החשבונית הראשונה לא נגבית; בשאר המדינות הדף עונה "משהו השתבש"). עובד ב: ${l}.`,
+      subApi: 'דרך API (POST /v1/payments/subscriptions עם הכרטיס) Rapyd יוצרת את המנוי, אבל ב-sandbox החשבונית הראשונה נשארת פתוחה ו-Pay Invoice עונה ERROR_PAY_INVOICE. לכן כאן משתמשים בדף של Rapyd.',
+      subGo: 'פתיחת דף המנוי', subHead: 'מנוי', subLoading: 'בודקים את המנוי…', subNone: 'ל-Rapyd עדיין אין מנוי ללקוח הזה (אולי יצאתם מהדף בלי להירשם).',
+      subLine: (id, st) => `${id} · סטטוס: ${st}`, subPeriod: (a, b) => `המחזור הנוכחי: ${a} → ${b}. את החיוב הבא Rapyd מבצעת לבד בתחילת המחזור הבא.`,
+      invoices: 'חשבוניות (invoice)', payments: 'התשלומים של הלקוח', zero: 'התשלום על 0 הוא בדיקת הכרטיס (3DS) שהדף מבצע', subCancel: 'ביטול המנוי', subRefresh: 'רענון',
+      subOkTitle: 'המנוי פעיל', subCanTitle: 'המנוי בוטל', subFailTitle: 'המנוי לא נשאר פעיל',
+      gpTitle: 'Group Payments – כמה כרטיסים', gpDesc: 'הזמנה אחת שמשלמים כמה אנשים או כרטיסים (Rapyd מאפשרת עד 10): השרת שלכם שולח את כל התשלומים ב-POST /v1/payments/group_payments אחד ו-Rapyd מטפלת בהם כקבוצה, שמוחזרת או מבוטלת כולה. השרת מקבל את נתוני הכרטיס, ולכן נדרש PCI DSS.',
+      gpSplit: (a, b) => `כרטיס 1 משלם ${a} וכרטיס 2 משלם ${b} (40 % ו-60 % מהסכום).`, gpC1: 'כרטיס 1 (אדם 1)', gpC2: 'כרטיס 2 (אדם 2)',
+      gpSame: 'תוקף 12/30 ו-CVV 123 בשניהם; שאר השדות שהמדינה מבקשת נלקחים מהטופס של Create Payment API – כרטיס.', gpBtn: 'תשלום קבוצתי',
+      gpHead: 'תשלום קבוצתי', gpLine: (id, st, amt) => `${id} · סטטוס: ${st} · ${amt}`, gpRefund: 'החזר לכל הקבוצה', gpCancel: 'ביטול הקבוצה', gpRefunded: 'הוחזר',
+      gpCancelNote: 'אפשר לבטל קבוצה רק כשהתשלומים שלה ב-ACT או ERR (למשל, כשכרטיס נדחה); כשכולם נגבו (CLO) מחזירים אותם.',
+      gpOkTitle: 'הקבוצה שולמה', gpFailTitle: 'לא ניתן היה לשלם את הקבוצה', gpRefTitle: 'הקבוצה הוחזרה', gpCanTitle: 'הקבוצה בוטלה',
+      partial: 'לכידה חלקית', partialLabel: 'סכום ללכידה', partialNote: 'לכידה חלקית: סכום נמוך מההרשאה; Rapyd משחררת את השאר. נדרשות הרשאות pre-authorization (פעילות ב-sandbox הזה). הגדלת הסכום המורשה (incremental authorization) לא מופעלת בחשבון הזה.',
+      hooksTitle: 'Webhooks שהתקבלו (בזמן אמת)', hooksNote: (u) => `Rapyd שולחת אותם ל-endpoint של בית העסק. הדמו מקבל אותם ב-${u}, בודק את החתימה ומציג כאן את אלה של התשלום הזה.`,
+      hooksNone: 'עדיין לא הגיע אף אחד לתשלום הזה. אם הם לא מגיעים בכלל, צריך לרשום את הכתובת ב-Client Portal → Developers → Webhooks.', hooksWait: 'הם מופיעים כשיש תשלום, מנוי או קבוצה.' },
+  };
+  const X = () => XT[state.lang] || XT.es;
+  const WEBHOOK_URL = 'https://rapyd-checkout-demo-api.store-demo-se.workers.dev/webhooks/rapyd';
+  const day = (s) => s ? new Date((s > 1e12 ? s : s * 1000)).toLocaleDateString(T[state.lang].html) : '—';
+  state.sub = { traces: [], customer: null, data: null, loading: false };
+  state.gp = { traces: [], group: null };
+
+  function renderSub() {
+    const x = X(), ok = SUB_COUNTRIES.includes(state.country);
+    if (state.sub.country && state.sub.country !== state.country) state.sub = { traces: [], customer: null, data: null };
+    $('#sub-title').textContent = x.subTitle; $('#sub-desc').textContent = x.subDesc; $('#sub-api').textContent = x.subApi;
+    $('#sub-scope').textContent = ok ? x.subOk(t('countries')[state.country]) : x.subNo(t('countries')[state.country], SUB_COUNTRIES.map((k) => t('countries')[k]).join(', '));
+    $('#sub-go').textContent = x.subGo; $('#sub-go').disabled = !API || !ok || state.busy;
+    const box = $('#sub-out'), d = state.sub.data;
+    if (!state.sub.customer) { box.hidden = true; return; }
+    box.hidden = false;
+    if (state.sub.loading) { box.innerHTML = `<p class="small-note">${esc(x.subLoading)}</p>`; return; }
+    if (!d) { box.innerHTML = `<h4>${esc(x.subHead)}</h4><p class="small-note">${esc(x.subNone)}</p><p><button type="button" class="btn" data-sub="refresh">${esc(x.subRefresh)}</button></p>`; }
+    else {
+      const sub = d.subscription, cur = sub.subscription_items?.data?.[0]?.plan?.currency;
+      box.innerHTML = `<h4>${esc(x.subHead)}</h4><p style="margin:0"><code>${esc(x.subLine(sub.id, sub.status))}</code></p>
+        ${sub.status === 'active' ? `<p class="small-note">${esc(x.subPeriod(day(sub.current_period_start), day(sub.current_period_end)))}</p>` : ''}
+        <p class="small-note"><strong>${esc(x.invoices)}:</strong> ${d.invoices.map((i) => `<code>${esc(i.id)}</code> ${esc(i.status)} · ${esc(money(i.total, i.currency || cur))}`).join('<br>') || '—'}</p>
+        <p class="small-note"><strong>${esc(x.payments)}:</strong> ${d.payments.map((p) => `<code>${esc(p.id)}</code> ${esc(p.status)} · ${esc(money(p.amount, p.currency_code || cur))}`).join('<br>') || '—'}${d.payments.some((p) => !p.amount) ? ` <em>(${esc(x.zero)})</em>` : ''}</p>
+        <p>${sub.status !== 'canceled' ? `<button type="button" class="btn" data-sub="cancel"${state.busy ? ' disabled' : ''}>${esc(x.subCancel)}</button> ` : ''}<button type="button" class="link-btn" data-sub="refresh">${esc(x.subRefresh)}</button></p>`;
+    }
+    box.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => (b.dataset.sub === 'cancel' ? subCancel() : subLoad())));
+  }
+  async function subLoad() {
+    const s = state.sub;
+    s.loading = true; renderSub();
+    const l = await api(`/subscriptions?customer=${s.customer}&country=${state.country}`).catch(() => ({ ok: false, data: {} }));
+    if (l.data.trace) s.traces.push(['GET /v1/payments/subscriptions?customer', l.data.trace]);
+    const id = l.data.subscriptions?.[0]?.id;
+    const r = id ? await api(`/subscriptions/${id}?country=${state.country}`).catch(() => ({ ok: false, data: {} })) : null;
+    s.loading = false;
+    if (r?.data.trace) s.traces.push(['GET /v1/payments/subscriptions/{id}', r.data.trace]);
+    if (r?.data.invoicesTrace) s.traces.push(['GET /v1/invoices?subscription', r.data.invoicesTrace]);
+    if (r?.data.paymentsTrace) s.traces.push(['GET /v1/payments?customer', r.data.paymentsTrace]);
+    s.data = r?.ok ? r.data : null;
+    const st = s.data?.subscription?.status;
+    if (st === 'active') show('ok', () => X().subOkTitle, () => ` ID: ${s.data.subscription.id}`);
+    else if (st) show(st === 'canceled' ? 'info' : 'err', () => (st === 'canceled' ? X().subCanTitle : X().subFailTitle), () => ` ID: ${s.data.subscription.id} · ${t('status')}: ${st}`);
+    renderSub(); renderDev(); renderHooks();
+  }
+  async function subCancel() {
+    const s = state.sub, id = s.data?.subscription?.id;
+    if (!id || state.busy) return;
+    state.busy = true; renderSub();
+    const r = await api(`/subscriptions/${id}/cancel`, { country: state.country }).catch(() => ({ ok: false, data: {} }));
+    state.busy = false;
+    if (r.data.trace) s.traces.push(['DELETE /v1/payments/subscriptions/{id}', r.data.trace]);
+    logEvent('DELETE /v1/payments/subscriptions/{id}', r.data.subscription ? { id: r.data.subscription.id, status: r.data.subscription.status } : { error: r.data.error }, !r.ok);
+    if (!r.ok) { show('err', 'opsFail', () => ' ' + (r.data.trace?.response?.body?.status?.message || '')); renderSub(); renderDev(); return; }
+    await subLoad();
+  }
+  $('#sub-go').addEventListener('click', async () => {
+    if (state.busy) return;
+    hideMsg(); state.busy = true; renderSub();
+    const r = await api('/subscription-pages', { country: state.country, lang: state.lang }).catch(() => ({ ok: false, data: {} }));
+    state.busy = false;
+    state.sub = { traces: (r.data.traces || []).map((tr) => [`${tr.request.method} ${tr.request.url.replace(/^https:\/\/[^/]+/, '')}`, tr]), customer: null, data: null, country: state.country };
+    renderSub(); renderDev();
+    if (!r.ok || !r.data.redirect_url) { show('err', 'apiErr', () => ' ' + (r.data.traces?.at(-1)?.response?.body?.status?.message || t('apiErrBody'))); return; }
+    try { sessionStorage.setItem('subCustomer', `${state.country}|${r.data.customer}`); } catch {}
+    location.href = r.data.redirect_url;
+  });
+
+  function renderGroup() {
+    const x = X(), c = C(), parts = [Math.floor(c.total * 0.4)]; parts.push(c.total - parts[0]);
+    $('#gp-title').textContent = x.gpTitle; $('#gp-desc').textContent = x.gpDesc;
+    $('#gp-split').textContent = x.gpSplit(money(parts[0]), money(parts[1]));
+    $('#gp-c1').textContent = x.gpC1; $('#gp-c2').textContent = x.gpC2; $('#gp-same').textContent = x.gpSame; $('#gp-btn').textContent = x.gpBtn;
+    $('#gp-btn').disabled = !API || state.busy;
+    const box = $('#gp-out'), g = state.gp.group;
+    if (!g) { box.hidden = true; return; }
+    box.hidden = false;
+    const canCancel = (g.payments || []).some((p) => ['ACT', 'ERR'].includes(p.status)) && !(g.payments || []).some((p) => p.status === 'CLO');
+    const canRefund = (g.payments || []).some((p) => p.status === 'CLO' && !p.refunded);
+    box.innerHTML = `<h4>${esc(x.gpHead)}</h4><p style="margin:0"><code>${esc(x.gpLine(g.id, g.status, money(g.amount, g.currency)))}</code></p>
+      <p class="small-note">${(g.payments || []).map((p) => `<code>${esc(p.id)}</code> ${esc(p.status)} · ${esc(money(p.amount, p.currency_code || g.currency))}${p.refunded ? ` · ${esc(x.gpRefunded)}` : ''}${p.failure_code ? ` · <code>${esc(p.failure_code)}</code>` : ''}`).join('<br>')}</p>
+      <p>${canRefund ? `<button type="button" class="btn" data-gp="refund"${state.busy ? ' disabled' : ''}>${esc(x.gpRefund)}</button> ` : ''}${canCancel ? `<button type="button" class="btn" data-gp="cancel"${state.busy ? ' disabled' : ''}>${esc(x.gpCancel)}</button>` : ''}</p>
+      <p class="small-note">${esc(x.gpCancelNote)}</p>`;
+    box.querySelectorAll('[data-gp]').forEach((b) => b.addEventListener('click', () => gpOp(b.dataset.gp)));
+  }
+  async function gpOp(op) {
+    const g = state.gp.group;
+    if (!g || state.busy) return;
+    state.busy = true; renderGroup();
+    const r = await api(`/group-payments/${g.id}/${op}`, { country: state.country }).catch(() => ({ ok: false, data: {} }));
+    if (r.data.trace) state.gp.traces.push([op === 'refund' ? 'POST /v1/refunds/group_payments' : 'DELETE /v1/payments/group_payments/{id}', r.data.trace]);
+    logEvent(op === 'refund' ? 'POST /v1/refunds/group_payments' : 'DELETE /v1/payments/group_payments/{id}', r.data.group ? { id: r.data.group.id, status: r.data.group.status } : { error: r.data.error }, !r.ok);
+    // Rapyd's answer to a group refund repeats the group; read it again for each payment's refunded flag.
+    const cur = r.ok ? await api(`/group-payments/${g.id}?country=${state.country}`).catch(() => ({ ok: false, data: {} })) : null;
+    state.busy = false;
+    if (cur?.ok) { state.gp.group = cur.data.group; state.gp.traces.push(['GET /v1/payments/group_payments/{id}', cur.data.trace]); }
+    if (!r.ok) show('err', 'opsFail', () => ' ' + (r.data.trace?.response?.body?.status?.message || ''));
+    else show('info', () => (op === 'refund' ? X().gpRefTitle : X().gpCanTitle), () => ` ID: ${g.id}`);
+    renderGroup(); renderDev();
+  }
+  $('#gp-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.busy || !API) return;
+    const f = new FormData(e.target);
+    const base = { expiration_month: '12', expiration_year: '30', cvv: '123' };
+    const cards = [['n1', 'John Doe'], ['n2', 'Jane Doe']].map(([k, name]) => ({ ...base, number: String(f.get(k)).replace(/\D/g, ''), name }));
+    const extra = Object.fromEntries([...$('#card-extra').querySelectorAll('[name]')].map((i) => [i.name, i.value.trim()]));
+    hideMsg(); resetTrail(); state.busy = true; renderGroup(); show('info', 'loading');
+    const r = await api('/group-payments', { country: state.country, lang: state.lang, cards, extra }).catch(() => ({ ok: false, data: {} }));
+    state.busy = false;
+    state.gp = { traces: r.data.trace ? [['POST /v1/payments/group_payments', r.data.trace]] : [], group: r.data.group || null };
+    logEvent('POST /v1/payments/group_payments', r.data.group ? { id: r.data.group.id, status: r.data.group.status } : { error: r.data.error }, !r.ok);
+    if (!r.ok || !r.data.group) show('err', () => X().gpFailTitle, () => ' ' + (r.data.trace?.response?.body?.status?.message || r.data.error || t('failDefault')));
+    else show(r.data.group.status === 'closed' ? 'ok' : 'info', () => X().gpOkTitle, () => ` ID: ${r.data.group.id} · ${t('status')}: ${r.data.group.status}`);
+    renderGroup(); renderDev(); renderHooks();
+  });
+
+  // ---- Webhooks of this page's own objects, read from the Worker every few seconds while the technical view is open.
+  const hookIds = () => [state.payment?.id, state.checkoutId, state.gp.group?.id, ...(state.gp.group?.payments || []).map((p) => p.id),
+    state.sub.data?.subscription?.id, state.sub.customer, state.sc?.customer].filter((v) => /^[a-z_]+_[0-9a-f]{20,}$/.test(v || '')).slice(0, 20);
+  let hooks = [], hooksKey = '';
+  function renderHooks() {
+    const box = $('#dev-hooks'), x = X(), ids = hookIds();
+    box.hidden = !API;
+    if (!API) return;
+    if (ids.join() !== hooksKey) { hooksKey = ids.join(); hooks = []; }
+    box.innerHTML = `<h3>${esc(x.hooksTitle)}</h3><p class="note">${esc(x.hooksNote(WEBHOOK_URL))}</p>` + (!ids.length ? `<p class="note">${esc(x.hooksWait)}</p>`
+      : hooks.length ? hooks.map((h) => `<div class="ev"><p style="margin:0 0 6px"><time>${esc(new Date(h.received_at).toLocaleTimeString(T[state.lang].html))}</time><strong>${esc(h.type)}</strong></p><pre>${hlJson({ id: h.data?.id, status: h.data?.status, amount: h.data?.amount, webhook_id: h.id })}</pre></div>`).join('')
+      : `<p class="note">${esc(x.hooksNone)}</p>`);
+  }
+  async function pollHooks() {
+    const ids = hookIds();
+    if (API && ids.length && document.body.classList.contains('dev-on') && !document.hidden) {
+      const r = await api(`/webhooks?ids=${ids.join(',')}`).catch(() => ({ ok: false, data: {} }));
+      if (r.ok && ids.join() === hookIds().join()) { const before = hooks.length; hooks = r.data.events || []; if (hooks.length !== before) renderHooks(); }
+    }
+    setTimeout(pollHooks, 4000);
+  }
+  setTimeout(pollHooks, 1500);
+
   // PAN + network_reference_id replays: a card type declares network_reference_id only in these countries (sandbox, 10 Dec).
   const NRID_COUNTRIES = ['AR', 'BR', 'CO', 'MX', 'PE'];
   // Options for the replayed charges (own capture, 3DS and FX) and the label of what each replay sent.
@@ -1430,7 +1682,7 @@
   function show(kind, titleKey, body) {
     lastMsg = { kind, titleKey, body };
     msgEl.className = 'msg ' + kind;
-    const s = document.createElement('strong'); s.textContent = t(titleKey);
+    const s = document.createElement('strong'); s.textContent = typeof titleKey === 'function' ? titleKey() : t(titleKey); // a function: a title of the newer sections (XT)
     msgEl.replaceChildren(s, document.createTextNode(body ? body() : ''));
     msgEl.hidden = false;
     renderNext();
@@ -1562,6 +1814,11 @@
         : section(0, '', '', `<p>${esc(SCT().devBefore)}</p>`));
       return;
     }
+    if (state.mode === 'sub' || state.mode === 'group') {
+      const tr = state.mode === 'sub' ? state.sub.traces : state.gp.traces;
+      set(tr.length ? tr.map(([title, x], i) => traceHtml(x, i * 2 + 1, title)).join('') : section(0, '', '', `<p>${esc(state.mode === 'sub' ? X().subGo : X().gpBtn)} →</p>`));
+      return;
+    }
     if (state.mode === 'plink') {
       const url = PAYMENT_LINKS[state.country]?.url;
       const portal = url ? section(0, t('devPortal'), t('devPortalNote'), `<pre>${hlCode(`<a href="${url}" target="_blank">${t('plinkPortalBtn')}</a>`)}</pre>`) : '';
@@ -1645,22 +1902,27 @@
     const canRefund = API && isCard && p.captured && p.status === 'CLO' && !p.refunded;
     const canComplete = API && isApm && p.status === 'ACT';
     ops.innerHTML = `<h3>${esc(t('opsTitle'))}</h3>
-      <p class="ops-line"><code>${esc(p.id)}</code> · ${esc(t('status'))}: <strong>${esc(p.status)}</strong>${isCard ? ` · ${esc(t('opsCaptured'))}: <strong>${p.captured ? t('yes') : t('no')}</strong>` : ''}${p.refunded ? ' · refunded' : ''}</p>
+      <p class="ops-line"><code>${esc(p.id)}</code> · ${esc(t('status'))}: <strong>${esc(p.status)}</strong>${isCard ? ` · ${esc(t('opsCaptured'))}: <strong>${p.captured ? t('yes') : t('no')}</strong>` : ''}${p.captured && p.original_amount && p.amount < p.original_amount ? ` · ${esc(money(p.amount, p.currency_code))} / ${esc(money(p.original_amount, p.currency_code))}` : ''}${p.refunded ? ' · refunded' : ''}</p>
       <div class="ops-actions">
         ${canCapture ? `<button type="button" data-op="capture">${esc(t('capture'))}</button>${canVoid ? `<button type="button" data-op="cancel">${esc(t('void'))}</button>` : ''}` : ''}
+        ${canCapture ? `<span class="ops-partial"><label><span>${esc(X().partialLabel)}</span> <input type="number" id="ops-amt" min="1" step="any" max="${esc(p.original_amount || p.amount)}" value="${esc(Math.floor((p.original_amount || p.amount) * 0.6) || '')}"></label><button type="button" data-op="partial">${esc(X().partial)}</button></span>` : ''}
         ${canRefund ? `<button type="button" data-op="refund">${esc(t('refund'))}</button>` : ''}
         ${canComplete ? `<button type="button" data-op="complete" title="${esc(t('opsApmNote'))}">${esc(t('complete'))}</button>` : ''}
         ${state.opsNote ? `<span class="ops-note">${esc(state.opsNote)}</span>` : ''}
       </div>`;
     ops.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => runOp(b.dataset.op, b.textContent)));
+    if (canCapture) ops.insertAdjacentHTML('beforeend', `<p class="note">${esc(X().partialNote)}</p>`);
   }
   async function runOp(op, label) {
     if (state.busy) return;
+    // Partial capture: the same Capture Payment call with an amount (docs: capture-payment).
+    const amount = op === 'partial' ? Number($('#ops-amt')?.value) : undefined;
+    if (op === 'partial') { if (!(amount > 0)) { $('#ops-amt')?.focus(); return; } op = 'capture'; }
     state.busy = true;
     state.opsNote = t('working'); renderOps();
-    const r = await api(`/payments/${state.payment.id}/${op}`, {}).catch(() => ({ ok: false, data: {} }));
+    const r = await api(`/payments/${state.payment.id}/${op}`, amount ? { country: state.country, amount } : {}).catch(() => ({ ok: false, data: {} }));
     state.busy = false;
-    state.actions.push({ op, id: state.payment.id, label: `${label} (${op === 'cancel' ? 'DELETE /v1/payments/{id}' : op === 'refund' ? 'POST /v1/refunds' : op === 'complete' ? 'POST /v1/payments/completePayment' : 'POST /v1/payments/{id}/capture'})`, trace: r.data.trace });
+    state.actions.push({ op, id: state.payment.id, label: `${label} (${op === 'cancel' ? 'DELETE /v1/payments/{id}' : op === 'refund' ? 'POST /v1/refunds' : op === 'complete' ? 'POST /v1/payments/completePayment' : `POST /v1/payments/{id}/capture${amount ? ` { amount: ${amount} }` : ''}`})`, trace: r.data.trace });
     renderAction();
     $('#dev-action').lastElementChild?.previousElementSibling?.previousElementSibling?.scrollIntoView({ block: 'start' });
     logEvent(`${op}`, r.data.result ? { id: r.data.result.id, status: r.data.result.status } : { error: r.data.error }, !r.ok);
@@ -1676,7 +1938,7 @@
   }
   function setPayment(p) {
     if (p?.id !== state.payment?.id) { state.actions = []; renderAction(); state.refundId = null; state.capturedHere = false; }
-    state.payment = p; state.opsNote = ''; renderOps(); renderNext();
+    state.payment = p; state.opsNote = ''; renderOps(); renderNext(); renderHooks();
   }
 
   // ---- Toolkit: one instance at a time. Each instance listens to all window messages, so the previous one must be
@@ -2136,13 +2398,15 @@
   // Rapyd developer docs behind each integration (URLs checked on docs.rapyd.net, 9 Dec 2026).
   const D = 'https://docs.rapyd.net/en/';
   const DOCS = {
+    sub: [['Subscriptions', 'subscriptions.html'], ['Hosted Subscription Checkout Page', 'hosted-subscription-checkout-page.html'], ['Create Subscription by Hosted Page', 'create-subscription-by-hosted-page.html'], ['Create Product', 'create-product.html'], ['Create Plan', 'create-plan.html'], ['Retrieve Subscription', 'retrieve-subscription.html'], ['List Invoices', 'list-invoices.html'], ['Cancel Subscription', 'cancel-subscription.html'], ['Subscription Webhooks', 'subscription-webhooks.html']],
+    group: [['Group Payments', 'group-payments.html'], ['Create Group Payment', 'create-group-payment.html'], ['Retrieve Group Payment', 'retrieve-group-payment.html'], ['Create Group Refund', 'create-group-refund.html'], ['Cancel Group Payment', 'cancel-group-payment.html'], ['Group Payment Completed Webhook', 'group-payment-completed-webhook.html']],
     savecard: [['Hosted Save Card Details Page', 'hosted-save-card-details-page.html'], ['Save Card Details with Rapyd Checkout', 'save-card-details-with-rapyd-checkout.html'], ['Create Card Token', 'create-card-token.html'], ['List Payment Methods of Customer', 'list-payment-methods-of-customer.html'], ['Create Payment', 'create-payment.html']],
     link: [['Hosted Checkout Page Integration', 'hosted-checkout-page-integration.html'], ['Save Card Details with Rapyd Checkout', 'save-card-details-with-rapyd-checkout.html'], ['Create Checkout Page', 'create-checkout-page.html'], ['Retrieve Checkout Page', 'retrieve-checkout-page.html'], ['Payment Webhooks', 'payment-webhooks.html']],
     plink: [['Create Payment Link', 'create-payment-link.html'], ['Retrieve Payment', 'retrieve-payment.html'], ['Payment Webhooks', 'payment-webhooks.html']],
     one: [['Checkout Toolkit Integration', 'checkout-toolkit-integration.html'], ['Create Checkout Page', 'create-checkout-page.html'], ['List Payment Methods by Country', 'list-payment-methods-by-country.html'], ['Retrieve Checkout Page', 'retrieve-checkout-page.html'], ['Payment Webhooks', 'payment-webhooks.html']],
     wallets: [['Checkout Toolkit Integration', 'checkout-toolkit-integration.html'], ['Google Pay', 'google-pay-.html'], ['Activating Apple Pay', 'activating-apple-pay.html']],
     per: [['Checkout Toolkit Integration', 'checkout-toolkit-integration.html'], ['Create Checkout Page', 'create-checkout-page.html'], ['List Payment Methods by Country', 'list-payment-methods-by-country.html'], ['Google Pay', 'google-pay-.html'], ['Payment Webhooks', 'payment-webhooks.html']],
-    direct: [['Card Payments', 'card-payments.html'], ['Create Payment', 'create-payment.html'], ['Card Payment With 3DS Verification', 'card-payment-with-3ds-verification.html'], ['Simulating 3DS Authentication', 'simulating-3ds-authentication.html'], ['Capture Payment', 'capture-payment.html'], ['Canceling a Payment', 'canceling-a-payment.html'], ['Create Refund', 'create-refund.html'], ['Retrieve Payment', 'retrieve-payment.html'], ['Payment With FX', 'payment-with-fx.html']],
+    direct: [['Webhook Authentication', 'webhook-authentication.html'], ['Defining a Webhook Endpoint', 'defining-a-webhook-endpoint.html'], ['Card Payments', 'card-payments.html'], ['Create Payment', 'create-payment.html'], ['Card Payment With 3DS Verification', 'card-payment-with-3ds-verification.html'], ['Simulating 3DS Authentication', 'simulating-3ds-authentication.html'], ['Capture Payment', 'capture-payment.html'], ['Canceling a Payment', 'canceling-a-payment.html'], ['Create Refund', 'create-refund.html'], ['Retrieve Payment', 'retrieve-payment.html'], ['Payment With FX', 'payment-with-fx.html']],
     apm: [['List Payment Methods by Country', 'list-payment-methods-by-country.html'], ['Get Payment Method Required Fields', 'get-payment-method-required-fields.html'], ['Create Payment', 'create-payment.html'], ['Complete Payment', 'complete-payment-363014.html'], ['Cash Payments', 'cash-payments.html'], ['Bank Transfers', 'bank-transfers.html'], ['eWallets', 'ewallets.html'], ['Payment With FX', 'payment-with-fx.html']],
   };
   const DOCS_LABEL = { es: 'Documentación de referencia', en: 'Reference documentation', pt: 'Documentação de referência', he: 'תיעוד עזר' };
@@ -2171,6 +2435,7 @@
     P: { g: 'rapyd', l: 'Rapyd\nClient Portal' },
     M: { g: 'int', l: { es: 'Comercio\n(persona)', en: 'Merchant\n(staff)', pt: 'Comerciante\n(pessoa)', he: 'בית העסק\n(אדם)' } },
     C: { g: 'rapyd', l: 'Save Card\nDetails Page' },
+    U: { g: 'rapyd', l: 'Hosted Subscription\nPage' },
     T: { g: 'rapyd', l: 'Checkout Toolkit\n(iframe)' },
     X: { g: 'third', l: { es: 'Banco / 3DS /\npunto de pago', en: 'Bank / 3DS /\npayment point', pt: 'Banco / 3DS /\nponto de pagamento', he: 'בנק / 3DS /\nנקודת תשלום' } },
   };
@@ -2179,8 +2444,8 @@
   const n = (over, l) => ({ note: over, l });
   const alt = (t, b) => ({ alt: t, b });
   const tx = (es, en, pt, he) => ({ es, en, pt, he });
-  const WEBHOOK_NOTE = tx('Webhooks: solo si configuraste un endpoint en el Client Portal (esta demo no tiene).', 'Webhooks: only if you set an endpoint in the Client Portal (this demo has none).',
-    'Webhooks: só se você configurou um endpoint no Client Portal (esta demo não tem).', 'Webhooks: רק אם הגדרתם endpoint ב-Client Portal (בדמו אין).');
+  const WEBHOOK_NOTE = tx('Webhooks: llegan al endpoint registrado en el Client Portal. Esta demo los recibe en /webhooks/rapyd, verifica la firma y los muestra en la vista técnica.', 'Webhooks: they reach the endpoint registered in the Client Portal. This demo receives them at /webhooks/rapyd, checks the signature and shows them in the technical view.',
+    'Webhooks: chegam ao endpoint registrado no Client Portal. Esta demo os recebe em /webhooks/rapyd, verifica a assinatura e os mostra na visão técnica.', 'Webhooks: מגיעים ל-endpoint שנרשם ב-Client Portal. הדמו מקבל אותם ב-/webhooks/rapyd, בודק את החתימה ומציג אותם בתצוגה הטכנית.');
   // Completing a pending APM: sandbox simulation vs real payment, and expiry.
   const apmEnd = (buyerSees) => alt(tx('Pago pendiente (ACT): bancos, billeteras, efectivo', 'Pending payment (ACT): banks, wallets, cash', 'Pagamento pendente (ACT): bancos, carteiras, dinheiro', 'תשלום ממתין (ACT): בנקים, ארנקים, מזומן'), [
     { t: tx('Sandbox: simulas que el cliente pagó', 'Sandbox: you simulate the customer paying', 'Sandbox: você simula que o cliente pagou', 'Sandbox: מדמים שהלקוח שילם'), k: 'sandbox', s: [
@@ -2329,6 +2594,56 @@
         'A Rapyd não devolve o ID do pagamento à loja: veja por webhook, no Client Portal ou com GET /v1/payments?merchant_reference_id=….',
         'Rapyd לא מחזירה לחנות את מזהה התשלום: רואים אותו ב-webhook, ב-Client Portal או עם GET /v1/payments?merchant_reference_id=….')),
       apmEnd(payCode),
+      n(['S', 'R'], WEBHOOK_NOTE),
+    ] },
+    sub: { a: ['B', 'F', 'S', 'R', 'U', 'X'], s: [
+      m('B', 'F', tx('pulsa «Abrir página de suscripción»', 'clicks "Open the subscription page"', 'clica «Abrir página de assinatura»', 'לוחץ "פתיחת דף המנוי"'), { c: 'buyer' }),
+      m('F', 'S', tx('pide la página', 'asks for the page', 'pede a página', 'מבקש את הדף'), { c: 'int' }),
+      m('S', 'R', "POST /v1/products { name, type: 'services' }", { c: 'int' }),
+      m('R', 'S', '{ id: product_… }', { dash: true }),
+      m('S', 'R', "POST /v1/plans { product, currency, amount, interval: 'month' }", { c: 'int' }),
+      m('R', 'S', '{ id: plan_… }', { dash: true }),
+      m('S', 'R', 'POST /v1/customers { name, email, phone_number }', { c: 'int' }),
+      m('R', 'S', '{ id: cus_… }', { dash: true }),
+      m('S', 'R', "POST /v1/checkout/subscriptions { customer, country, language,\nbilling: 'pay_automatically', subscription_items: [{ plan, quantity }], complete_payment_url }", { c: 'int' }),
+      m('R', 'S', '{ id: hp_sub_…, redirect_url }', { dash: true }),
+      m('F', 'U', 'window.location = redirect_url', { c: 'int' }),
+      m('B', 'U', tx('escribe la tarjeta (y cuotas si el país las pide) y pulsa «Suscribir»', 'types the card (and installments if the country asks) and clicks "Subscribe"', 'digita o cartão (e parcelas se o país pedir) e clica «Assinar»', 'מקליד את הכרטיס (ותשלומים אם המדינה מבקשת) ולוחץ "הרשמה"'), { c: 'buyer' }),
+      m('U', 'X', tx('verificación de 0 con 3DS', '0-amount check with 3DS', 'verificação de 0 com 3DS', 'בדיקה על 0 עם 3DS'), { c: 'rapyd' }),
+      n(['R'], tx('crea la suscripción y la factura del primer ciclo; la cobra con la tarjeta', 'creates the subscription and the first cycle invoice; charges it to the card', 'cria a assinatura e a fatura do primeiro ciclo; cobra no cartão', 'יוצרת את המנוי ואת החשבונית של המחזור הראשון; מחייבת את הכרטיס')),
+      m('R', 'S', 'webhooks INVOICE_CREATED, PAYMENT_COMPLETED, SUBSCRIPTION_UPDATED…', { hook: true }),
+      m('U', 'F', tx('página de agradecimiento → complete_payment_url', 'thank-you page → complete_payment_url', 'página de agradecimento → complete_payment_url', 'דף תודה ← complete_payment_url'), { c: 'rapyd' }),
+      confirm('GET /v1/payments/subscriptions?customer=cus_… → GET /v1/invoices?subscription=sub_…'),
+      alt(tx('Cada ciclo siguiente', 'Every following cycle', 'Cada ciclo seguinte', 'כל מחזור נוסף'), [
+        { t: tx('Rapyd cobra solo', 'Rapyd charges by itself', 'A Rapyd cobra sozinha', 'Rapyd מחייבת לבד'), s: [
+          m('R', 'S', 'webhook NEW_CYCLE_STARTED, INVOICE_CREATED', { hook: true }),
+          m('R', 'S', tx('webhook PAYMENT_COMPLETED (o SUBSCRIPTION_PAST_DUE si falla)', 'webhook PAYMENT_COMPLETED (or SUBSCRIPTION_PAST_DUE if it fails)', 'webhook PAYMENT_COMPLETED (ou SUBSCRIPTION_PAST_DUE se falhar)', 'webhook PAYMENT_COMPLETED (או SUBSCRIPTION_PAST_DUE אם נכשל)'), { hook: true }),
+        ] },
+        { t: tx('El comercio la cancela', 'The merchant cancels it', 'O comerciante cancela', 'בית העסק מבטל'), s: [
+          m('S', 'R', 'DELETE /v1/payments/subscriptions/{id}', { c: 'int' }),
+          m('R', 'S', "{ status: 'canceled' } + webhook SUBSCRIPTION_CANCELED", { dash: true }),
+        ] },
+      ]),
+      n(['S', 'R'], tx('Sandbox 10 dic: completa solo en México. Por API (POST /v1/payments/subscriptions) la primera factura queda abierta (ERROR_PAY_INVOICE).', 'Sandbox 10 Dec: completes only in Mexico. By API (POST /v1/payments/subscriptions) the first invoice stays open (ERROR_PAY_INVOICE).', 'Sandbox 10 dez: conclui só no México. Por API (POST /v1/payments/subscriptions) a primeira fatura fica aberta (ERROR_PAY_INVOICE).', 'Sandbox 10 בדצמבר: מושלם רק במקסיקו. דרך API (POST /v1/payments/subscriptions) החשבונית הראשונה נשארת פתוחה (ERROR_PAY_INVOICE).')),
+    ] },
+    group: { a: ['B', 'F', 'S', 'R', 'X'], s: [
+      m('B', 'F', tx('dos personas escriben su tarjeta y pulsan «Pagar en grupo»', 'two people type their card and click "Pay as a group"', 'duas pessoas digitam o cartão e clicam «Pagar em grupo»', 'שני אנשים מקלידים כרטיס ולוחצים "תשלום קבוצתי"'), { c: 'buyer' }),
+      m('F', 'S', tx('envía las dos tarjetas (servidor PCI DSS)', 'sends both cards (PCI DSS server)', 'envia os dois cartões (servidor PCI DSS)', 'שולח את שני הכרטיסים (שרת PCI DSS)'), { c: 'int' }),
+      m('S', 'R', 'GET /v1/payment_methods/{type}/required_fields', { c: 'int' }),
+      m('S', 'R', 'POST /v1/payments/group_payments { merchant_reference_id, metadata,\npayments: [{ amount, currency, payment_method: { type, fields }, capture }, { … }] }', { c: 'int' }),
+      m('R', 'X', tx('autoriza cada tarjeta', 'authorizes each card', 'autoriza cada cartão', 'מאשר כל כרטיס'), { c: 'rapyd' }),
+      m('R', 'S', "{ id: gp_…, status: 'closed', payments: [{ id, status: CLO }, …] }", { dash: true }),
+      m('R', 'S', 'webhook GROUP_PAYMENT_COMPLETED', { hook: true }),
+      alt(tx('Después', 'Afterwards', 'Depois', 'אחר כך'), [
+        { t: tx('Reembolso de todo el grupo', 'Refund of the whole group', 'Reembolso do grupo inteiro', 'החזר לכל הקבוצה'), s: [
+          m('S', 'R', 'POST /v1/refunds/group_payments { group_payment, amount }', { c: 'int' }),
+          m('R', 'S', tx('cada pago queda refunded', 'each payment ends refunded', 'cada pagamento fica refunded', 'כל תשלום מסומן refunded'), { dash: true }),
+        ] },
+        { t: tx('Cancelar (pagos en ACT o ERR)', 'Cancel (payments ACT or ERR)', 'Cancelar (pagamentos em ACT ou ERR)', 'ביטול (תשלומים ב-ACT או ERR)'), s: [
+          m('S', 'R', 'DELETE /v1/payments/group_payments/{id}', { c: 'int' }),
+          m('R', 'S', tx('con algún pago CLO: ERROR_GROUP_PAYMENT_CAN_NOT_BE_CANCELED', 'with a CLO payment: ERROR_GROUP_PAYMENT_CAN_NOT_BE_CANCELED', 'com algum pagamento CLO: ERROR_GROUP_PAYMENT_CAN_NOT_BE_CANCELED', 'עם תשלום CLO: ERROR_GROUP_PAYMENT_CAN_NOT_BE_CANCELED'), { dash: true }),
+        ] },
+      ]),
       n(['S', 'R'], WEBHOOK_NOTE),
     ] },
     saveHosted: { a: ['B', 'F', 'S', 'R', 'C', 'H', 'X'], s: [
@@ -2538,7 +2853,7 @@
   }
   function openSeq(key) {
     const ui = SEQ_UI[state.lang] || SEQ_UI.es, d = $('#seq-modal');
-    $('#seq-title').textContent = `${ui.title} · ${{ plinkPortal: `${t('optPlink')} (Client Portal)`, plinkApi: `${t('optPlink')} (API)`, saveHosted: 'Hosted Save Card Details Page', saveToolkit: 'Save Card Details Toolkit Integration', linkSave: 'Save Card Details With Rapyd Checkout' }[key] || t({ link: 'optLink', one: 'optOne', wallets: 'optWallets', per: 'optPer', direct: 'optDirect', apm: 'optApm' }[key])}`;
+    $('#seq-title').textContent = `${ui.title} · ${{ plinkPortal: `${t('optPlink')} (Client Portal)`, plinkApi: `${t('optPlink')} (API)`, saveHosted: 'Hosted Save Card Details Page', saveToolkit: 'Save Card Details Toolkit Integration', linkSave: 'Save Card Details With Rapyd Checkout', sub: X().subTitle, group: X().gpTitle }[key] || t({ link: 'optLink', one: 'optOne', wallets: 'optWallets', per: 'optPer', direct: 'optDirect', apm: 'optApm' }[key])}`;
     $('#seq-close').setAttribute('aria-label', ui.close);
     const L = ui.legend, sw = (c, dash) => `<svg width="26" height="10" aria-hidden="true"><line x1="0" x2="26" y1="5" y2="5" stroke="${c}" stroke-width="2"${dash ? ' stroke-dasharray="5 3"' : ''}/></svg>`;
     $('#seq-legend').innerHTML = [[SEQ_COL.int, L[0]], [SEQ_COL.rapyd, L[1]], [SEQ_COL.hook, L[2], true], [SEQ_COL.sandbox, L[3]], [SEQ_COL.prod, L[4]]]
@@ -2653,7 +2968,7 @@
     await renderMethods(); // the Checkout Toolkit by category mounts under a button, so the buttons must exist first
     await renderApm();
     if (state.mode === 'link') prepareLink();
-    renderSaveCard();
+    renderSaveCard(); renderSub(); renderGroup(); renderHooks();
     if (state.mode === 'wallets') mountToolkit('card', true, false); // buttons-only fails ("Algo salió mal") when the checkout has several categories
     else if (state.mode === 'per' && state.methodKey) mountMethod(state.methodKey, false);
   }
@@ -2667,6 +2982,7 @@
     apm.key = null; state.apmTrace = null; $('#apm-result').hidden = true;
     state.country = k; save('country', k);
     state.methodKey = null; state.directTrace = null; setPayment(null); hideMsg();
+    state.gp = { traces: [], group: null };
     return refresh();
   }
 
@@ -2686,6 +3002,8 @@
     if (r.value === 'direct' && !API) show('err', 'noApi', () => ' ' + t('noApiBody'));
     if (r.value === 'apm') renderApm();
     if (r.value === 'savecard') renderSaveCard();
+    if (r.value === 'sub') renderSub();
+    if (r.value === 'group') renderGroup();
   }));
 
   // ---- Direct card payment through the Worker
@@ -2811,7 +3129,18 @@
     if (!radio.checked) { radio.checked = true; radio.dispatchEvent(new Event('change')); }
     scLoadCards().then(() => keepInView($('#sc-cards')));
   }
-  if (!back && estado !== 'tarjeta') showReturn();
+  let subSaved = null;
+  try { subSaved = sessionStorage.getItem('subCustomer'); } catch {}
+  const [subCountry, subCus] = (subSaved || '').split('|');
+  const subBack = estado === 'suscripcion' && /^cus_[0-9a-f]{32}$/.test(subCus || '') && subCountry === state.country;
+  if (subBack) {
+    // Rapyd's page returns without ids: the subscription is found by the customer the page was created for.
+    Object.assign(state.sub, { customer: subCus, country: subCountry });
+    const radio = document.querySelector('input[name="pay"][value="sub"]');
+    radio.checked = true; radio.dispatchEvent(new Event('change'));
+    subLoad().then(() => keepInView($('#sub-out')));
+  }
+  if (!back && estado !== 'tarjeta' && !subBack) showReturn();
 
   $('#restart').addEventListener('click', () => { location.href = `${location.pathname}?lang=${state.lang}&country=${state.country}`; });
   const ready = fetch('config.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((c) => { if (c?.langs) cfg = c; }).catch(() => {});

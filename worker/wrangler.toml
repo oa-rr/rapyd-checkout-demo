@@ -7,3 +7,12 @@ preview_urls = false
 [vars]
 # The password-protected store copy (site/): its own CORS origin and return URLs.
 STORE_ORIGIN = "https://latam-store.store-demo-se.workers.dev"
+
+# Webhook store for the live viewer: one SQLite Durable Object (available on Workers Free).
+[[durable_objects.bindings]]
+name = "WEBHOOKS"
+class_name = "WebhookHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WebhookHub"]
