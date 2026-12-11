@@ -509,13 +509,19 @@ export default {
       const rf = await requiredFieldsFor(env, type);
       if (!rf.ok) return json({ trace: rf.trace, error: 'rapyd' }, 502, origin);
       const urls = { complete_payment_url: back('exito'), error_payment_url: back('error') };
-      const parts = splitTotal(C.total, cards.length);
+      // Optional shares chosen on the page (who pays how much); they must cover the cart exactly, in cents.
+      const cents = (v) => Math.round(v * 100);
+      const shares = q.shares === undefined ? null : Array.isArray(q.shares) && q.shares.length === cards.length
+        && q.shares.every((v) => typeof v === 'number' && v > 0 && Math.abs(cents(v) - v * 100) < 1e-6)
+        && q.shares.reduce((a, v) => a + cents(v), 0) === cents(C.total) ? q.shares : false;
+      if (shares === false) return json({ error: 'bad_shares' }, 400, origin);
+      const parts = shares || splitTotal(C.total, cards.length);
       const payments = [];
       const needsCustomer = rf.data.payment_options?.some((o) => o.name === 'customer' && o.is_required);
       for (const [i, card] of cards.entries()) {
         let customer;
         if (needsCustomer) {
-          const cu = await rapyd(env, 'post', '/v1/customers', { name: card.name || 'John Doe', email: 'john.doe@example.com', phone_number: PHONES[country] });
+          const cu = await rapyd(env, 'post', '/v1/customers', { name: card.name || 'John Doe', email: /^[^@\s]{1,40}@[^@\s]{1,40}\.[a-z]{2,10}$/i.test(q.emails?.[i] || '') ? q.emails[i] : 'john.doe@example.com', phone_number: PHONES[country] });
           if (!cu.ok) return json({ trace: cu.trace, error: 'rapyd' }, 502, origin);
           customer = cu.data.id;
         }

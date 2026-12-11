@@ -82,7 +82,7 @@
 
   /* Payment options: radio cards */
   .options { display: grid; gap: 10px; margin-top: 14px; border: 0; padding: 0; }
-  .options legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .options > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .option { border: 1px solid var(--grey-2); background: var(--white); border-radius: 12px; overflow: hidden; }
   .option:has(input:checked) { border-color: var(--black); box-shadow: inset 0 0 0 1px var(--black); }
   .option > label { display: grid; grid-template-columns: 22px 1fr auto; gap: 14px; align-items: start; padding: 16px 18px; cursor: pointer; }
@@ -121,6 +121,18 @@
   .apm-result { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--grey-2); border-radius: 10px; max-width: 60ch; }
   .apm-result ol { margin: 8px 0 0; padding-inline-start: 20px; }
   .apm-result .code { font-family: ui-monospace, monospace; font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; }
+  /* Group Payments: who pays how much, as a bar that follows the amounts typed below. */
+  .gp-intro { margin: 0; font-size: .95rem; line-height: 1.45; }
+  .gp-bar { display: flex; gap: 3px; height: 38px; border-radius: 10px; overflow: hidden; }
+  .gp-seg { display: flex; align-items: center; gap: 6px; padding: 0 10px; min-width: 0; white-space: nowrap; overflow: hidden; font-size: .8rem; transition: flex .25s ease; }
+  .gp-seg-0 { background: #000; color: #fff; }
+  .gp-seg-1 { background: #CFD4FF; color: #000; }
+  .gp-person { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 0 12px; padding: 12px 14px 14px; border: 1px solid var(--grey-2); border-radius: 14px; }
+  .gp-person legend { position: static; width: auto; height: auto; overflow: visible; clip: auto; display: flex; align-items: center; gap: 8px; padding: 0 6px; font-weight: 700; }
+  .gp-avatar { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: .8rem; }
+  .gp-amount input { font-weight: 700; font-size: 1.05rem; }
+  #gp-sum.gp-off { color: #B42318; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .gp-seg { transition: none; } }
   .test-cards { margin: 0 0 12px; border: 1px solid var(--grey-2); border-radius: 10px; max-width: 460px; font-size: .85rem; }
   .test-cards summary { cursor: pointer; padding: 8px 12px; font-weight: 700; }
   .test-cards ul { list-style: none; margin: 0; padding: 0 12px 10px; display: grid; gap: 6px; }
@@ -655,11 +667,12 @@
                 <div class="option-body" data-for="group" hidden>
                   <form class="card-form" id="gp-form" autocomplete="off" novalidate>
                     <div class="full" data-test-cards></div>
-                    <p class="small-note full" id="gp-split"></p>
-                    <label class="full"><span id="gp-c1"></span><input name="n1" value="4111 1111 1111 1111" inputmode="numeric" required></label>
-                    <label class="full"><span id="gp-c2"></span><input name="n2" value="4462 0300 0000 0000" inputmode="numeric" required></label>
-                    <p class="small-note full" id="gp-same"></p>
-                    <p class="impl-note full" data-i18n="implNote"></p>
+                    <p class="full gp-intro" id="gp-intro"></p>
+                    <div class="full gp-bar" id="gp-bar" aria-hidden="true"></div>
+                    <div class="full" id="gp-people"></div>
+                    <p class="small-note full" id="gp-sum" aria-live="polite"></p>
+                    <p class="small-note full" id="gp-extra"></p>
+                    <p class="impl-note full" id="gp-example"></p>
                     <div class="full"><button type="submit" class="btn" id="gp-btn"></button></div>
                   </form>
                   <div id="gp-out" class="sc-cards" hidden aria-live="polite"></div>
@@ -1317,8 +1330,12 @@
       invoices: 'Facturas (invoice)', payments: 'Pagos del cliente', zero: 'el de 0 es la verificación de la tarjeta (3DS) que hace la página', subCancel: 'Cancelar suscripción', subRefresh: 'Actualizar',
       subOkTitle: 'Suscripción activa', subCanTitle: 'Suscripción cancelada', subFailTitle: 'La suscripción no quedó activa',
       gpTitle: 'Group Payments – varias tarjetas', gpDesc: 'Un pedido pagado entre varias personas o tarjetas (Rapyd admite hasta 10): tu servidor envía todos los pagos en un solo POST /v1/payments/group_payments y Rapyd los trata como un grupo, que se reembolsa o cancela entero. Tu servidor recibe los datos de tarjeta, así que exige PCI DSS.',
-      gpSplit: (a, b) => `La tarjeta 1 paga ${a} y la tarjeta 2 paga ${b} (40 % y 60 % del total).`, gpC1: 'Tarjeta 1 (persona 1)', gpC2: 'Tarjeta 2 (persona 2)',
-      gpSame: 'Vencimiento 12/30 y CVV 123 en ambas; los demás datos que pida el país se toman del formulario de Create Payment API – tarjeta.', gpBtn: 'Pagar en grupo',
+      gpIntro: (t) => `Ejemplo de user journey: dos amigos dividen una compra de ${t}. Cada uno paga su parte con su tarjeta y la tienda recibe un solo pago en grupo.`,
+      gpPerson: (i) => `Persona ${i}`, gpName: 'Nombre en la tarjeta', gpEmail: 'Correo', gpCard: 'Número de tarjeta', gpExp: 'Vencimiento', gpCvv: 'CVV', gpAmount: 'Paga',
+      gpEqual: 'Dividir en partes iguales', gpSumOk: (t) => `Las partes suman ${t}, el total del pedido.`, gpSumOff: (a, t) => `Las partes suman ${a}; deben sumar ${t}.`,
+      gpExtra: 'Si el país pide más datos de la tarjeta (por ejemplo, el documento en Perú), se toman del formulario de Create Payment API – tarjeta.',
+      gpExample: 'Ejemplo de implementación con datos de prueba ya llenos. La pantalla, los textos y cómo se reparte el monto los define el integrador; Rapyd solo recibe los pagos del grupo.',
+      gpBtn: 'Pagar en grupo',
       gpHead: 'Pago en grupo', gpLine: (id, st, amt) => `${id} · estado: ${st} · ${amt}`, gpRefund: 'Reembolsar el grupo', gpCancel: 'Cancelar el grupo', gpRefunded: 'reembolsado',
       gpCancelNote: 'Cancelar el grupo solo se puede mientras sus pagos están en ACT o ERR (por ejemplo, con una tarjeta rechazada); con todos cobrados (CLO) se reembolsa.',
       gpOkTitle: 'Grupo pagado', gpFailTitle: 'El grupo no se pudo pagar', gpRefTitle: 'Grupo reembolsado', gpCanTitle: 'Grupo cancelado',
@@ -1335,8 +1352,12 @@
       invoices: 'Invoices', payments: "Customer's payments", zero: 'the 0 one is the card check (3DS) the page makes', subCancel: 'Cancel subscription', subRefresh: 'Refresh',
       subOkTitle: 'Subscription active', subCanTitle: 'Subscription canceled', subFailTitle: 'The subscription is not active',
       gpTitle: 'Group Payments – several cards', gpDesc: 'One order paid by several people or cards (Rapyd allows up to 10): your server sends all the payments in one POST /v1/payments/group_payments and Rapyd treats them as a group, refunded or canceled as a whole. Your server receives the card data, so it requires PCI DSS.',
-      gpSplit: (a, b) => `Card 1 pays ${a} and card 2 pays ${b} (40 % and 60 % of the total).`, gpC1: 'Card 1 (person 1)', gpC2: 'Card 2 (person 2)',
-      gpSame: 'Expiry 12/30 and CVV 123 on both; any other field the country asks for is taken from the Create Payment API – card form.', gpBtn: 'Pay as a group',
+      gpIntro: (t) => `Sample user journey: two friends split a ${t} purchase. Each pays their share with their own card and the store gets a single group payment.`,
+      gpPerson: (i) => `Person ${i}`, gpName: 'Name on card', gpEmail: 'Email', gpCard: 'Card number', gpExp: 'Expiry', gpCvv: 'CVV', gpAmount: 'Pays',
+      gpEqual: 'Split equally', gpSumOk: (t) => `The shares add up to ${t}, the order total.`, gpSumOff: (a, t) => `The shares add up to ${a}; they must add up to ${t}.`,
+      gpExtra: 'If the country asks for more card data (for example, the ID in Peru), it is taken from the Create Payment API – card form.',
+      gpExample: 'Sample implementation with test data already filled in. The screen, the copy and how the amount is split are up to the integrator; Rapyd only receives the group\'s payments.',
+      gpBtn: 'Pay as a group',
       gpHead: 'Group payment', gpLine: (id, st, amt) => `${id} · status: ${st} · ${amt}`, gpRefund: 'Refund the group', gpCancel: 'Cancel the group', gpRefunded: 'refunded',
       gpCancelNote: 'A group can be canceled only while its payments are ACT or ERR (for example, with a declined card); once all are charged (CLO) it is refunded.',
       gpOkTitle: 'Group paid', gpFailTitle: 'The group could not be paid', gpRefTitle: 'Group refunded', gpCanTitle: 'Group canceled',
@@ -1353,8 +1374,12 @@
       invoices: 'Faturas (invoice)', payments: 'Pagamentos do cliente', zero: 'o de 0 é a verificação do cartão (3DS) que a página faz', subCancel: 'Cancelar assinatura', subRefresh: 'Atualizar',
       subOkTitle: 'Assinatura ativa', subCanTitle: 'Assinatura cancelada', subFailTitle: 'A assinatura não ficou ativa',
       gpTitle: 'Group Payments – vários cartões', gpDesc: 'Um pedido pago por várias pessoas ou cartões (a Rapyd aceita até 10): seu servidor envia todos os pagamentos em um único POST /v1/payments/group_payments e a Rapyd os trata como um grupo, reembolsado ou cancelado inteiro. Seu servidor recebe os dados do cartão, então exige PCI DSS.',
-      gpSplit: (a, b) => `O cartão 1 paga ${a} e o cartão 2 paga ${b} (40 % e 60 % do total).`, gpC1: 'Cartão 1 (pessoa 1)', gpC2: 'Cartão 2 (pessoa 2)',
-      gpSame: 'Validade 12/30 e CVV 123 nos dois; os outros dados que o país pedir vêm do formulário de Create Payment API – cartão.', gpBtn: 'Pagar em grupo',
+      gpIntro: (t) => `Exemplo de user journey: dois amigos dividem uma compra de ${t}. Cada um paga a sua parte com o seu cartão e a loja recebe um único pagamento em grupo.`,
+      gpPerson: (i) => `Pessoa ${i}`, gpName: 'Nome no cartão', gpEmail: 'E-mail', gpCard: 'Número do cartão', gpExp: 'Validade', gpCvv: 'CVV', gpAmount: 'Paga',
+      gpEqual: 'Dividir em partes iguais', gpSumOk: (t) => `As partes somam ${t}, o total do pedido.`, gpSumOff: (a, t) => `As partes somam ${a}; devem somar ${t}.`,
+      gpExtra: 'Se o país pedir mais dados do cartão (por exemplo, o documento no Peru), eles vêm do formulário de Create Payment API – cartão.',
+      gpExample: 'Exemplo de implementação com dados de teste já preenchidos. A tela, os textos e como o valor é dividido são definidos pelo integrador; a Rapyd só recebe os pagamentos do grupo.',
+      gpBtn: 'Pagar em grupo',
       gpHead: 'Pagamento em grupo', gpLine: (id, st, amt) => `${id} · status: ${st} · ${amt}`, gpRefund: 'Reembolsar o grupo', gpCancel: 'Cancelar o grupo', gpRefunded: 'reembolsado',
       gpCancelNote: 'Só dá para cancelar o grupo enquanto os pagamentos estão em ACT ou ERR (por exemplo, com um cartão recusado); com todos cobrados (CLO) ele é reembolsado.',
       gpOkTitle: 'Grupo pago', gpFailTitle: 'Não foi possível pagar o grupo', gpRefTitle: 'Grupo reembolsado', gpCanTitle: 'Grupo cancelado',
@@ -1371,8 +1396,12 @@
       invoices: 'חשבוניות (invoice)', payments: 'התשלומים של הלקוח', zero: 'התשלום על 0 הוא בדיקת הכרטיס (3DS) שהדף מבצע', subCancel: 'ביטול המנוי', subRefresh: 'רענון',
       subOkTitle: 'המנוי פעיל', subCanTitle: 'המנוי בוטל', subFailTitle: 'המנוי לא נשאר פעיל',
       gpTitle: 'Group Payments – כמה כרטיסים', gpDesc: 'הזמנה אחת שמשלמים כמה אנשים או כרטיסים (Rapyd מאפשרת עד 10): השרת שלכם שולח את כל התשלומים ב-POST /v1/payments/group_payments אחד ו-Rapyd מטפלת בהם כקבוצה, שמוחזרת או מבוטלת כולה. השרת מקבל את נתוני הכרטיס, ולכן נדרש PCI DSS.',
-      gpSplit: (a, b) => `כרטיס 1 משלם ${a} וכרטיס 2 משלם ${b} (40 % ו-60 % מהסכום).`, gpC1: 'כרטיס 1 (אדם 1)', gpC2: 'כרטיס 2 (אדם 2)',
-      gpSame: 'תוקף 12/30 ו-CVV 123 בשניהם; שאר השדות שהמדינה מבקשת נלקחים מהטופס של Create Payment API – כרטיס.', gpBtn: 'תשלום קבוצתי',
+      gpIntro: (t) => `דוגמה ל-user journey: שני חברים מתחלקים ברכישה של ${t}. כל אחד משלם את חלקו בכרטיס שלו, והחנות מקבלת תשלום קבוצתי אחד.`,
+      gpPerson: (i) => `אדם ${i}`, gpName: 'השם על הכרטיס', gpEmail: 'אימייל', gpCard: 'מספר כרטיס', gpExp: 'תוקף', gpCvv: 'CVV', gpAmount: 'משלם',
+      gpEqual: 'חלוקה שווה', gpSumOk: (t) => `החלקים מסתכמים ב-${t}, סכום ההזמנה.`, gpSumOff: (a, t) => `החלקים מסתכמים ב-${a}; הם צריכים להסתכם ב-${t}.`,
+      gpExtra: 'אם המדינה מבקשת עוד פרטי כרטיס (למשל תעודה מזהה בפרו), הם נלקחים מהטופס של Create Payment API – כרטיס.',
+      gpExample: 'דוגמת מימוש עם נתוני בדיקה שכבר מולאו. המסך, הטקסטים ואופן חלוקת הסכום נקבעים על ידי המשלב; Rapyd רק מקבלת את תשלומי הקבוצה.',
+      gpBtn: 'תשלום קבוצתי',
       gpHead: 'תשלום קבוצתי', gpLine: (id, st, amt) => `${id} · סטטוס: ${st} · ${amt}`, gpRefund: 'החזר לכל הקבוצה', gpCancel: 'ביטול הקבוצה', gpRefunded: 'הוחזר',
       gpCancelNote: 'אפשר לבטל קבוצה רק כשהתשלומים שלה ב-ACT או ERR (למשל, כשכרטיס נדחה); כשכולם נגבו (CLO) מחזירים אותם.',
       gpOkTitle: 'הקבוצה שולמה', gpFailTitle: 'לא ניתן היה לשלם את הקבוצה', gpRefTitle: 'הקבוצה הוחזרה', gpCanTitle: 'הקבוצה בוטלה',
@@ -1448,11 +1477,46 @@
     location.href = r.data.redirect_url;
   });
 
+  // Sample people for the split (fictitious data, Rapyd's documented approved test cards); amounts start split equally.
+  const GP_PEOPLE = [{ name: 'Ana Gómez', email: 'ana.gomez@example.com', number: '4111 1111 1111 1111' }, { name: 'Luis Pérez', email: 'luis.perez@example.com', number: '4462 0300 0000 0000' }];
+  let gpKey = '';
+  const gpCents = (cur) => NO_DECIMALS.includes(cur) ? 1 : 100;
+  const gpEqual = () => { const c = C(), k = gpCents(c.currency), a = Math.floor(c.total * k / 2) / k; return [a, Math.round((c.total - a) * k) / k]; };
+  const gpShares = () => [...$('#gp-people').querySelectorAll('input[name=amount]')].map((i) => Number(String(i.value).replace(',', '.')));
+  function gpCheck() {
+    const c = C(), k = gpCents(c.currency), sh = gpShares(), sum = Math.round(sh.reduce((a, v) => a + (v || 0), 0) * k) / k;
+    const ok = sh.every((v) => v > 0 && Math.abs(Math.round(v * k) - v * k) < 1e-6) && Math.round(sum * k) === Math.round(c.total * k);
+    const x = X(), sumEl = $('#gp-sum');
+    sumEl.textContent = ok ? x.gpSumOk(money(c.total)) : x.gpSumOff(money(sum), money(c.total));
+    sumEl.classList.toggle('gp-off', !ok);
+    $('#gp-bar').innerHTML = sh.map((v, i) => `<span style="flex:${Math.max(v, 0) || 0.0001}" class="gp-seg gp-seg-${i}"><b>${esc(GP_PEOPLE[i].name.split(' ')[0])}</b> ${esc(money(Math.max(v, 0) || 0))}</span>`).join('');
+    return ok;
+  }
+  function gpForm() {
+    const x = X(), c = C(), key = [state.country, state.lang].join();
+    $('#gp-intro').textContent = x.gpIntro(money(c.total)); $('#gp-extra').textContent = x.gpExtra; $('#gp-example').textContent = x.gpExample;
+    if (key === gpKey) return;
+    const keep = gpKey.split(',')[0] === state.country ? [...$('#gp-people').querySelectorAll('.gp-person')].map((f) => Object.fromEntries([...f.querySelectorAll('input')].map((i) => [i.name, i.value]))) : null;
+    gpKey = key;
+    const eq = gpEqual();
+    $('#gp-people').innerHTML = GP_PEOPLE.map((d, i) => { const v = keep?.[i] || { ...d, exp: '12/30', cvv: '123', amount: String(eq[i]) }; return `
+      <fieldset class="gp-person">
+        <legend><span class="gp-avatar gp-seg-${i}" aria-hidden="true">${esc(d.name[0])}</span>${esc(x.gpPerson(i + 1))}</legend>
+        <label class="full"><span>${esc(x.gpName)}</span><input name="name" value="${esc(v.name)}" autocomplete="off" required></label>
+        <label class="full"><span>${esc(x.gpEmail)}</span><input name="email" type="email" value="${esc(v.email)}" autocomplete="off"></label>
+        <label class="full"><span>${esc(x.gpCard)}</span><input name="number" value="${esc(v.number)}" inputmode="numeric" required></label>
+        <label><span>${esc(x.gpExp)}</span><input name="exp" value="${esc(v.exp)}" placeholder="MM/AA" required></label>
+        <label><span>${esc(x.gpCvv)}</span><input name="cvv" value="${esc(v.cvv)}" inputmode="numeric" required></label>
+        <label class="full gp-amount"><span>${esc(x.gpAmount)} (${esc(c.currency)})</span><input name="amount" type="number" min="0" step="${NO_DECIMALS.includes(c.currency) ? 1 : 0.01}" value="${esc(v.amount)}" required></label>
+      </fieldset>`; }).join('') + `<button type="button" class="link-btn" id="gp-equal">${esc(x.gpEqual)}</button>`;
+    $('#gp-people').querySelectorAll('input[name=amount]').forEach((i) => i.addEventListener('input', gpCheck));
+    $('#gp-equal').addEventListener('click', () => { const eq2 = gpEqual(); $('#gp-people').querySelectorAll('input[name=amount]').forEach((i, n) => { i.value = String(eq2[n]); }); gpCheck(); });
+    gpCheck();
+  }
   function renderGroup() {
-    const x = X(), c = C(), parts = [Math.floor(c.total * 0.4)]; parts.push(c.total - parts[0]);
-    $('#gp-title').textContent = x.gpTitle; $('#gp-desc').textContent = x.gpDesc;
-    $('#gp-split').textContent = x.gpSplit(money(parts[0]), money(parts[1]));
-    $('#gp-c1').textContent = x.gpC1; $('#gp-c2').textContent = x.gpC2; $('#gp-same').textContent = x.gpSame; $('#gp-btn').textContent = x.gpBtn;
+    const x = X();
+    $('#gp-title').textContent = x.gpTitle; $('#gp-desc').textContent = x.gpDesc; $('#gp-btn').textContent = x.gpBtn;
+    gpForm();
     $('#gp-btn').disabled = !API || state.busy;
     const box = $('#gp-out'), g = state.gp.group;
     if (!g) { box.hidden = true; return; }
@@ -1483,12 +1547,13 @@
   $('#gp-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (state.busy || !API) return;
-    const f = new FormData(e.target);
-    const base = { expiration_month: '12', expiration_year: '30', cvv: '123' };
-    const cards = [['n1', 'John Doe'], ['n2', 'Jane Doe']].map(([k, name]) => ({ ...base, number: String(f.get(k)).replace(/\D/g, ''), name }));
+    if (!gpCheck()) { $('#gp-sum').focus?.(); return; }
+    const people = [...$('#gp-people').querySelectorAll('.gp-person')].map((f) => Object.fromEntries([...f.querySelectorAll('input')].map((i) => [i.name, i.value.trim()])));
+    const cards = people.map((p) => { const [mm = '', yy = ''] = p.exp.split('/').map((v) => v.replace(/\D/g, '')); return { number: p.number.replace(/\D/g, ''), expiration_month: mm.padStart(2, '0'), expiration_year: yy.slice(-2), cvv: p.cvv.replace(/\D/g, ''), name: p.name }; });
+    const shares = gpShares(), emails = people.map((p) => p.email);
     const extra = Object.fromEntries([...$('#card-extra').querySelectorAll('[name]')].map((i) => [i.name, i.value.trim()]));
     hideMsg(); resetTrail(); state.busy = true; renderGroup(); show('info', 'loading');
-    const r = await api('/group-payments', { country: state.country, lang: state.lang, cards, extra }).catch(() => ({ ok: false, data: {} }));
+    const r = await api('/group-payments', { country: state.country, lang: state.lang, cards, shares, emails, extra }).catch(() => ({ ok: false, data: {} }));
     state.busy = false;
     state.gp = { traces: r.data.trace ? [['POST /v1/payments/group_payments', r.data.trace]] : [], group: r.data.group || null };
     logEvent('POST /v1/payments/group_payments', r.data.group ? { id: r.data.group.id, status: r.data.group.status } : { error: r.data.error }, !r.ok);

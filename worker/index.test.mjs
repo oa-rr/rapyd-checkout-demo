@@ -616,3 +616,21 @@ test('GET /webhooks/sent lists Rapyd webhooks with only type, status and attempt
   assert.deepEqual([w.type, w.status, w.object[0], w.attempts[0]], ['PAYMENT_COMPLETED', 'ERR', PAY, '401']);
   assert.ok(!text.includes('x@y.z') && !text.includes('secret body') && !text.includes('rsk_test'));
 });
+
+test('group payment: each person pays the share the page sends; shares must be positive and sum to the cart', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    if (required(url)) return required(url);
+    sent.push({ url, body: init.body && JSON.parse(init.body) });
+    return ok(url.includes('payment_methods') ? [{ type: 'mx_visa_card', category: 'card', status: 1 }] : { id: 'gp_' + 'a'.repeat(32), status: 'ACT', payments: [] });
+  };
+  const cards = [{ ...CARD4111, name: 'Ana Gómez' }, { ...CARD4111, number: '5555555555554444', name: 'Luis Pérez' }];
+  const T = COUNTRIES.MX.total;
+  assert.equal((await call('/group-payments', { method: 'POST', body: JSON.stringify({ country: 'MX', cards, shares: [125.5, T - 125.5] }) })).status, 200);
+  const g = sent.find((x) => x.url.endsWith('/v1/payments/group_payments')).body;
+  assert.deepEqual(g.payments.map((p) => p.amount), [125.5, T - 125.5]);
+  assert.deepEqual(g.payments.map((p) => p.payment_method.fields.name), ['Ana Gómez', 'Luis Pérez']);
+  for (const shares of [[100, 100], [0, T], [-1, T + 1], [T], ['a', 'b'], [100.123, T - 100.123]]) {
+    assert.equal((await call('/group-payments', { method: 'POST', body: JSON.stringify({ country: 'MX', cards, shares }) })).status, 400, JSON.stringify(shares));
+  }
+});
