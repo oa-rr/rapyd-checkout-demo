@@ -133,6 +133,9 @@
   .gp-amount input { font-weight: 700; font-size: 1.05rem; }
   #gp-sum.gp-off { color: #B42318; font-weight: 700; }
   @media (prefers-reduced-motion: reduce) { .gp-seg { transition: none; } }
+  .sc-tk-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn.btn-ghost { background: var(--white); color: var(--black); box-shadow: inset 0 0 0 1.5px var(--black); }
+  .btn.btn-ghost:hover { background: var(--grey-1); }
   .test-cards { margin: 0 0 12px; border: 1px solid var(--grey-2); border-radius: 10px; max-width: 460px; font-size: .85rem; }
   .test-cards summary { cursor: pointer; padding: 8px 12px; font-weight: 700; }
   .test-cards ul { list-style: none; margin: 0; padding: 0 12px 10px; display: grid; gap: 6px; }
@@ -590,9 +593,10 @@
                     <h4 id="sc-tk-title"></h4>
                     <button type="button" class="seq-btn" data-seq="saveToolkit"></button>
                     <p class="small-note" id="sc-tk-desc"></p>
-                    <button type="button" class="btn" id="sc-tk"></button>
+                    <div class="sc-tk-btns"><button type="button" class="btn" id="sc-tk"></button> <button type="button" class="btn btn-ghost" id="sc-tk-modal"></button></div>
                     <div id="sc-tk-wrap" class="sc-tk-wrap" hidden><div data-test-cards></div><div id="rapyd-toolkit" class="toolkit-host"></div></div>
                   </div>
+                  <p class="impl-note" id="sc-verify"></p>
                   <div id="sc-cards" class="sc-cards" hidden aria-live="polite"></div>
                 </div>
               </div>
@@ -635,6 +639,10 @@
                 <div class="tk-modal-head"><strong id="seq-title"></strong><span class="seq-actions"><a class="seq-dl" id="seq-dl" download><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a><button type="button" class="tk-close" id="seq-close">×</button></span></div>
                 <div class="seq-legend" id="seq-legend"></div>
                 <div class="seq-body" id="seq-body"></div>
+              </dialog>
+              <dialog id="sc-modal" class="tk-modal" aria-labelledby="sc-modal-title">
+                <div class="tk-modal-head"><strong id="sc-modal-title"></strong><button type="button" class="tk-close" id="sc-modal-close" data-i18n-label="modalClose">×</button></div>
+                <div class="tk-modal-body" id="sc-modal-body"></div>
               </dialog>
               <dialog id="tk-modal" class="tk-modal" aria-labelledby="tk-modal-title">
                 <div class="tk-modal-head"><strong id="tk-modal-title"></strong><button type="button" class="tk-close" id="tk-close" data-i18n-label="modalClose">×</button></div>
@@ -1208,6 +1216,13 @@
     he: { title: 'Save Card Details Page', desc: 'שומר את כרטיס הלקוח בלי לחייב אותו (Create Card Token): הוספת אמצעי תשלום, מנוי שמתחיל מאוחר יותר. Rapyd מארחת את הטופס, כך שהמערכת שלכם לא נוגעת בנתוני כרטיס (PCI), ושומרת אותו ב-customer (cus_…) עם טוקן card_…. עם הטוקן מחייבים מתי שרוצים, עם הלקוח או בלעדיו.', ok: (c) => `ב-${c} ה-sandbox שומר את הכרטיס ואחר כך מחייב אותו. בשמירה, Rapyd מאמתת אותו בתשלום על סך 0 (עם 3DS אם הבנק מבקש).`, no: (c, list) => `ב-sandbox של החשבון הזה, ${c} לא שומרת כרטיסים בדף הזה (Rapyd עונה "משהו השתבש"; בפנמה הכרטיס נשמר אבל אי אפשר לחייב אותו). זה עובד ב-${list}. לייצור, אשרו מול Rapyd.`, pageTitle: '1. Hosted Save Card Details Page', pageDesc: 'הפניה: השרת שלכם יוצר את הדף עם POST /v1/hosted/collect/card ומעביר את הלקוח ל-redirect_url, דף של Rapyd; בסיום הוא חוזר ל-complete_url (או ל-cancel_url אם יצא). אין מה לשלב בדף שלכם.', pageBtn: 'פתיחת דף שמירת הכרטיס', tkTitle: '2. Save Card Details Toolkit Integration', tkDesc: 'מוטמע: אותו דף בתוך iframe באתר שלכם, עם new RapydToolkit({ id, page_type: "card_token" }). הלקוח לא יוצא מהאתר, והדף שלכם מקבל את האירוע onSaveCardDetailsSuccess עם ה-customer והטוקן.', tkBtn: 'הצגת הטופס המוטמע', saveBtn: 'שמירת כרטיס', coTitle: 'Save Card Details With Rapyd Checkout', coDesc: 'שומר את הכרטיס בזמן שהלקוח משלם: Hosted Checkout Page שנוצר עם customer מציג תיבת סימון לשימוש בכרטיס בתשלומים עתידיים (Save card for future payments). אחרי התשלום, השרת שלכם מקבל את הטוקן עם GET /v1/payments/{id} (payment_method: card_…, customer_token: cus_…) ומופיע "הפעלה חוזרת של תרחיש כרטיס שמור" כדי לחייב אותו עם הלקוח או בלעדיו.', coBtn: 'הפעלת "שמירת כרטיס: רכישות עתידיות"', cardsTitle: 'הטוקן התקבל: חיוב בלי נתוני כרטיס', cardsNote: (cus, via) => (via === 'tk' ? `הדף שלכם קיבל את הטוקן באירוע onSaveCardDetailsSuccess { customer: ${cus}, payment_method: card_… } והשרת מאשר אותו עם GET /v1/customers/${cus}/payment_methods.` : `השרת שלכם מקבל את הטוקן עם GET /v1/customers/${cus}/payment_methods (או דרך ה-webhooks CUSTOMER_PAYMENT_METHOD_CREATED ו-CARD_ADDED_SUCCESSFULLY).`) + ' הוא אף פעם לא רואה את המספר או את ה-CVV: שומר customer + payment_method ומחייב עם POST /v1/payments. חלים הגבייה, ה-3DS (רק עם הלקוח) וה-FX שלמעלה.', none: 'ללקוח עדיין אין כרטיסים שמורים: השמירה לא הסתיימה.', charge: { customer_present: 'עם הלקוח', unscheduled: 'בלי הלקוח: לא מתוזמן', recurring: 'בלי הלקוח: חוזר' }, run: (id, st) => `תשלום ${id} · סטטוס ${st}`, fail: 'Rapyd לא ביצעה את החיוב:', devCustomer: 'יצירת ה-customer (POST /v1/customers)', devPage: 'יצירת דף שמירת הכרטיס', devCards: 'רשימת הכרטיסים של ה-customer', devBrowser: 'בדף שלכם (הדרך המוטמעת)', devBefore: 'לחצו על אחד הכפתורים כדי לראות כאן את הקריאות האמיתיות.', pickFirst: 'בחרו למעלה דרך תשלום כדי לראות כאן את קריאות ה-API שלה.' },
   };
   const SCT = () => SC[state.lang] || SC.es;
+  // Second way to show the Toolkit (same page_type card_token, inside a dialog) and the suggested test charge after saving.
+  const SC2 = {
+    es: { modalBtn: 'Abrir como modal', verify: 'Sugerencia: guardar la tarjeta no comprueba que tenga fondos (la verificación de Rapyd es de monto 0). Antes de darla por guardada, haz un cobro de prueba con el token (capture: false) y anúlalo enseguida. Si es exitoso, guarda la tarjeta; si falla, elimina el token (DELETE /v1/customers/{cus}/payment_methods/{card}) y dile al cliente que su tarjeta no quedó guardada y que intente de nuevo. Está en los diagramas.' },
+    en: { modalBtn: 'Open as a modal', verify: 'Suggestion: saving the card does not check that it has funds (Rapyd\'s verification is a zero amount). Before treating it as saved, make a test charge with the token (capture: false) and void it right away. If it succeeds, keep the card; if it fails, delete the token (DELETE /v1/customers/{cus}/payment_methods/{card}) and tell the customer the card was not saved and to try again. It is in the diagrams.' },
+    pt: { modalBtn: 'Abrir como modal', verify: 'Sugestão: salvar o cartão não verifica se ele tem saldo (a verificação da Rapyd é de valor 0). Antes de considerá-lo salvo, faça uma cobrança de teste com o token (capture: false) e cancele-a em seguida. Se der certo, salve o cartão; se falhar, exclua o token (DELETE /v1/customers/{cus}/payment_methods/{card}) e avise o cliente que o cartão não foi salvo e que tente de novo. Está nos diagramas.' },
+    he: { modalBtn: 'פתיחה כחלון קופץ (modal)', verify: 'המלצה: שמירת הכרטיס לא בודקת שיש בו יתרה (האימות של Rapyd הוא על סכום 0). לפני שמתייחסים אליו כשמור, מבצעים חיוב בדיקה עם הטוקן (capture: false) ומבטלים אותו מיד. אם הוא מצליח, שומרים את הכרטיס; אם הוא נכשל, מוחקים את הטוקן (DELETE /v1/customers/{cus}/payment_methods/{card}) ואומרים ללקוח שהכרטיס לא נשמר ושינסה שוב. זה מופיע בדיאגרמות.' },
+  };
   // Sandbox 10 Dec: the page saves and the card charges in these; PE, CR, GT, HN, SV answer "Something went wrong",
   // PA saves a co_ card type whose charge ends in ERR.
   const SAVE_PAGE_COUNTRIES = ['AR', 'BR', 'CL', 'CO', 'MX'];
@@ -1238,6 +1253,9 @@
       $(`#sc-${k}-title`).textContent = S[ti]; $(`#sc-${k}-desc`).textContent = S[de]; $(`#sc-${k}`).textContent = S[bt];
       $(`#sc-${k}`).disabled = !API || (k === 'co' ? state.saveType === 'unscheduled' : !ok);
     });
+    const S2 = SC2[state.lang] || SC2.es;
+    $('#sc-tk-modal').textContent = S2.modalBtn; $('#sc-tk-modal').disabled = $('#sc-tk').disabled;
+    $('#sc-verify').textContent = S2.verify; $('#sc-modal-title').textContent = S.tkTitle.replace(/^\d+\.\s*/, '');
     renderScCards();
   }
   function renderScCards() {
@@ -1286,7 +1304,13 @@
   }
   $('#sc-page').addEventListener('click', async () => { const c = await scCreatePage(); state.sc.via = 'page'; if (c?.redirect_url) location.href = c.redirect_url; });
   let rapydToolkitScript = null;
-  $('#sc-tk').addEventListener('click', async () => {
+  // The wrap (test cards + Toolkit host) lives under the buttons; as a modal it moves into the dialog and back when it closes.
+  const scHome = () => { const w = $('#sc-tk-wrap'); if (w.parentElement.id === 'sc-modal-body') $('.sc-tk-btns').after(w); };
+  $('#sc-modal').addEventListener('close', () => { if ($('#sc-tk-wrap').parentElement.id === 'sc-modal-body') { scHome(); $('#sc-tk-wrap').hidden = true; } });
+  $('#sc-modal-close').addEventListener('click', () => $('#sc-modal').close());
+  $('#sc-tk').addEventListener('click', () => scToolkit(false));
+  $('#sc-tk-modal').addEventListener('click', () => scToolkit(true));
+  async function scToolkit(modal) {
     const c = await scCreatePage();
     if (!c?.id) return;
     state.sc.via = 'tk'; try { sessionStorage.setItem('scCustomer', `${state.country}|${c.customer}|tk`); } catch {}
@@ -1297,11 +1321,12 @@
     if (typeof RapydToolkit !== 'function') { show('err', 'noTk', () => ' ' + t('noTkBody')); return; }
     const host = document.createElement('div'); host.id = 'rapyd-toolkit'; host.className = 'toolkit-host';
     $('#rapyd-toolkit').replaceWith(host);
+    if (modal) { $('#sc-modal-body').append($('#sc-tk-wrap')); if (!$('#sc-modal').open) $('#sc-modal').showModal(); } else { if ($('#sc-modal').open) $('#sc-modal').close(); scHome(); }
     $('#sc-tk-wrap').hidden = false;
     new RapydToolkit({ id: c.id, page_type: 'card_token', button_text: SCT().saveBtn, button_color: '#000000', close_on_complete: true, wait_on_payment_redirect: true }).displayToolkit();
-    logEvent('displayToolkit()', { id: c.id, page_type: 'card_token' });
-    renderScCards(); keepInView($('#sc-tk-wrap'));
-  });
+    logEvent('displayToolkit()', { id: c.id, page_type: 'card_token', modal });
+    renderScCards(); if (!modal) keepInView($('#sc-tk-wrap'));
+  }
   $('#sc-co').addEventListener('click', async () => {
     state.saveType = 'unscheduled';
     await refresh(); keepInView($('#hosted-btn'));
@@ -1310,6 +1335,7 @@
   window.addEventListener('onSaveCardDetailsFailure', (e) => { logEvent('onSaveCardDetailsFailure', e.detail, true); show('err', 'failTitle', () => ` ${e.detail?.error || t('failDefault')}`); });
   window.addEventListener('onSaveCardDetailsSuccess', (e) => {
     logEvent('onSaveCardDetailsSuccess', e.detail);
+    if ($('#sc-modal').open) $('#sc-modal').close();
     $('#sc-tk-wrap').hidden = true;
     if (/^cus_/.test(e.detail?.customer || '')) state.sc.customer = e.detail.customer;
     scLoadCards();
@@ -1673,28 +1699,28 @@
   // (docs: creating-a-card-payment-with-a-network-reference-id). The card stays in this page's memory only.
   const NRID = {
     es: { title: 'Replicar con PAN, sin token de Rapyd (comercio PCI)',
-      hint: '¿Cobrar sin CVV y sin token de Rapyd? Elige «No guardar», paga con «Create Payment API – tarjeta» (con o sin 3DS) en Argentina, Brasil, Colombia, México o Perú y, debajo del resultado, aparecen los cobros con PAN + network_reference_id.', go: 'Llevarme ahí',
+      hint: '¿Cobrar sin CVV y sin token de Rapyd? Solo para comercios con PCI DSS nivel 1, porque tu servidor guarda el número de tarjeta (PAN). Elige «No guardar», paga con «Create Payment API – tarjeta» (con o sin 3DS) en Argentina, Brasil, Colombia, México o Perú y, debajo del resultado, aparecen los cobros con PAN + network_reference_id.', go: 'Llevarme ahí',
       intro: (n) => `El primer pago se hizo con el número completo de la tarjeta (PAN) y el CVV, y Rapyd devolvió network_reference_id ${n}. Un comercio con certificación PCI guarda el PAN (nunca el CVV) y en los cobros siguientes manda el PAN con ese network_reference_id en lugar del CVV. Sin token de Rapyd y sin cliente. Siempre se usa el network_reference_id del primer pago.`,
       unsupported: (c) => `En el sandbox, el tipo de tarjeta de ${c} no incluye el campo network_reference_id, así que este cobro no se puede enviar. Funciona en el sandbox de Argentina, Brasil, Colombia, México y Perú; para producción en ${c}, confírmalo con Rapyd.`,
       unscheduled: ['Cobro no programado sin CVV', 'El comercio cobra un monto suelto que el cliente autorizó antes (MIT).'],
       recurring: ['Cuota de suscripción sin CVV', 'El comercio cobra la cuota periódica, sin el cliente (MIT).'],
       customer_present: ['Compra del cliente sin CVV', 'El cliente vuelve y paga; el comercio manda el PAN guardado sin pedirle el CVV (CIT).'] },
     en: { title: 'Replay with the PAN, no Rapyd token (PCI merchant)',
-      hint: 'Charge without CVV and without a Rapyd token? Pick "Don\'t save", pay with "Create Payment API – card" (with or without 3DS) in Argentina, Brazil, Colombia, Mexico or Peru, and the PAN + network_reference_id charges appear under the result.', go: 'Take me there',
+      hint: 'Charge without CVV and without a Rapyd token? Only for PCI DSS level 1 merchants, because your server stores the card number (PAN). Pick "Don\'t save", pay with "Create Payment API – card" (with or without 3DS) in Argentina, Brazil, Colombia, Mexico or Peru, and the PAN + network_reference_id charges appear under the result.', go: 'Take me there',
       intro: (n) => `The first payment used the full card number (PAN) and the CVV, and Rapyd returned network_reference_id ${n}. A PCI-certified merchant stores the PAN (never the CVV) and sends it on later charges with that network_reference_id instead of the CVV. No Rapyd token and no customer. Always the first payment's network_reference_id.`,
       unsupported: (c) => `In the sandbox, the card type of ${c} does not include the network_reference_id field, so this charge can't be sent. It works in the sandbox of Argentina, Brazil, Colombia, Mexico and Peru; for production in ${c}, confirm with Rapyd.`,
       unscheduled: ['Unscheduled charge without CVV', 'The merchant charges a one-off amount the customer authorized earlier (MIT).'],
       recurring: ['Subscription fee without CVV', 'The merchant charges the periodic fee, without the customer (MIT).'],
       customer_present: ['Customer purchase without CVV', 'The customer comes back and pays; the merchant sends the stored PAN without asking for the CVV (CIT).'] },
     pt: { title: 'Repetir com PAN, sem token da Rapyd (lojista PCI)',
-      hint: 'Cobrar sem CVV e sem token da Rapyd? Escolha «Não salvar», pague com «Create Payment API – cartão» (com ou sem 3DS) na Argentina, Brasil, Colômbia, México ou Peru e, abaixo do resultado, aparecem as cobranças com PAN + network_reference_id.', go: 'Levar-me lá',
+      hint: 'Cobrar sem CVV e sem token da Rapyd? Só para comerciantes com PCI DSS nível 1, porque o seu servidor guarda o número do cartão (PAN). Escolha «Não salvar», pague com «Create Payment API – cartão» (com ou sem 3DS) na Argentina, Brasil, Colômbia, México ou Peru e, abaixo do resultado, aparecem as cobranças com PAN + network_reference_id.', go: 'Levar-me lá',
       intro: (n) => `O primeiro pagamento usou o número completo do cartão (PAN) e o CVV, e a Rapyd devolveu network_reference_id ${n}. Um lojista com certificação PCI guarda o PAN (nunca o CVV) e nas cobranças seguintes envia o PAN com esse network_reference_id no lugar do CVV. Sem token da Rapyd e sem cliente. Sempre o network_reference_id do primeiro pagamento.`,
       unsupported: (c) => `No sandbox, o tipo de cartão de ${c} não inclui o campo network_reference_id, então esta cobrança não pode ser enviada. Funciona no sandbox da Argentina, Brasil, Colômbia, México e Peru; para produção em ${c}, confirme com a Rapyd.`,
       unscheduled: ['Cobrança não programada sem CVV', 'O lojista cobra um valor avulso que o cliente autorizou antes (MIT).'],
       recurring: ['Parcela da assinatura sem CVV', 'O lojista cobra a parcela periódica, sem o cliente (MIT).'],
       customer_present: ['Compra do cliente sem CVV', 'O cliente volta e paga; o lojista envia o PAN guardado sem pedir o CVV (CIT).'] },
     he: { title: 'הפעלה חוזרת עם PAN, בלי טוקן של Rapyd (בית עסק PCI)',
-      hint: 'לחייב בלי CVV ובלי טוקן של Rapyd? בחרו «לא לשמור», שלמו עם «Create Payment API – כרטיס» (עם או בלי 3DS) בארגנטינה, ברזיל, קולומביה, מקסיקו או פרו, ומתחת לתוצאה יופיעו החיובים עם PAN + network_reference_id.', go: 'קחו אותי לשם',
+      hint: 'לחייב בלי CVV ובלי טוקן של Rapyd? רק לבתי עסק עם PCI DSS רמה 1, כי השרת שלכם שומר את מספר הכרטיס (PAN). בחרו «לא לשמור», שלמו עם «Create Payment API – כרטיס» (עם או בלי 3DS) בארגנטינה, ברזיל, קולומביה, מקסיקו או פרו, ומתחת לתוצאה יופיעו החיובים עם PAN + network_reference_id.', go: 'קחו אותי לשם',
       intro: (n) => `התשלום הראשון בוצע עם מספר הכרטיס המלא (PAN) ועם ה-CVV, ו-Rapyd החזירה network_reference_id ${n}. בית עסק עם הסמכת PCI שומר את ה-PAN (אף פעם לא את ה-CVV) ובחיובים הבאים שולח אותו עם ה-network_reference_id הזה במקום ה-CVV. בלי טוקן של Rapyd ובלי לקוח. תמיד עם ה-network_reference_id של התשלום הראשון.`,
       unsupported: (c) => `ב-sandbox, סוג הכרטיס של ${c} לא כולל את השדה network_reference_id, ולכן אי אפשר לשלוח את החיוב הזה. זה עובד ב-sandbox של ארגנטינה, ברזיל, קולומביה, מקסיקו ופרו; לייצור ב-${c}, אמתו מול Rapyd.`,
       unscheduled: ['חיוב לא מתוזמן ללא CVV', 'בית העסק גובה סכום חד-פעמי שהלקוח אישר מראש (MIT).'],
@@ -2591,6 +2617,14 @@
     m('F', 'T', tx('carga el iframe del checkout', 'loads the checkout iframe', 'carrega o iframe do checkout', 'טוען את ה-iframe'), { c: 'int' }),
   ];
   // Section 2 of the save-card diagrams: how the integrator uses the saved token (docs: create-payment, card-on-file, create-subscription).
+  // Suggested after saving: the $0 verification does not check funds, so a small authorization voided at once tells the merchant the card can pay.
+  const verifyCard = () => [
+    n(['S', 'R'], tx('Sugerencia: guardar la tarjeta no comprueba que tenga fondos. Antes de darla por guardada, haz un cobro de prueba y anúlalo.', 'Suggestion: saving the card does not check that it has funds. Before treating it as saved, make a test charge and void it.', 'Sugestão: salvar o cartão não verifica se ele tem saldo. Antes de considerá-lo salvo, faça uma cobrança de teste e cancele-a.', 'המלצה: שמירת הכרטיס לא בודקת שיש בו יתרה. לפני שמתייחסים אליו כשמור, מבצעים חיוב בדיקה ומבטלים אותו.')),
+    m('S', 'R', 'POST /v1/payments { amount, currency, customer: cus_…, payment_method: card_…, capture: false }', { c: 'int' }),
+    m('R', 'S', '{ id: payment_…, status: ACT }', { dash: true }),
+    m('S', 'R', tx('DELETE /v1/payments/{payment}  // anula la autorización; no se cobra', 'DELETE /v1/payments/{payment}  // voids the authorization; nothing is charged', 'DELETE /v1/payments/{payment}  // cancela a autorização; nada é cobrado', 'DELETE /v1/payments/{payment}  // מבטל את ההרשאה; שום דבר לא מחויב'), { c: 'int' }),
+    n(['S', 'R'], tx('Si el cobro de prueba es exitoso, guarda la tarjeta. Si falla: DELETE /v1/customers/{cus}/payment_methods/{card} y dile al cliente que su tarjeta no quedó guardada y que intente de nuevo.', 'If the test charge succeeds, keep the card. If it fails: DELETE /v1/customers/{cus}/payment_methods/{card} and tell the customer the card was not saved and to try again.', 'Se a cobrança de teste der certo, salve o cartão. Se falhar: DELETE /v1/customers/{cus}/payment_methods/{card} e avise o cliente que o cartão não foi salvo e que tente de novo.', 'אם חיוב הבדיקה מצליח, שומרים את הכרטיס. אם הוא נכשל: DELETE /v1/customers/{cus}/payment_methods/{card} ואומרים ללקוח שהכרטיס לא נשמר ושינסה שוב.')),
+  ];
   const tokenUse = () => alt(tx('Sección 2 · Cómo usar el token guardado (customer + card_…)', 'Section 2 · How to use the saved token (customer + card_…)', 'Seção 2 · Como usar o token salvo (customer + card_…)', 'חלק 2 · איך משתמשים בטוקן השמור (customer + card_…)'), [
     { t: tx('A. Con el cliente presente (customer_present): pulsa «Pagar con mi tarjeta guardada»', 'A. Customer present (customer_present): clicks "Pay with my saved card"', 'A. Com o cliente presente (customer_present): clica «Pagar com meu cartão salvo»', 'A. עם הלקוח (customer_present): לוחץ "תשלום בכרטיס השמור"'), s: [
       m('B', 'F', tx('elige su tarjeta guardada y paga', 'picks the saved card and pays', 'escolhe o cartão salvo e paga', 'בוחר את הכרטיס השמור ומשלם'), { c: 'buyer' }),
@@ -2737,11 +2771,12 @@
       m('C', 'F', tx('complete_url (o cancel_url si sale)', 'complete_url (or cancel_url if they leave)', 'complete_url (ou cancel_url se sair)', 'complete_url (או cancel_url אם יצא)'), { c: 'rapyd' }),
       m('S', 'R', tx('recupera el token: GET /v1/customers/{cus}/payment_methods', 'retrieves the token: GET /v1/customers/{cus}/payment_methods', 'recupera o token: GET /v1/customers/{cus}/payment_methods', 'מקבל את הטוקן: GET /v1/customers/{cus}/payment_methods'), { c: 'int' }),
       m('R', 'S', '[{ id: card_…, type, last4 }]', { dash: true }),
+      ...verifyCard(),
       n(['S', 'R'], tx('El comercio nunca tocó datos de tarjeta: solo guarda customer (cus_…) y payment_method (card_…). Con el cliente presente puede pedir 3DS; sin él (unscheduled, recurring) no hay CVV ni 3DS.', 'The merchant never touched card data: it only keeps customer (cus_…) and payment_method (card_…). With the customer present it can ask for 3DS; without them (unscheduled, recurring) there is no CVV or 3DS.', 'O comerciante nunca tocou dados de cartão: só guarda customer (cus_…) e payment_method (card_…). Com o cliente presente pode pedir 3DS; sem ele (unscheduled, recurring) não há CVV nem 3DS.', 'בית העסק לא נגע בנתוני כרטיס: הוא שומר רק customer (cus_…) ו-payment_method (card_…). עם הלקוח אפשר לבקש 3DS; בלעדיו (unscheduled, recurring) אין CVV ואין 3DS.')),
       tokenUse(),
     ] },
     saveToolkit: { a: ['B', 'F', 'S', 'R', 'C', 'H', 'X'], s: [
-      m('B', 'F', tx('pulsa «Mostrar formulario embebido»', 'clicks "Show the embedded form"', 'clica «Mostrar formulário embutido»', 'לוחץ "הצגת הטופס המוטמע"'), { c: 'buyer' }),
+      m('B', 'F', tx('pulsa «Mostrar formulario embebido» (o «Abrir como modal»: el mismo Toolkit dentro de un diálogo)', 'clicks "Show the embedded form" (or "Open as a modal": the same Toolkit inside a dialog)', 'clica «Mostrar formulário embutido» (ou «Abrir como modal»: o mesmo Toolkit dentro de um diálogo)', 'לוחץ "הצגת הטופס המוטמע" (או "פתיחה כחלון קופץ": אותו Toolkit בתוך דיאלוג)'), { c: 'buyer' }),
       m('F', 'S', tx('pide la página', 'asks for the page', 'pede a página', 'מבקש את הדף'), { c: 'int' }),
       m('S', 'R', 'POST /v1/customers { name, email }', { c: 'int' }),
       m('R', 'S', '{ id: cus_… }', { dash: true }),
@@ -2755,6 +2790,7 @@
       m('F', 'S', 'customer, payment_method', { c: 'int' }),
       m('S', 'R', tx('lo confirma: GET /v1/customers/{cus}/payment_methods', 'confirms it: GET /v1/customers/{cus}/payment_methods', 'confirma: GET /v1/customers/{cus}/payment_methods', 'מאשר: GET /v1/customers/{cus}/payment_methods'), { c: 'int' }),
       m('R', 'S', '[{ id: card_…, type, last4 }]', { dash: true }),
+      ...verifyCard(),
       n(['S', 'R'], tx('El comercio nunca tocó datos de tarjeta: solo guarda customer (cus_…) y payment_method (card_…). Con el cliente presente puede pedir 3DS; sin él (unscheduled, recurring) no hay CVV ni 3DS.', 'The merchant never touched card data: it only keeps customer (cus_…) and payment_method (card_…). With the customer present it can ask for 3DS; without them (unscheduled, recurring) there is no CVV or 3DS.', 'O comerciante nunca tocou dados de cartão: só guarda customer (cus_…) e payment_method (card_…). Com o cliente presente pode pedir 3DS; sem ele (unscheduled, recurring) não há CVV nem 3DS.', 'בית העסק לא נגע בנתוני כרטיס: הוא שומר רק customer (cus_…) ו-payment_method (card_…). עם הלקוח אפשר לבקש 3DS; בלעדיו (unscheduled, recurring) אין CVV ואין 3DS.')),
       tokenUse(),
     ] },
