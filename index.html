@@ -2013,6 +2013,7 @@
   function renderNrid() {
     const box = $('#nrid'), p = state.payment, N = NRID[state.lang] || NRID.es, S = SV();
     const raw = state.rawCard;
+    if (raw?.saved) { box.hidden = true; return; } // saved as a Rapyd token: its own box offers the charges, PAN replay does not apply
     const paid = p?.id && (p.status === 'CLO' || state.capturedHere) && !p.refunded;
     if (!API || state.mode !== 'direct' || !raw || raw.for !== p?.id || !paid || $('#next').hidden) { box.hidden = true; return; }
     if (!raw.ok || !raw.nrid) { box.innerHTML = `<h4>${esc(N.title)}</h4><p>${esc(N.unsupported(t('countries')[state.country]))}</p>`; box.hidden = false; return; }
@@ -3502,7 +3503,7 @@
     btn.removeAttribute('aria-disabled');
     state.directTrace = { trace: r.data.trace, payment: r.data.payment };
     const nrid = r.data.payment?.payment_method_data?.network_reference_id;
-    state.rawCard = r.data.payment?.id ? { for: r.data.payment.id, type: r.data.payment.payment_method_type || cardInfo()?.required?.type, ok: !!r.data.pan_replay, card: { ...card, cvv: undefined }, extra, nrid: nrid ? String(nrid) : null, runs: [] } : null;
+    state.rawCard = r.data.payment?.id ? { for: r.data.payment.id, type: r.data.payment.payment_method_type || cardInfo()?.required?.type, ok: !!r.data.pan_replay, card: { ...card, cvv: undefined }, extra, nrid: nrid ? String(nrid) : null, saved: !!saveType(), runs: [] } : null;
     renderDev();
     const p = r.data.payment;
     if (!r.ok || !p) { show('err', 'failTitle', () => ' ' + (r.data.trace?.response?.body?.status?.message || t('failDefault'))); return; }

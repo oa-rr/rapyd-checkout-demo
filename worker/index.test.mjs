@@ -758,3 +758,9 @@ test('page: the Payment Link\'s webhooks reach the timeline: the page asks for t
   assert.match(page, /state\.plinkRef = r\.data\.ref;/);
   assert.match(page, /state\.sc\?\.customer, state\.plinkRef\]\.filter\(\(v\) => \/\^\(\[a-z_\]\+_\[0-9a-f\]\{20,\}\|store-link-\\d\{10,16\}\)\$\/\.test/);
 });
+
+test('page: with "save card" on, the PAN replay box stays hidden (the card is kept as a Rapyd token) instead of blaming the country', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /extra, nrid: nrid \? String\(nrid\) : null, saved: !!saveType\(\), runs: \[\] \}/);
+  assert.match(page, /function renderNrid\(\) \{[\s\S]{0,300}if \(raw\?\.saved\) \{ box\.hidden = true; return; \}/);
+});
