@@ -658,3 +658,26 @@ test('method lists set aria-pressed only on their own method buttons, never on t
 test('Hebrew: authorize-only holds (freezes) the amount on the card', () => {
   assert.match(pageSrc(), /אישור בלבד: מקפיא את הסכום בכרטיס/);
 });
+
+test('GET /fx-rate asks Rapyd GET /v1/fx_rates for the same pair, amount and fixed side the payment sends; no FX or USD countries do not call Rapyd', async () => {
+  const urls = [];
+  globalThis.fetch = async (url, init) => { urls.push([init.method, String(url)]); return new Response(JSON.stringify({ status: { status: 'SUCCESS' }, data: { rate: 18.2, buy_currency: 'USD', sell_currency: 'MXN' } })); };
+  let r = await call('/fx-rate?country=MX&fx=buy');
+  assert.equal(r.status, 200);
+  const body = await r.json();
+  assert.equal(body.rate.rate, 18.2);
+  assert.ok(body.trace.request.url.endsWith('/v1/fx_rates?action_type=payment&buy_currency=USD&sell_currency=MXN&amount=20&fixed_side=buy'));
+  await call('/fx-rate?country=MX&fx=sell');
+  assert.ok(urls[1][1].endsWith(`/v1/fx_rates?action_type=payment&buy_currency=USD&sell_currency=MXN&amount=${COUNTRIES.MX.total}&fixed_side=sell`));
+  assert.equal(urls[1][0], 'GET');
+  globalThis.fetch = async () => { throw new Error('must not call Rapyd'); };
+  assert.equal((await call('/fx-rate?country=MX')).status, 400);
+  assert.equal((await call('/fx-rate?country=PA&fx=buy')).status, 400);
+});
+
+test('page: with FX on, the technical view asks /fx-rate and labels it in the four languages', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /api\(`\/fx-rate\?country=\$\{state\.country\}&fx=\$\{state\.fx\}`\)/);
+  assert.equal(page.match(/devFx: "[^"]*GET \/v1\/fx_rates/g)?.length, 4);
+  assert.doesNotMatch(page, /se puede convertir: GET \/v1\/fx_rates/);
+});

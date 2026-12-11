@@ -266,6 +266,15 @@ export default {
       return json({ country, local: C.currency, currencies, trace: r.trace }, 200, origin);
     }
 
+    // FX rate for the pair, amount and fixed side the payment sends (docs: get-fx-rate). buy_currency is the side the
+    // merchant gets (USD), sell_currency the buyer's (local); fixed_side and amount are the payment's own.
+    if (url.pathname === '/fx-rate' && req.method === 'GET') {
+      const f = fxFields(q.fx, C);
+      if (!f.fixed_side) return json({ error: 'no_fx' }, 400, origin);
+      const r = await rapyd(env, 'get', `/v1/fx_rates?action_type=payment&buy_currency=USD&sell_currency=${C.currency}&amount=${f.amount}&fixed_side=${f.fixed_side}`);
+      return json({ rate: r.ok ? r.data : null, trace: r.trace, error: r.ok ? undefined : 'rapyd' }, r.ok ? 200 : 502, origin);
+    }
+
     // The card type the direct payment charges and its live required_fields, so the form asks exactly those.
     if (url.pathname === '/required' && req.method === 'GET') {
       const r = await methodsFor(env, country);
